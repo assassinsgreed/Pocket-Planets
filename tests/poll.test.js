@@ -28,9 +28,11 @@ test('poll: sendPick posts one increment transform', async () => {
   assertEq(calls.length, 1);
   assertEq(calls[0].url, `${BASE}:commit?key=KEY`);
   assertEq(calls[0].init.method, 'POST');
-  assertEq(JSON.parse(calls[0].init.body), { writes: [{ transform: {
-    document: 'projects/proj/databases/db-x/documents/polls/2026-12-17',
-    fieldTransforms: [{ fieldPath: 'p2', increment: { integerValue: '1' } }] } }] });
+  // The SDK's set-with-merge shape: creates the day's document if it doesn't exist yet.
+  assertEq(JSON.parse(calls[0].init.body), { writes: [{
+    update: { name: 'projects/proj/databases/db-x/documents/polls/2026-12-17', fields: {} },
+    updateMask: { fieldPaths: [] },
+    updateTransforms: [{ fieldPath: 'p2', increment: { integerValue: '1' } }] }] });
 });
 test('poll: sendPick swallows failures and skips when unconfigured', async () => {
   await sendPick('2026-12-17', 0, { config: CFG, fetch: async () => { throw new Error('offline'); } });

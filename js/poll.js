@@ -33,10 +33,13 @@ export function parsePollDoc(json) {
 /** Adds one to the day's count for this slot. Never rejects. */
 export async function sendPick(day, slot, { fetch = globalThis.fetch, config = POLL_CONFIG } = {}) {
   if (!pollConfigured(config)) return;
-  const body = { writes: [{ transform: {
-    document: `${docsPath(config)}/polls/${day}`,
-    fieldTransforms: [{ fieldPath: `p${slot}`, increment: { integerValue: '1' } }],
-  } }] };
+  // Set-with-merge, as the SDK sends it: an empty update plus the increment, which also
+  // creates the day's document when this is its first pick.
+  const body = { writes: [{
+    update: { name: `${docsPath(config)}/polls/${day}`, fields: {} },
+    updateMask: { fieldPaths: [] },
+    updateTransforms: [{ fieldPath: `p${slot}`, increment: { integerValue: '1' } }],
+  }] };
   try {
     const res = await fetch(`${API}/${docsPath(config)}:commit?key=${encodeURIComponent(config.apiKey)}`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
