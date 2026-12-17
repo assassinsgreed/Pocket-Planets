@@ -7,6 +7,7 @@ import { TWISTS } from './twists.js';
 import { THREADS, CODEX } from './lore.js';
 import { BROCHURE, NAMES } from './brochure.js';
 import { RULES } from './rules.js';
+import { MODIFIERS } from './modifiers.js';
 import { HOT } from './packs/hot.js';
 import { WET } from './packs/wet.js';
 import { STRANGE } from './packs/strange.js';
@@ -35,4 +36,5 @@ export const CONTENT = {
   codex: CODEX,
   names: NAMES,
   brochure: BROCHURE,
+  modifiers: MODIFIERS,
 };
