@@ -1,4 +1,4 @@
-// Pocket Planets UI: pick → confirm → your fate → browse all four → stats & share.
+// Pocket Planets UI: pick → your fate → browse all four → stats & share.
 import { h, clear } from './dom.js';
 import { typeInto, setTypewriter } from './typewriter.js';
 import { startDaily, startEndless, nextEndlessRound, commitPick } from '../game.js';
@@ -14,6 +14,12 @@ const $ = sel => document.querySelector(sel);
 const screen = $('#screen');
 const statsEl = $('#stats');
 const modal = $('#modal');
+// The dialog has no padding, so a click landing on the dialog itself (not its
+// panel) is a click on the backdrop: dismiss it, like Esc does. The press must
+// start there too, so a text selection dragged out of the panel doesn't close it.
+let pressedBackdrop = false;
+modal.addEventListener('pointerdown', e => { pressedBackdrop = e.target === modal; });
+modal.addEventListener('click', e => { if (pressedBackdrop && e.target === modal) modal.close(); });
 const store = createStore();
 
 // Debug overrides only work on a local dev server, never on the live site.
@@ -89,7 +95,7 @@ function renderPick() {
           h('div', { class: 'label' }, h('span', {}, `${ROMAN[i]} · ${p.name}`), h('span', { class: 'stars', 'aria-label': `PIP rating ${p.pip.stars} of 5` }, stars(p))),
           h('div', { class: 'pip' }, `PIP: "${p.pip.comment}"`),
           h('div', { class: 'statsline' }, fmtStats(p)),
-          h('button', { type: 'button', class: 'gold', onclick: () => confirmPick(i), onfocus: () => setCursor(i) }, 'Live here'))),
+          h('button', { type: 'button', class: 'gold', onclick: () => doPick(i), onfocus: () => setCursor(i) }, 'Live here'))),
       facts(p, { twist: false }));
     // Mouse only: on touch screens a tap would move the cursor before the button's click.
     card.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') setCursor(i); });
@@ -104,17 +110,6 @@ function renderPick() {
     if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { setCursor((cursor + 3) % 4); cards[cursor].querySelector('button').focus(); e.preventDefault(); }
   });
   renderStats();
-}
-
-function confirmPick(i) {
-  clear(modal);
-  const yes = h('button', { type: 'button', class: 'gold', onclick: () => { modal.close(); doPick(i); } }, 'Yes, commit');
-  modal.append(h('div', { class: 'panel' },
-    h('h2', {}, `Commit to a year on planet ${ROMAN[i]}?`),
-    h('p', {}, 'Survey contracts are binding. Pickup is in exactly one year, not a day sooner.'),
-    h('div', { class: 'actions' }, h('button', { type: 'button', onclick: () => modal.close() }, 'Not yet'), yes)));
-  modal.showModal();
-  yes.focus();
 }
 
 function doPick(i) {
