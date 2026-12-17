@@ -246,12 +246,14 @@ Setup:
    with `firestore.rules` from this repo, and publish it so it shows as
    **Active**. (Firebase console: Firestore Database → **Rules** → paste →
    Publish.) Do this again whenever `firestore.rules` changes.
-2. **Key.** Firebase console → Project settings → General → Your apps → add a
-   Web app (no hosting). Put its `projectId` and `apiKey` in
-   `js/poll-config.js`. The key is meant to be public; the rules protect the
-   data. While either is empty the poll is off and shows the lost-connection line.
-3. Optional: Google Cloud console → APIs & Services → Credentials: restrict the
-   key to `https://assassinsgreed.github.io/*` and the Cloud Firestore API.
+2. **Key.** No Firebase needed: Google Cloud console → APIs & Services →
+   Credentials → Create credentials → API key. Restrict it to websites
+   `https://assassinsgreed.github.io/*` and to the Cloud Firestore API. Put it in
+   `apiKey` in `js/poll-config.js` (project id `pocket-planets-518019` is already
+   there). The key is meant to be public; the rules protect the data. While it
+   is empty the poll is off and shows the lost-connection line.
+3. Never click the console's free-trial / "Start free" offer: it creates a
+   billing account.
 
 If every request is refused from the start, the named database may not get the
 free quota. Create a `(default)` database in the Firebase console (Build →
