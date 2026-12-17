@@ -40,7 +40,7 @@ export const MODIFIERS = [
     weigh: [{ tags: ['allies'], lore: ['#driftfolk'], by: 4 }] },
   { id: 'm-tenant-activity', title: 'Tenant Activity',
     text: 'Former Tenant machines are waking up across the sector. Nobody knows why.',
-    weigh: [{ tags: ['tenants'], lore: ['#tenants'], by: 5 }] },
+    weigh: [{ tags: ['tenants', 'ruins'], lore: ['#tenants'], by: 5 }] },
   { id: 'm-clearance-sale', title: 'Clearance Sale',
     text: 'Brightwell is clearing old stock. Nothing on these planets quite matches.',
     tuning: { themeBoost: 0.5 } },
