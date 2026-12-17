@@ -61,3 +61,12 @@ test('endless: commit twice on one round counts once', () => {
   commitPick(run, 0, store); commitPick(run, 1, store);
   assertEq(run.tally.played, 1); assertEq(run.picked, 0);
 });
+test('daily: a pick made in another tab wins over a stale round', () => {
+  const store = createStore(mem());
+  const tabA = startDaily('2026-12-21', store), tabB = startDaily('2026-12-21', store);
+  commitPick(tabA, 0, store);
+  const out = commitPick(tabB, 2, store);
+  assertEq(tabB.picked, 0);
+  assertEq(out.fate, tabB.planets[0].fate);
+  assertEq(store.history()['2026-12-21'].slot, 0);
+});

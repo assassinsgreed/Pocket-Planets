@@ -31,6 +31,10 @@ export function nextEndlessRound(run) {
  * Returns { fate, newLore }.
  */
 export function commitPick(round, slot, store, content = CONTENT) {
+  if (round.mode === 'daily' && round.picked == null) {
+    const prior = store.history()[round.seedKey];   // picked in another tab meanwhile
+    if (prior) round.picked = prior.slot;
+  }
   if (round.picked != null) return { fate: round.planets[round.picked].fate, newLore: [] };
   round.picked = slot;
   const fate = round.planets[slot].fate;
