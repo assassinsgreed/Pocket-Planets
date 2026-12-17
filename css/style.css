@@ -169,7 +169,7 @@ header.top nav { display: flex; gap: 8px; flex-wrap: wrap; }
 @keyframes slidein { from { transform: translateX(-12px); opacity: 0; } }
 
 /* ── reveal ───────────────────────────────────────────────────────────── */
-.verdict { text-align: center; margin-bottom: 14px; }
+.verdict { text-align: center; margin-bottom: 14px; overflow-x: clip; } /* the pop-in scale must not widen the page on phones */
 .verdict .big { font-family: 'PressStart', monospace; font-size: 26px; margin: 6px 0 10px; }
 .verdict.alive .big { color: var(--good); text-shadow: 3px 3px 0 #0a4a1a; }
 .verdict.dead .big { color: var(--bad); text-shadow: 3px 3px 0 #4a0a14; }
@@ -189,7 +189,7 @@ header.top nav { display: flex; gap: 8px; flex-wrap: wrap; }
 .yours-badge { font-family: 'PressStart', monospace; font-size: 10px; color: #000; background: var(--gold); padding: 3px 6px; margin-left: 6px; vertical-align: middle; }
 
 .newlore { margin-top: 14px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-.chip { font-family: 'PressStart', monospace; font-size: 10px; padding: 5px 8px; background: #082a33; color: var(--pip); border: 2px solid var(--pip); }
+.chip { font-family: 'PressStart', monospace; font-size: 10px; padding: 5px 8px; background: #082a33; color: var(--pip); border: 2px solid var(--pip); line-height: 1.6; }
 
 .after { display: flex; gap: 12px; justify-content: center; align-items: center; flex-wrap: wrap; margin: 20px 0 28px; }
 .countdown { font-family: 'PressStart', monospace; font-size: 10px; color: var(--dim); }
