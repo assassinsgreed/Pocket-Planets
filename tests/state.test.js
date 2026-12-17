@@ -182,3 +182,22 @@ test('register: a throwing backend falls back to memory', () => {
   assertEq(s.recordDeath('t-moon-egg', death('Vessa')), true);
   assertEq(s.register()['t-moon-egg'].count, 1);
 });
+
+test('rares store: first find records, a repeat does not', () => {
+  const s = createStore(memBackend());
+  assertEq(s.recordRare('rare-ark', { date: '2026-12-22', name: 'Arkhold', survived: true }), true);
+  assertEq(s.recordRare('rare-ark', { date: '2026-12-30', name: 'Arkhold', survived: false }), false);
+  assertEq(s.rares()['rare-ark'], { date: '2026-12-22', name: 'Arkhold', survived: true });
+});
+test('rares store: corrupt pp.rares reads as empty and still records', () => {
+  assertEq(createStore(memBackend({ 'pp.rares': '[1]' })).rares(), {});
+  const s = createStore(memBackend({ 'pp.rares': '{"x":{"date":5}}' }));
+  assertEq(s.rares(), {});
+  assert(s.recordRare('rare-ark', { date: '2026-12-22', name: 'Arkhold', survived: true }));
+  assertEq(Object.keys(s.rares()), ['rare-ark']);
+});
+test('share: a rare world adds a line naming it, not the fate', () => {
+  const t = shareText({ dayNo: 9, slot: 0, survived: false, deathDay: 300, streak: 0, rate: 40, url: 'u', rare: 'The Ark That Never Left' });
+  assert(t.includes('\n🌟 Rare world: The Ark That Never Left'), t);
+  assert(!shareText({ dayNo: 9, slot: 0, survived: true, deathDay: null, streak: 1, rate: 40, url: 'u' }).includes('Rare'));
+});

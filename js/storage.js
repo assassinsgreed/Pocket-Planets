@@ -1,6 +1,6 @@
 // Browser persistence with graceful fallback: private mode, quota errors or corrupt
 // JSON must never stop the game from being played.
-const KEYS = { history: 'pp.history', codex: 'pp.codex', settings: 'pp.settings', endless: 'pp.endless', album: 'pp.album', register: 'pp.register' };
+const KEYS = { history: 'pp.history', codex: 'pp.codex', settings: 'pp.settings', endless: 'pp.endless', album: 'pp.album', register: 'pp.register', rares: 'pp.rares' };
 /** The most planets the album keeps; the oldest go first. */
 export const ALBUM_CAP = 300;
 
@@ -88,6 +88,23 @@ export function createStore(backend = defaultBackend()) {
       else r[causeId] = { text, name, date, day, mode, count: 1, seq: Object.keys(r).length + 1 };
       write(KEYS.register, r);
       return !had;
+    },
+    /** Rare worlds you picked: { [rareId]: { date, name, survived } }, the first time each. */
+    rares() {
+      const raw = read(KEYS.rares, isObj, () => ({}));
+      const out = {};
+      for (const [id, e] of Object.entries(raw)) {
+        if (isObj(e) && typeof e.date === 'string' && typeof e.name === 'string' && typeof e.survived === 'boolean') out[id] = e;
+      }
+      return out;
+    },
+    /** Collects a rare world. True the first time; later visits change nothing. */
+    recordRare(id, { date, name, survived }) {
+      const r = this.rares();
+      if (r[id]) return false;
+      r[id] = { date, name, survived: !!survived };
+      write(KEYS.rares, r);
+      return true;
     },
     /** The endless run in progress, or null. Only its position is kept: planets regenerate from the seed. */
     endless() {

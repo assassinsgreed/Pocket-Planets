@@ -42,8 +42,8 @@ export function nextEndlessRound(run, store) {
  * Commits a pick. Daily picks are written to history exactly once; endless picks
  * update the run tally, which is saved so a reload resumes the run. Lore from the
  * picked planet unlocks, whether you lived or died; the other three unlock nothing.
- * A death on the picked planet goes in the Incident Register.
- * Returns { fate, newLore, newIncident, fresh }: fresh is true only when this call recorded a
+ * A death on the picked planet goes in the Incident Register; a picked rare world is collected.
+ * Returns { fate, newLore, newIncident, newRare, fresh }: fresh is true only when this call recorded a
  * new pick; newIncident is the killer's id when this pick recorded a first-time death, else null.
  */
 export function commitPick(round, slot, store, content = CONTENT) {
@@ -51,7 +51,7 @@ export function commitPick(round, slot, store, content = CONTENT) {
     const prior = store.history()[round.seedKey];   // picked in another tab meanwhile
     if (prior) round.picked = prior.slot;
   }
-  if (round.picked != null) return { fate: round.planets[round.picked].fate, newLore: [], newIncident: null, fresh: false };
+  if (round.picked != null) return { fate: round.planets[round.picked].fate, newLore: [], newIncident: null, newRare: null, fresh: false };
   round.picked = slot;
   const fate = round.planets[slot].fate;
   if (round.mode === 'daily') {
@@ -62,12 +62,13 @@ export function commitPick(round, slot, store, content = CONTENT) {
     store.saveEndless(round);
   }
   const newLore = store.unlock(resolveLoreUnlocks([round.planets[slot]], store.codex(), content.codex));
+  const p = round.planets[slot];
+  const date = round.mode === 'daily' ? round.seedKey : round.runId;
   let newIncident = null;
   if (!fate.survived && fate.causeId) {
-    const p = round.planets[slot];
-    const date = round.mode === 'daily' ? round.seedKey : round.runId;
     const text = fate.line.replace(/^Day \d+: /, '');
     if (store.recordDeath(fate.causeId, { text, name: p.name, date, day: fate.day, mode: round.mode })) newIncident = fate.causeId;
   }
-  return { fate, newLore, newIncident, fresh: true };
+  const newRare = p.rare && store.recordRare(p.rare.id, { date, name: p.name, survived: fate.survived }) ? p.rare.id : null;
+  return { fate, newLore, newIncident, newRare, fresh: true };
 }

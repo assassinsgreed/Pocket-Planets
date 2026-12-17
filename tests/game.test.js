@@ -3,6 +3,8 @@ import { startDaily, startEndless, nextEndlessRound, commitPick } from '../js/ga
 import { createStore } from '../js/storage.js';
 import { generateDay } from '../js/generator.js';
 import { killers, groupRegister } from '../js/register.js';
+import { albumEntry } from '../js/album.js';
+import { CONTENT } from '../js/content/index.js';
 
 const mem = () => { const m = {}; return { getItem: k => m[k] ?? null, setItem: (k, v) => { m[k] = v; } }; };
 
@@ -217,4 +219,31 @@ test('register: groupRegister counts per kind and skips unknown ids', () => {
   assertEq(tw.found, 1); assertEq(tw.total, all.filter(k => k.kind === 'twist').length);
   assertEq(tw.entries[0].id, twist.id); assertEq(tw.entries[0].num, twist.num); assertEq(tw.entries[0].count, 2);
   assertEq(g.groups.reduce((n, x) => n + x.total, 0), all.length);
+});
+
+// A daily round with a rare world forced into slot 1.
+const rareRound = (key, store) => {
+  const r = startDaily(key, store);
+  r.planets = generateDay(key, CONTENT, { rare: { id: 'rare-ark', slot: 1 } });
+  return r;
+};
+test('rares: picking a rare world collects it once, lived or died', () => {
+  const store = createStore(mem());
+  const out = commitPick(rareRound('2027-02-01', store), 1, store);
+  assertEq(out.newRare, 'rare-ark');
+  const got = store.rares()['rare-ark'];
+  assertEq(got.date, '2027-02-01'); assertEq(got.name, 'Arkhold');
+  assertEq(commitPick(rareRound('2027-02-02', store), 1, store).newRare, null);
+});
+test('rares: a rare world you did not pick is not collected', () => {
+  const store = createStore(mem());
+  assertEq(commitPick(rareRound('2027-02-03', store), 0, store).newRare, null);
+  assertEq(store.rares(), {});
+});
+test('rares: the album snapshot keeps the rare title', () => {
+  const r = rareRound('2027-02-04', createStore(mem()));
+  r.picked = 1;
+  assertEq(albumEntry(r, '2027-02-04').rare, { id: 'rare-ark', title: 'The Ark That Never Left' });
+  r.picked = 0;
+  assertEq(albumEntry(r, '2027-02-04').rare, null);
 });

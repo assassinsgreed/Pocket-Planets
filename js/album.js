@@ -23,6 +23,7 @@ export function albumEntry(round, dateKey) {
     day: fate.day,
     line: fate.line,
     modifier: (p.modifier && p.modifier.title) || null,
+    rare: p.rare || null,
     facts: p.lines.map(l => {
       const f = { kind: l.hidden ? 'found' : l.kind, text: l.text };
       if (l.danger) f.danger = l.danger;
