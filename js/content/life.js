@@ -55,7 +55,7 @@ export const LIFE = [
     text: 'Woolly six-legged grazers follow you like ducklings. Warm, gentle, edible.',
     log: 'The grazers follow you out on your walk and back again, in a neat little line.',
     meet: "A grazer chick falls in a ditch. You lift it out, and the whole herd decides you are its mother.",
-    rescue: "At the worst of it, the grazers pack round you in a woolly heap, all six legs braced, and keep you warm and hidden until it is over." },
+    rescue: "The grazers hear something in your voice and come running. They pack round you in a woolly heap, legs braced, and you stay hidden in the wool for three days." },
   { id: 'l-walking-trees', excludes: ['gas'], tags: ['plants', 'shifting'], requiresAny: ['forest', 'garden', 'water'],
     text: 'At night the trees walk down to the water in single file.',
     log: 'You stay up late and watch the trees walk down to the water. One waits for a slow one.' },
@@ -123,7 +123,7 @@ export const LIFE = [
     text: 'Half-wild Driftfolk sled-beasts roam here, fond of anyone who whistles.',
     log: 'You whistle and a sled-beast comes to lie at your feet. It is very warm and smells of wet dog.',
     meet: "You whistle a tune your gran liked. A sled-beast trots over, sniffs you, and stays.",
-    rescue: "At the worst of it you whistle, and the sled-beasts come at a gallop. You ride out of trouble on a warm, smelly back." },
+    rescue: "You whistle the tune your gran liked, and the sled-beasts come at a gallop. You ride out of trouble on a warm, smelly back." },
   { id: 'l-tenant-drones', lore: '#tenants', weight: 0.6,
     text: "Old Former Tenant drones still tend the planet, and they'll repair you too.",
     log: 'A drone repairs your boot and your knee while you sleep. The knee is better than before.',
@@ -204,7 +204,7 @@ export const LIFE = [
     text: 'Slow, gentle giants wander the plains and let you sleep against them.',
     log: 'You sleep curled up against a giant. It hums a bit while you sleep.',
     meet: "A giant lies down beside the dome so you can climb onto its back. From up there you can see the whole plain.",
-    rescue: "At the worst of it, a giant sits down around you like a wall, humming, and stays there until it is over." },
+    rescue: "A giant ambles over, sits down around you like a wall, and hums. It does not get up again for a week, and nothing gets in." },
 
   // ── Stories ──────────────────────────────────────────────────────────────
   { id: 'l-lamplighters', tags: ['luring'], excludes: [...NOAIR, 'bottomless'],
