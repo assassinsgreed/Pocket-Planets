@@ -217,3 +217,38 @@ test('solar map: four planet buttons; choosing one fills the panel; destroy clea
   assertEq(box.childNodes.length, 0);
   box.remove();
 });
+
+import { pollPanel } from '../js/ui/poll.js';
+const settle = () => new Promise(r => setTimeout(r, 0));
+
+test('poll panel: loading, then rows and total', async () => {
+  let resolve; const el = pollPanel({ yourSlot: 0, load: () => new Promise(r => { resolve = r; }) });
+  assertEq(el.querySelector('.poll-title').textContent, 'BRIGHTWELL CREW POLL');
+  assertEq(el.querySelector('.poll-status').textContent, 'Receiving transmission…');
+  resolve([491, 144, 362, 207]); await settle();
+  assertEq(el.querySelectorAll('.poll-row').length, 4);
+  assertEq([...el.querySelectorAll('.poll-pct')].map(e => e.textContent), ['41%', '12%', '30%', '17%']);
+  assert(el.querySelectorAll('.poll-row')[0].classList.contains('mine'));
+  assertEq(el.querySelector('.poll-you').textContent, '★ you');
+  assertEq(el.querySelector('.poll-row').getAttribute('aria-label'), 'Planet I: 41 percent, your pick');
+  assertEq(el.querySelector('.poll-total').textContent, `${(1204).toLocaleString()} colonists today`);
+  assert(!el.querySelector('.poll-status'), 'status line gone once loaded');
+});
+test('poll panel: failure shows the lost-connection line', async () => {
+  const el = pollPanel({ yourSlot: 1, load: async () => { throw new Error('429'); } });
+  await settle();
+  assertEq(el.querySelector('.poll-status').textContent, 'Connection to Brightwell Interstellar lost.');
+  assertEq(el.querySelectorAll('.poll-row').length, 0);
+});
+test('poll panel: all zeros counts you in', async () => {
+  const el = pollPanel({ yourSlot: 3, load: async () => [0, 0, 0, 0] });
+  await settle();
+  assertEq([...el.querySelectorAll('.poll-pct')].map(e => e.textContent), ['0%', '0%', '0%', '100%']);
+  assertEq(el.querySelector('.poll-total').textContent, '1 colonist today');
+});
+test('poll panel: a result arriving after the panel is removed does not throw', async () => {
+  let resolve; const host = document.createElement('div');
+  const el = pollPanel({ yourSlot: 0, load: () => new Promise(r => { resolve = r; }) });
+  host.append(el); el.remove();
+  resolve([1, 0, 0, 0]); await settle();
+});
