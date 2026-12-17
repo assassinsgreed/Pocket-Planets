@@ -483,3 +483,10 @@ else if (isLocal && (params.has('debugPick') || params.has('debugEndless'))) { /
 else if (isLocal && params.get('debugWelcome')) openHelp(+params.get('debugWelcome') - 1 || 0, { first: true });
 else if (!store.getSetting('welcomed', false)) openHelp(0, { first: true });
 if (isLocal && params.get('debugEndless')) { goEndless(); if (/^[0-3]$/.test(params.get('debugEndless'))) doPick(+params.get('debugEndless')); }
+
+// ── install: the service worker caches the game for offline play ──────────
+// Not on a local dev server (stale caches get in the way), unless asked for with ?sw=1.
+if ('serviceWorker' in navigator && (!isLocal || params.has('sw'))) {
+  const register = () => navigator.serviceWorker.register('sw.js').catch(e => console.warn('Service worker not installed', e));
+  if (document.readyState === 'complete') register(); else addEventListener('load', register, { once: true });
+}

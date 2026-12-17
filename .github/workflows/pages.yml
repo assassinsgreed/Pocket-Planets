@@ -60,7 +60,7 @@ jobs:
       - name: Assemble site (game files only)
         run: |
           mkdir _site
-          cp -r index.html site.webmanifest icons css js fonts _site/
+          cp -r index.html site.webmanifest sw.js icons css js fonts _site/
           bash scripts/stamp.sh _site/index.html
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

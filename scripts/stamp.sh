@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Stamps the release version and build date into a built index.html, and versions
-# the URLs of its JavaScript modules.
+# Stamps the release version and build date into a built index.html, versions the
+# URLs of its JavaScript modules, and stamps the service worker (sw.js) beside it.
 # Usage: scripts/stamp.sh _site/index.html
 # Version is the latest release tag (v1.2.0, ...), or the short commit if there are none yet.
 # Needs full history to see tags (actions/checkout with fetch-depth: 0).
@@ -17,6 +17,18 @@ sed -i \
 SITE="$(dirname "$FILE")"
 sed -i -E "s#(<script type=\"module\" src=\")([^\"]+\.js)(\")#\1\2?v=${VERSION}\3#" "$FILE"
 find "$SITE/js" -name '*.js' -exec sed -i -E "s#(from +['\"])(\.{1,2}/[^'\"]+\.js)(['\"])#\1\2?v=${VERSION}\3#g" {} +
+# The service worker: its cache is named for the version, and it precaches every game
+# file (module URLs versioned as above), so the installed app works offline.
+SW="$SITE/sw.js"
+if [ -f "$SW" ]; then
+  LIST="$(cd "$SITE" && find js -name '*.js' | sort | sed "s/\$/?v=${VERSION}/"; cd "$SITE" && find css fonts icons -type f 2>/dev/null | sort; echo index.html; echo site.webmanifest)"
+  JSON="$(printf '%s\n' "$LIST" | sed 's/.*/"&"/' | paste -sd, -)"
+  sed -i -E \
+    -e "s#^const VERSION = '[^']*'; // stamped: VERSION#const VERSION = '${VERSION}';#" \
+    -e "s#^const FILES = \[\]; // stamped: FILES#const FILES = [${JSON}];#" \
+    "$SW"
+  if grep -q '// stamped:' "$SW"; then echo "stamp.sh: sw.js placeholders not replaced" >&2; exit 1; fi
+fi
 if ! grep -q "app.js?v=${VERSION}" "$FILE"; then
   echo "stamp.sh: module script not versioned in $FILE" >&2; exit 1
 fi
