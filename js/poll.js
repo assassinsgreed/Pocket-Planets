@@ -24,9 +24,11 @@ export function percentages(counts) {
 export function parsePollDoc(json) {
   const fields = json && typeof json === 'object' && json.fields && typeof json.fields === 'object' ? json.fields : {};
   return [0, 1, 2, 3].map(i => {
-    const raw = fields[`p${i}`]?.integerValue;
-    const n = typeof raw === 'string' && /^\d+$/.test(raw) ? Number(raw) : 0;
-    return Number.isSafeInteger(n) ? n : 0;
+    const f = fields[`p${i}`] || {};
+    const raw = f.integerValue;
+    // The rules only allow whole numbers, but a decimal that slipped in (1.0) still counts.
+    const n = typeof raw === 'string' && /^\d+$/.test(raw) ? Number(raw) : f.doubleValue;
+    return Number.isSafeInteger(n) && n >= 0 ? n : 0;
   });
 }
 

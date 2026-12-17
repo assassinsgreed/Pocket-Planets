@@ -17,6 +17,9 @@ test('poll: parsePollDoc reads integerValue strings, junk is 0', () => {
   assertEq(parsePollDoc(null), [0, 0, 0, 0]);
   assertEq(parsePollDoc({}), [0, 0, 0, 0]);
 });
+test('poll: parsePollDoc also reads whole-number doubleValue counts', () => {
+  assertEq(parsePollDoc({ fields: { p0: { doubleValue: 3 }, p1: { doubleValue: 2.5 }, p2: { doubleValue: -1 }, p3: { integerValue: '4' } } }), [3, 0, 0, 4]);
+});
 test('poll: pollConfigured needs projectId and apiKey', () => {
   assert(pollConfigured(CFG));
   assert(!pollConfigured({ ...CFG, apiKey: '' }));

@@ -11,15 +11,17 @@ service cloud.firestore {
       function slotsOnly() {
         return request.resource.data.keys().hasOnly(['p0', 'p1', 'p2', 'p3']);
       }
+      // Counts must be whole numbers: 1.0 == 1 in rules, and a decimal count would read as 0.
       // A new day's document starts with one pick: this slot at 1, nothing else.
       function startedWith(k) {
-        return request.resource.data.keys().hasOnly([k]) && request.resource.data[k] == 1;
+        return request.resource.data.keys().hasOnly([k])
+          && request.resource.data[k] is int && request.resource.data[k] == 1;
       }
       // This slot, and only this slot, went up by exactly one (from 0 if it was missing).
       function bumped(k) {
         let changed = request.resource.data.diff(resource.data).affectedKeys();
         return changed.size() == 1 && changed.hasOnly([k])
-          && request.resource.data[k] == resource.data.get(k, 0) + 1;
+          && request.resource.data[k] is int && request.resource.data[k] == resource.data.get(k, 0) + 1;
       }
 
       allow read: if isDay();
