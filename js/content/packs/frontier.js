@@ -338,6 +338,8 @@ export const FRONTIER = {
     { id: 'qw-ship-ai', requiresAny: W, tags: ['allies'],
       text: "A wrecked ship's AI still runs. It insists it is about to take off.",
       log: 'A voice from a wreck says "Preparing for departure. Please take your seat." It has been preparing for sixty years.',
+      meet: "You plug the ship AI into your solar panel. It thanks you and calls you \"Captain\" from then on.",
+      rescue: "The ship AI sounds an alarm on every channel: \"Captain, take cover.\" For once it is right, and it talks you through the whole night.",
       story: [
         'You sit in the wreck and the ship\'s AI asks you to fasten your seatbelt. You do, to be kind.',
         'The AI reads you the in-flight menu every evening. You order the fish. It is always "just out".',
@@ -453,6 +455,8 @@ export const FRONTIER = {
     { id: 'lw-wreck-folk', weight: 2, requiresAny: W, tags: ['allies', 'food'], excludes: NOAIR,
       text: 'Descendants of a crashed crew live in the wreck. They think you are the rescue.',
       log: 'The wreck folk throw you a welcome party. They have been rehearsing it for ninety years.',
+      meet: "The wreck folk show you round, room by room. The cockpit is a shrine, and you get the best seat.",
+      rescue: "The wreck folk pull you inside and seal the hatches. They have drilled for this for ninety years, and they are very, very good at it.",
       story: [
         'The wreck folk ask when the rest of the rescue is coming. You say soon, and hate yourself.',
         'You lend them the Brightwell brochure. They read it all night, laughing at the parts you did not know were funny.',

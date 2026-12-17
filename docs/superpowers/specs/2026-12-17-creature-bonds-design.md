@@ -1,7 +1,7 @@
 # Creature bonds: design
 
 Date: 2026-12-17
-Status: draft, awaiting approval
+Status: approved; built (first pass), iterating
 
 ## Intent
 
@@ -144,8 +144,9 @@ A fragment with a `bond` field:
 **Resolving it.** `resolveBond(f, fragments, rng)` scores the tags of the
 *other card-visible* fragments on the planet (world, sky, quirks, life; **not
 the twist**, which is hidden until you land, so it can't tip a bond the player
-was meant to be able to read; builder's call): +1 per liked tag present, −1 per disliked tag
-present (each tag counts once). A positive score makes it a friend and a
+was meant to be able to read; builder's call): each such fact counts +1 for every liked tag it
+carries and −1 for every disliked one, so two sources of food sway it more than one. (Built
+this way after counting each tag once left 38% of bonds to a coin flip.) A positive score makes it a friend and a
 negative one a foe. A score of 0 is a coin flip, drawn from the fate rng so the
 planet is deterministic. The deciding tag is the first liked tag present for a
 friend, or the first disliked tag for a foe, so the diary can say why.
@@ -175,7 +176,7 @@ card, so the facts that decide the bond can always be read.
 **Diary.** An either-way creature tells its own thread, and it takes the
 planet's story slot (it outranks an ordinary `story`):
 
-1. `meet`, early (day 3–40), tone `'bond'`;
+1. `meet`, early (day 3–40), tone `'bond'`, and a few weeks before the turn;
 2. the turning line, `won[tag]` or `lost[tag]` (or `tie`), mid-year, tone
    `'bond'`;
 3. then as a friend: its `rescue` if it countered a danger this year,
@@ -183,7 +184,8 @@ planet's story slot (it outranks an ordinary `story`):
    like any fragment's. As a foe: its omens and endings, through the existing
    danger code.
 
-**Where they live.** Mostly in the life slot, with a few as quirks. A planet has
+**Where they live.** 16 lifeforms and 6 quirks, together in their own pack,
+`js/content/packs/bonds.js`, so they can be reviewed side by side. A planet has
 at most one either-way creature: the generator's compatibility check rejects a
 second `bond` fragment.
 
@@ -198,6 +200,9 @@ where `by` is the fragment that tipped it (`null` on a coin flip). In
 - a chip on the tipping fact: `WON IT OVER` / `PUT IT OFF`;
 - a friend that saves you also gets the existing `SAVED YOU` chip through
   `explain.saved`, and a foe that kills you gets `KILLED YOU`.
+
+Help: the "How the year goes" page gains one paragraph on creatures that can
+go either way, naming the `WON IT OVER` / `PUT IT OFF` labels.
 
 ### Incident Register
 

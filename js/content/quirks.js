@@ -22,7 +22,9 @@ export const QUIRKS = [
     log: 'You find an empty Brightwell outpost not far from the dome. The fridge still runs, and a birthday card on the desk is signed by eleven people.' },
   { id: 'q-driftfolk-camp', tags: ['allies'], lore: '#driftfolk', weight: 0.6,
     text: "A Driftfolk camp a day's journey away. Wary of Brightwell, but they trade.",
-    log: "You find a Driftfolk camp a day's journey away. They trade you dried fruit for a torch, with a long, suspicious look." },
+    log: "You find a Driftfolk camp a day's journey away. They trade you dried fruit for a torch, with a long, suspicious look.",
+    meet: "You walk to the Driftfolk camp with a gift of coffee. They do not smile, but they paint a chalk mark on your door.",
+    rescue: "A Driftfolk rider turns up at dusk, looks at what is happening, and says one word: \"Come.\" You spend a week by their fire, and it passes." },
   { id: 'q-cube-fruit', tags: ['food', 'plants'], excludes: ['frozen', 'vacuum', 'scorching', 'toxic', 'bottomless'],
     text: 'Trees grow perfectly cube-shaped fruit. Delicious. Pointy corners.',
     log: 'You find a tree of perfectly cube-shaped fruit. You stack them into a little tower before you eat them.' },
@@ -58,7 +60,9 @@ export const QUIRKS = [
     log: 'You dig up a buried Driftfolk cache: food, water, and a note saying "Not the jam." You do not take the jam.' },
   { id: 'q-other-colonist', tags: ['allies'], weight: 0.6,
     text: 'One other surveyor: a cheerful botanist, alone {n} years, talks very fast.',
-    log: 'You are not alone: a botanist who has lived here for years comes over for dinner and talks for six hours straight.', n: [3, 14] },
+    log: 'You are not alone: a botanist who has lived here for years comes over for dinner and talks for six hours straight.', n: [3, 14],
+    meet: "The botanist drops by with cuttings and six hours of news. You learn the name of every plant within a mile.",
+    rescue: "The botanist hammers on the dome at midnight. \"Not tonight. You are staying with me.\" They are right, and you are very glad." },
 
   // ── Lethal ───────────────────────────────────────────────────────────────
   { id: 'q-noon-flash', danger: 'lethal', window: [2, 25], counters: ['caves', 'canyons', 'shade'],
@@ -647,6 +651,8 @@ export const QUIRKS = [
   { id: 'q-hermit', tags: ['allies'], excludes: ['bottomless'],
     text: 'An old man lives up the valley. He says he came here on the very first ship.',
     log: 'An old man walks down the valley with a pot of soup. He says he came on the very first ship. He will not say what is in the soup.',
+    meet: "You help the old man mend his roof. He pays you in soup and a story about the very first ship.",
+    rescue: "The old man knocks with a lantern and a bag already packed for you. \"I have seen this before,\" he says. \"Follow me.\" You do.",
     story: [
       'He shows you his landing papers. They are signed by Brightwell, in ink gone brown with age.',
       'He asks what year it is back home. When you tell him, he laughs for a long time.',
@@ -669,6 +675,8 @@ export const QUIRKS = [
   { id: 'q-chalk-marks', tags: ['allies'], lore: '#driftfolk', weight: 0.6, excludes: ['gas', 'bottomless'],
     text: 'Driftfolk chalk marks cover the rocks: a whole language of warnings and jokes.',
     log: 'You find chalk marks all over the rocks: Driftfolk writing. You copy them into your diary and guess at what they mean.',
+    meet: "You work out your first Driftfolk chalk mark. It means \"not here\". You start reading the rocks every morning.",
+    rescue: "There is a fresh chalk mark on the rock by the door, still wet. You know this one. You do exactly what it says, and it saves you.",
     story: [
       'You decode your first Driftfolk mark. It means "good water, bad neighbours".',
       'A new mark has appeared on the rock outside your dome. It means "new one, harmless".',

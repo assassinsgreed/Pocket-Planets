@@ -90,6 +90,41 @@ test('story fragments are harmless and have 2–3 beats', () => {
     assert(typeof f.log === 'string' && f.log, `${f.id}: story fragments keep a log line`);
   }
 });
+const ALL = () => ['worlds', 'skies', 'quirks', 'life', 'twists'].flatMap(c => CONTENT[c]);
+const line = s => typeof s === 'string' && s.trim().length > 0;
+test('bond fragments are complete: a line for every liked and disliked fact, a friend and a harsh foe', () => {
+  for (const f of ALL()) {
+    if (!f.bond) continue;
+    const b = f.bond;
+    assert(!f.danger && !f.dooms && !f.story && !f.log, `${f.id}: a bond fragment carries its story in bond`);
+    assert(b.likes.length >= 2 && b.dislikes.length >= 2, `${f.id}: needs 2+ likes and dislikes`);
+    assert(!b.likes.some(t => b.dislikes.includes(t)), `${f.id}: a tag both liked and disliked`);
+    for (const t of b.likes) assert(line(b.won[t]), `${f.id}: no won line for ${t}`);
+    for (const t of b.dislikes) assert(line(b.lost[t]), `${f.id}: no lost line for ${t}`);
+    assert(line(b.meet) && line(b.tie.won) && line(b.tie.lost), `${f.id}: meet and tie lines`);
+    const fr = b.friend, foe = b.foe;
+    assert(fr.tags.length && line(fr.log) && line(fr.rescue) && line(fr.survive), `${f.id}: friend needs tags, log, rescue, survive`);
+    assert(foe.danger === 'harsh' && foe.counters.length && foe.omens.length >= 2, `${f.id}: foe is harsh, countered, with 2+ omens`);
+    for (const k of ['death', 'survive', 'escape', 'aftermath']) assert(line(foe[k]), `${f.id}: foe needs ${k}`);
+  }
+});
+test('allies that step in have both a meeting and a rescue', () => {
+  for (const f of ALL()) if (f.meet || f.rescue) assert(line(f.meet) && line(f.rescue), `${f.id}: meet and rescue go together`);
+});
+test('bonds: most turn on the facts, every one turns both ways, and the deciding facts stay on the card', () => {
+  const bonded = planets.filter(p => p.fate.explain.bonds);
+  const all = bonded.flatMap(p => p.fate.explain.bonds);
+  const ties = (100 * all.filter(b => !b.by).length) / all.length;
+  assert(ties < 30, `${ties.toFixed(1)}% of bonds were coin flips`);
+  const ways = new Map();
+  for (const b of all) ways.set(b.creature, (ways.get(b.creature) || new Set()).add(b.way));
+  const oneWay = ALL().filter(f => f.bond && (ways.get(f.id) || new Set()).size < 2).map(f => f.id);
+  assert(!oneWay.length, `only ever one way (or never seen): ${oneWay.join(', ')}`);
+  for (const p of bonded) for (const b of p.fate.explain.bonds) {
+    const l = p.lines.find(x => x.id === b.by);
+    if (b.by) assert(l && !l.hidden && l.kind !== 'twist', `${p.key}: ${b.creature} tipped by ${b.by}, which is not on the card`);
+  }
+});
 test('dangerous fragments have death text', () => {
   for (const cat of ['worlds', 'skies', 'quirks', 'life', 'twists']) for (const f of CONTENT[cat]) {
     if (f.danger === 'lethal' || f.danger === 'harsh' || f.dooms) assert(f.death, `${f.id} has no death line`);
@@ -112,5 +147,11 @@ test('dangerous fragments have death text', () => {
   test(`metrics on modifier days: ${modDays.length}/${N} days · survive ${survival(mods).toFixed(1)}% · PIP top pick ${pipWin(modDays).toFixed(1)}%`, () => {});
   const perMod = [...byMod].map(([id, ds]) => `${id.replace(/^m-/, '')} ${survival(ds.flat()).toFixed(0)}%/${pipWin(ds).toFixed(0)}%`).join(', ');
   test(`metrics per modifier (survive/PIP pick): ${perMod}`, () => {});
+  const bonds = planets.flatMap(p => p.fate.explain.bonds || []);
+  const bondPct = pct(planets.filter(p => p.fate.explain.bonds).length).toFixed(1);
+  const friends = bonds.length ? ((100 * bonds.filter(b => b.way === 'friend').length) / bonds.length).toFixed(0) : '-';
+  const ties = bonds.length ? ((100 * bonds.filter(b => !b.by).length) / bonds.length).toFixed(0) : '-';
+  const rescues = pct(planets.filter(p => p.fate.log.some(e => e.tone === 'rescue')).length).toFixed(1);
+  test(`metrics: bonds on ${bondPct}% (${friends}% friends, ${ties}% coin flips) · ally rescues ${rescues}%`, () => {});
   test(`metrics: survive ${surv}% · PIP top pick ${pip}% · lore ${lore}% · twist ${twist}% · story ${story}% · survivors/day ${daysByCount.join('/')} · top causes: ${top}`, () => {});
 }

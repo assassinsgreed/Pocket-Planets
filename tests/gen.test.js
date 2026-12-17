@@ -513,7 +513,7 @@ test('fate: every warning from a danger that does not end the year pays off', ()
       if (e.tone !== 'omen' || causeOmens.some(o => e.text.startsWith(o))) continue;
       const owner = p.fragments.map(id => fragById.get(id)).find(f => (f.omens || []).some(o => e.text.startsWith(o.split('{')[0])));
       if (!owner || owner === ender) continue;
-      assert(log.slice(i + 1).some(x => x.tone === 'close' || x.tone === 'scar' || x.tone === 'alive'), `${p.key}: "${e.text}" never pays off`);
+      assert(log.slice(i + 1).some(x => x.tone === 'close' || x.tone === 'scar' || x.tone === 'rescue' || x.tone === 'alive'), `${p.key}: "${e.text}" never pays off`);
     }
   }
 });
@@ -621,9 +621,13 @@ test('fate.explain: killedBy matches the cause and names a fragment on the plane
 });
 test('fate.explain: a saved danger prefers a counter shown on the card', () => {
   for (const d of days) for (const p of d) for (const s of ex(p.fate).saved) {
-    const f = fragById.get(s.danger), by = fragById.get(s.by);
+    const d = fragById.get(s.danger), by = fragById.get(s.by);
     if (by.saves) continue;
-    assert((by.tags || []).some(t => f.counters.includes(t)), `${p.key}: ${s.by} does not counter ${s.danger}`);
+    // A countered either-way foe keeps its counters on its foe side.
+    const f = d.bond ? d.bond.foe : d;
+    // An either-way creature counters with its friend side's tags.
+    const byTags = [...(by.tags || []), ...(by.bond ? by.bond.friend.tags : [])];
+    assert(byTags.some(t => f.counters.includes(t)), `${p.key}: ${s.by} does not counter ${s.danger}`);
     if (s.by === p.twist) {
       const shown = p.fragments.filter(id => id !== p.twist && id !== s.danger).map(id => fragById.get(id));
       assert(!shown.some(g => (g.tags || []).some(t => f.counters.includes(t))), `${p.key}: hidden twist credited over a shown fact`);

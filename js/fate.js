@@ -128,12 +128,17 @@ export function aggravation(f, fragments) {
 }
 // Either-way creatures (`bond`). The other facts on the pick card decide whether one becomes
 // a friend (its `friend` fields join it, and its tags counter dangers like any ally's) or a
-// foe (its `foe` fields: a harsh danger). Each liked tag on the planet counts +1, each
-// disliked one -1. The twist is hidden until you land, so it never tips a bond.
+// foe (its `foe` fields: a harsh danger). Every other fact on the planet counts +1 for each
+// liked tag it carries and -1 for each disliked one, so two sources of food sway it more than
+// one. The twist is hidden until you land, so it never tips a bond. `won`/`lost`: the liked
+// and disliked tags present, the most common first.
 export function bondLean(f, fragments, twistId = null) {
-  const seen = new Set(fragments.filter(g => g !== f && g.id !== twistId).flatMap(g => g.tags || []));
-  const won = f.bond.likes.filter(t => seen.has(t)), lost = f.bond.dislikes.filter(t => seen.has(t));
-  return { score: won.length - lost.length, won, lost };
+  const count = new Map();
+  for (const g of fragments) if (g !== f && g.id !== twistId) for (const t of g.tags || []) count.set(t, (count.get(t) || 0) + 1);
+  const present = ts => ts.filter(t => count.has(t)).sort((a, b) => count.get(b) - count.get(a));
+  const won = present(f.bond.likes), lost = present(f.bond.dislikes);
+  const sum = ts => ts.reduce((n, t) => n + count.get(t), 0);
+  return { score: sum(won) - sum(lost), won, lost };
 }
 /**
  * Swaps each bond fragment for its friend or foe version (same id, with `bonded` saying how
@@ -364,9 +369,11 @@ function buildLog(fragments, tags, outcome, rng, ctx, twistId, hiddenIds) {
   if (bonded && room(2)) {
     const leadsUp = bonded === cause || bonded === outcome.endAlly;
     const hi = leadsUp ? firstOmen - 2 : Math.min(limit, Math.round(end * 0.6));
-    if (hi >= 8 && meet(bonded, hi - 5)) {
+    // A few weeks pass between meeting it and how it turned, when the year allows.
+    const gap = Math.min(20, Math.max(3, Math.floor((hi - 2) / 3)));
+    if (hi >= 8 && meet(bonded, hi - gap)) {
       const from = [...entries].reverse().find(e => e.tone === 'bond').day;
-      turnDay = add(claim(rng.int(from + 5, hi), from + 3, hi), fill(bonded.bonded.turn, bonded), 'bond');
+      turnDay = add(claim(rng.int(from + gap, Math.max(from + gap, hi)), from + gap, hi), fill(bonded.bonded.turn, bonded), 'bond');
     }
   }
 

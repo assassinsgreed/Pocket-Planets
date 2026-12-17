@@ -47,6 +47,8 @@ export function helpPages() {
           fact('life danger-lethal', 'LIFE', 'Packs of glass wolves hunt at dusk.', ['countered', 'COUNTERED']),
           fact('quirk', 'QUIRK', 'The canyon walls are riddled with dry caves.', ['saved', 'SAVED YOU']),
           fact('sky danger-harsh', 'SKY', 'Thunderstorms roll in every evening.', ['worse', 'MADE IT WORSE'])),
+        h('p', {}, 'Some creatures could go either way. The rest of the planet decides: they warm to some things and take against others, ',
+          'and a friend will step in when you need one. Afterwards the planet shows what ', b('WON IT OVER'), ' or ', b('PUT IT OFF'), '.'),
         h('p', {}, 'Tap the diary, or press ', b('Space'), ', to read the next entry. ', b('Back'), ' (or ', b('←'), ') turns back a page.'),
       ],
     },

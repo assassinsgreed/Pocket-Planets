@@ -13,8 +13,9 @@ import { WET } from './packs/wet.js';
 import { STRANGE } from './packs/strange.js';
 import { GENERAL } from './packs/general.js';
 import { FRONTIER } from './packs/frontier.js';
+import { BONDS } from './packs/bonds.js';
 
-const PACKS = [HOT, WET, STRANGE, GENERAL, FRONTIER];
+const PACKS = [HOT, WET, STRANGE, GENERAL, FRONTIER, BONDS];
 const merge = (base, key) => [...base, ...PACKS.flatMap(p => p[key] || [])];
 
 export const CONTENT = {
