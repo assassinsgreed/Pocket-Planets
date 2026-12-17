@@ -109,3 +109,21 @@ test('codex goals: every thread in the real content has a hint', () => {
   assertEq(goals.length, CONTENT.threads.length);
   for (const g of goals) assert(g.hint && g.hint.length < 140, `${g.thread}: ${g.hint}`);
 });
+
+import { drawShareCard, shareCardBlob } from '../js/sharecard.js';
+import { generateDay } from '../js/generator.js';
+test('share card: draws a chunky PNG of the result', async () => {
+  const planet = generateDay('2026-12-18')[0];
+  const r = { planet, name: 'A Very Long Planet Name Prime (Lot 3)', dayNo: 3, survived: false, deathDay: 121, streak: 2, modifier: 'Solar Maximum', site: 'x.io' };
+  const c = await drawShareCard(r);
+  assertEq([c.width, c.height], [1200, 632]);
+  const px = c.getContext('2d').getImageData(0, 0, 1200, 632).data;
+  // scaled 4x without smoothing: every 4x4 block is one colour
+  for (const [x, y] of [[48, 88], [200, 200], [600, 300], [1000, 500]]) {
+    const at = (dx, dy) => px.slice(((y + dy) * 1200 + x + dx) * 4, ((y + dy) * 1200 + x + dx) * 4 + 4).join();
+    assertEq(at(3, 3), at(0, 0), `block at ${x},${y}`);
+  }
+  const blob = await shareCardBlob(r);
+  assertEq(blob.type, 'image/png');
+  assert(blob.size > 1000);
+});

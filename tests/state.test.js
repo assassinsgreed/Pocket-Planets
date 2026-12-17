@@ -155,3 +155,7 @@ test('album: dates read like the game', () => {
   assertEq(entryWhen({ mode: 'daily', date: '2027-01-02' }), '2 JAN 2027');
   assertEq(entryWhen({ mode: 'endless', date: '2027-01-02', round: 0 }), 'ENDLESS · 2 JAN 2027 · ROUND 1');
 });
+test('share: names the planet and the day\'s modifier when given', () => {
+  assertEq(shareText({ dayNo: 9, slot: 0, survived: false, deathDay: 12, streak: 0, rate: 0, url: 'u', name: 'Sesnio', modifier: 'Solar Maximum' }),
+    'Pocket Planets #9 🪐\nPicked I (Sesnio) → ❌ died on day 12\n★ Solar Maximum\nStreak 0 · 0% overall\nu');
+});

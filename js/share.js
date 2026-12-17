@@ -1,6 +1,9 @@
 export const ROMAN = ['I', 'II', 'III', 'IV'];
 
-export function shareText({ dayNo, slot, survived, deathDay, streak, rate, url }) {
+/** The result as text. `name` (the planet) and `modifier` (the day's, a title) are optional. */
+export function shareText({ dayNo, slot, survived, deathDay, streak, rate, url, name = null, modifier = null }) {
   const outcome = survived ? '✅ survived 365 days' : `❌ died on day ${deathDay}`;
-  return `Pocket Planets #${dayNo} 🪐\nPicked ${ROMAN[slot]} → ${outcome}\nStreak ${streak} · ${rate}% overall\n${url}`;
+  const picked = name ? `Picked ${ROMAN[slot]} (${name})` : `Picked ${ROMAN[slot]}`;
+  const mod = modifier ? `\n★ ${modifier}` : '';
+  return `Pocket Planets #${dayNo} 🪐\n${picked} → ${outcome}${mod}\nStreak ${streak} · ${rate}% overall\n${url}`;
 }

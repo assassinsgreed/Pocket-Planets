@@ -225,6 +225,10 @@ dialog .actions { display: flex; gap: 10px; justify-content: flex-end; margin-to
 .help-dots button[aria-selected="true"] { background: var(--gold); border-color: #ffdf80 #2a1a00 #2a1a00 #ffdf80; }
 .help-extra { margin-top: 10px; }
 button.linkish { background: none; border: none; color: var(--dim); padding: 6px 4px; text-decoration: underline; text-underline-offset: 3px; }
+/* share */
+.share .card { display: block; width: 100%; image-rendering: pixelated; border: 3px solid #000; margin: 4px 0 6px; }
+.share textarea { width: 100%; font: inherit; background: #0c0920; color: var(--text); border: 2px solid var(--hi); }
+a.btn { display: inline-flex; align-items: center; text-decoration: none; box-sizing: border-box; }
 /* album */
 .album-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
 .album-tile { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 6px; text-transform: none; font-family: 'VT323', monospace; font-size: 19px; min-width: 0; }

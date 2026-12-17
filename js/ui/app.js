@@ -16,6 +16,7 @@ import { openAlbum } from './album.js';
 import { albumEntry } from '../album.js';
 import { generateDay } from '../generator.js';
 import { codexGoals } from '../codex.js';
+import { shareCardBlob } from '../sharecard.js';
 
 const $ = sel => document.querySelector(sel);
 const screen = $('#screen');
@@ -369,19 +370,34 @@ async function share() {
   const rec = store.history()[today];
   if (!rec) return;
   const st = computeStats(store.history(), today);
-  const text = shareText({ dayNo: dayNumber(today), slot: rec.slot, survived: rec.survived, deathDay: rec.deathDay, streak: st.streak, rate: st.rate, url: location.origin + location.pathname });
-  // Phones get the system share sheet; desktops keep copy-to-clipboard.
+  const planet = daily.planets[rec.slot];
+  const modifier = (planet.modifier && planet.modifier.title) || null;
+  const text = shareText({ dayNo: dayNumber(today), slot: rec.slot, survived: rec.survived, deathDay: rec.deathDay, streak: st.streak, rate: st.rate,
+    url: location.origin + location.pathname, name: planet.name, modifier });
+  const card = { planet, name: planet.name, dayNo: dayNumber(today), survived: rec.survived, deathDay: rec.deathDay, streak: st.streak, modifier, site: location.host };
+  let blob = null;
+  try { blob = await shareCardBlob(card); } catch (e) { console.warn('share card failed', e); }
+  // Phones get the system share sheet, with the card as a picture when they take files.
   if (navigator.share && matchMedia('(pointer: coarse)').matches) {
-    try { await navigator.share({ text }); return; }
-    catch (e) { if (e.name === 'AbortError') return; } // cancelled; anything else falls back to copying
+    const file = blob && new File([blob], `pocket-planets-${dayNumber(today)}.png`, { type: 'image/png' });
+    const data = file && navigator.canShare && navigator.canShare({ files: [file] }) ? { files: [file], text } : { text };
+    try { await navigator.share(data); return; }
+    catch (e) { if (e.name === 'AbortError') return; } // cancelled; anything else falls back below
   }
-  try { await navigator.clipboard.writeText(text); toast('Copied! Paste it to your friends.'); }
-  catch {
-    clear(modal).append(h('div', { class: 'panel' }, h('h2', {}, 'Copy your result'),
-      h('textarea', { rows: 5, style: 'width:100%;font:inherit', readonly: true }, text),
-      h('div', { class: 'actions' }, h('button', { type: 'button', onclick: () => modal.close() }, 'Done'))));
-    modal.showModal();
-  }
+  // Desktops copy the text and show the card, with a button to save it.
+  let copied = false;
+  try { await navigator.clipboard.writeText(text); copied = true; } catch { /* shown to copy by hand */ }
+  clear(modal);
+  const url = blob && URL.createObjectURL(blob);
+  const done = h('button', { type: 'button', class: 'gold', onclick: () => modal.close() }, 'Done');
+  modal.append(h('div', { class: 'panel share' }, h('h2', {}, 'Share your result'),
+    copied ? h('p', {}, 'Copied! Paste it to your friends.') : h('textarea', { rows: 5, readonly: true, 'aria-label': 'Your result' }, text),
+    url ? h('img', { class: 'card', src: url, alt: `Share card: ${planet.name}, ${rec.survived ? 'survived' : `died on day ${rec.deathDay}`}` }) : null,
+    h('div', { class: 'actions' },
+      url ? h('a', { class: 'btn', href: url, download: `pocket-planets-${dayNumber(today)}.png` }, 'Save image') : null, done)));
+  modal.addEventListener('close', () => url && setTimeout(() => URL.revokeObjectURL(url), 1000), { once: true });
+  modal.showModal();
+  done.focus();
 }
 
 // ── stats ──────────────────────────────────────────────────────────────────
@@ -501,6 +517,7 @@ if (isLocal && params.get('debugAlbum')) {
   }
   openAlbum(modal, store.album());
 } else if (isLocal && params.get('debugCodex')) openCodex();
+else if (isLocal && params.get('debugShare') && daily.picked != null) share();
 else if (isLocal && (params.has('debugPick') || params.has('debugEndless'))) { /* dev shortcuts skip the welcome */ }
 else if (isLocal && params.get('debugWelcome')) openHelp(+params.get('debugWelcome') - 1 || 0, { first: true });
 else if (!store.getSetting('welcomed', false)) openHelp(0, { first: true });
