@@ -203,8 +203,15 @@ header.top nav { display: flex; gap: 8px; flex-wrap: wrap; }
 .journey-head .name { font-family: 'PressStart', monospace; font-size: 15px; color: var(--gold); margin-bottom: 8px; }
 .journey-head .sub { font-family: 'PressStart', monospace; font-size: 10px; color: var(--dim); line-height: 1.5; }
 .journey-head .hint { color: #6a62a0; margin-top: 4px; }
-.journey .log { cursor: pointer; }
+.journey .diary-pane { cursor: pointer; }
+.journey .diary-count { font-family: 'PressStart', monospace; font-size: 10px; color: var(--dim); margin-bottom: 8px; }
+/* one entry at a time: the page keeps its height so the buttons don't jump about */
+.journey .diary-page li { min-height: 5.5em; margin-bottom: 0; }
+.journey .diary-summary .log-head { margin: 16px 0 8px; font-size: 10px; }
+.journey .diary-summary .log-head.alive { color: var(--good); }
+.journey .diary-summary .log-head.dead { color: var(--bad); }
 .journey .actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 16px; }
+.journey .actions .back { margin-right: auto; }
 .journey .verdict { margin: 14px 0 0; }
 .journey .verdict .big { animation: pop 0.25s steps(3); }
 @keyframes pop { from { transform: scale(1.6); opacity: 0; } }
@@ -379,13 +386,15 @@ body.fx canvas.planet { filter: blur(0.35px) saturate(1.1); }
   header.top > div { min-width: 0; }
   header.top nav { width: 100%; gap: 4px; flex-wrap: nowrap; }
   header.top nav button { flex: 1 1 auto; padding: 8px 3px; white-space: nowrap; }
-  /* the diary's Next button stays on screen as the log grows */
+  /* the diary's buttons stay on screen, under a long summary too */
   .journey .actions {
     position: sticky; bottom: 0; z-index: 2;
     margin: 16px -16px -14px; padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
     background: var(--panel); border-top: 2px solid #2a2258;
   }
-  .journey .log li, .journey .verdict { scroll-margin-bottom: 80px; }
+  .journey .diary-pane, .journey .verdict { scroll-margin-bottom: 80px; }
+  .journey .actions button { white-space: nowrap; }
+  .journey .skip .wide { display: none; }
   .detail { gap: 10px; }
   #stats .nums { gap: 14px; }
   .detail { grid-template-columns: 1fr; }

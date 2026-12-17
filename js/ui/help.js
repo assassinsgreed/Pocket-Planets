@@ -47,7 +47,7 @@ export function helpPages() {
           fact('life danger-lethal', 'LIFE', 'Packs of glass wolves hunt at dusk.', ['countered', 'COUNTERED']),
           fact('quirk', 'QUIRK', 'The canyon walls are riddled with dry caves.', ['saved', 'SAVED YOU']),
           fact('sky danger-harsh', 'SKY', 'Thunderstorms roll in every evening.', ['worse', 'MADE IT WORSE'])),
-        h('p', {}, 'Tap the diary, or press ', b('Space'), ', to read the next entry.'),
+        h('p', {}, 'Tap the diary, or press ', b('Space'), ', to read the next entry. ', b('Back'), ' (or ', b('←'), ') turns back a page.'),
       ],
     },
     {

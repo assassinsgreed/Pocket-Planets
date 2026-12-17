@@ -1,6 +1,6 @@
 // Pocket Planets UI: pick → your fate → browse all four → stats & share.
 import { h, clear } from './dom.js';
-import { typeInto, setTypewriter, setTypeSound } from './typewriter.js';
+import { typeInto, setTypewriter, setTypeSound, skipAll } from './typewriter.js';
 import { play, setSound } from '../audio.js';
 import { startDaily, startEndless, nextEndlessRound, commitPick } from '../game.js';
 import { createStore } from '../storage.js';
@@ -285,80 +285,106 @@ function doPick(i) {
   renderJourney(newLore);
 }
 
-// ── your year, one diary entry per click ───────────────────────────────────
+// ── your year, one diary entry at a time ───────────────────────────────────
+// The diary is a single page you leaf through with Back and Next. Past the last entry
+// comes the verdict, with the whole year listed underneath as a summary.
 function renderJourney(newLore) {
   resetScreen(); header();
   const i = current.picked;
   const p = current.planets[i];
   const { log, survived } = p.fate;
-  const list = h('ol', { class: 'log' });
+  const page = h('ol', { class: 'log diary-page', 'aria-live': 'polite' });
+  const count = h('div', { class: 'diary-count' });
+  const pane = h('div', { class: 'diary-pane' }, count, page);
+  const back = h('button', { type: 'button', class: 'back' }, '◀︎ Back');
   const next = h('button', { type: 'button', class: 'gold next' }, 'Next ▶︎'); // ▶ is in the pixel font (▸ isn't); FE0E stops iOS drawing it as an emoji
-  const skip = h('button', { type: 'button' }, 'Skip to the end');
+  const skip = h('button', { type: 'button', class: 'skip', 'aria-label': 'Skip to the end' }, 'Skip', h('span', { class: 'wide' }, ' to the end'));
   const verdict = h('div', { class: 'verdict' });
+  const summary = h('div', { class: 'diary-summary' });
   const canvas = planetCanvas(p, `Planet ${ROMAN[i]}: ${p.name}`);
+  const hint = h('div', { class: 'sub hint', 'aria-hidden': 'true' }, matchMedia('(pointer: coarse)').matches ? 'TAP THE DIARY TO READ ON' : 'CLICK OR PRESS SPACE TO READ ON');
   const panel = h('div', { class: 'journey panel' },
     h('div', { class: 'journey-head' },
       canvas,
-      h('div', {}, h('div', { class: 'name' }, `${ROMAN[i]} · ${p.name}`), h('div', { class: 'sub' }, 'YOUR YEAR ON THE PLANET'),
-        h('div', { class: 'sub hint', 'aria-hidden': 'true' }, matchMedia('(pointer: coarse)').matches ? 'TAP THE DIARY TO READ ON' : 'CLICK OR PRESS SPACE TO READ ON'))),
-    list, verdict,
-    h('div', { class: 'actions' }, skip, next));
+      h('div', {}, h('div', { class: 'name' }, `${ROMAN[i]} · ${p.name}`), h('div', { class: 'sub' }, 'YOUR YEAR ON THE PLANET'), hint)),
+    pane, verdict, summary,
+    h('div', { class: 'actions' }, back, skip, next));
   screen.append(panel);
 
-  let k = 0, busy = false, pressBusy = false, done = false;
+  // at: the entry on the page. seen: how many entries have been read (only those type out).
+  let at = -1, seen = 0, busy = false, pressBusy = false, done = false;
   // The press that finishes the typing (the typewriter skips on any press) shouldn't also
-  // advance the diary. Our listeners run before the window's, so they see it still typing.
+  // turn the page. Our listeners run before the window's, so they see it still typing.
   panel.addEventListener('pointerdown', () => { pressBusy = busy; });
-  next.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') pressBusy = busy; });
+  [back, next].forEach(b => b.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') pressBusy = busy; }));
+  const atEnd = () => at === log.length - 1;
+  const syncButtons = () => {
+    back.disabled = at <= 0;
+    next.textContent = atEnd() ? 'The end ▶︎' : 'Next ▶︎';
+    count.textContent = `ENTRY ${at + 1} OF ${log.length}`;
+  };
+  const show = async n => {
+    at = n;
+    const e = log[n];
+    const fresh = n >= seen;
+    seen = Math.max(seen, n + 1);
+    const li = logItem(e, fresh ? '' : e.text);
+    clear(page).append(li);
+    syncButtons();
+    pane.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    if (!fresh) return;
+    busy = true;
+    await typeInto(li.querySelector('.text'), e.text, { cps: 55 });
+    busy = false;
+  };
+  // Past the last entry: the verdict, and the year in full beneath it.
   const finish = () => {
     if (done) return;
     done = true;
     canvas.reveal();
+    pane.remove(); back.remove(); skip.remove(); hint.remove();
     verdict.className = `verdict ${survived ? 'alive' : 'dead'}`;
     verdict.append(h('div', { class: 'big' }, survived ? 'YOU SURVIVED' : 'YOU DIED'));
+    summary.append(h('h3', { class: `log-head ${survived ? 'alive' : 'dead'}` }, 'YOUR YEAR'), logList(log));
     play(survived ? 'survive' : 'death');
-    skip.remove();
-    panel.querySelector('.hint')?.remove();
     next.textContent = 'See all four planets →';
     verdict.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     renderStats();
   };
-  const step = async () => {
-    const e = log[k++];
-    const li = logItem(e, '');
-    list.append(li);
-    li.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-    busy = true;
-    await typeInto(li.querySelector('.text'), e.text, { cps: 55 });
-    busy = false;
-    if (k === log.length) finish();
-  };
+  const forward = () => { if (atEnd()) finish(); else show(at + 1); };
+  const backward = () => { if (at > 0) show(at - 1); };
   const onward = () => { renderReveal(false, newLore); scrollTo({ top: 0 }); };
   next.onclick = () => {
     if (pressBusy) { pressBusy = false; return; }
-    if (done) onward(); else if (!busy) step();
+    if (done) onward(); else if (!busy) forward();
+  };
+  back.onclick = () => {
+    if (pressBusy) { pressBusy = false; return; }
+    if (!busy) backward();
   };
   // A tap anywhere on the diary reads on (but not once it's over: leaving takes the button).
   panel.addEventListener('click', e => {
     if (e.target.closest('button, a') || done) return;
     if (pressBusy) { pressBusy = false; return; }
     if (String(getSelection?.() || '')) return;   // selecting text, not tapping
-    if (!busy) step();
+    if (!busy) forward();
   });
-  // Space or Enter anywhere reads on too; on a focused button they press it instead.
+  // Space, Enter or → anywhere reads on; ← goes back. On a focused button Space/Enter press it instead.
   screenKeys = e => {
-    if (!isAdvanceKey(e) || ownsKeys(e.target)) return;
+    const fwd = isAdvanceKey(e) && !ownsKeys(e.target);
+    const arrow = !done && (e.key === 'ArrowRight' || e.key === 'ArrowLeft') && !e.ctrlKey && !e.metaKey && !e.altKey;
+    if (!fwd && !arrow) return;
     e.preventDefault();
-    if (busy) return;      // this press finishes the typing (the typewriter hears it next)
-    if (done) onward(); else step();
+    if (busy) { if (arrow) skipAll(); return; }   // this press finishes the typing (the typewriter hears Space/Enter itself)
+    if (e.key === 'ArrowLeft') backward();
+    else if (done) onward(); else forward();
   };
   skip.onclick = () => {
-    clear(list).append(...log.map(e => logItem(e)));
-    k = log.length;
+    seen = log.length;
     finish();
     next.focus();
   };
-  step();
+  show(0);
   next.focus();
   // Today's play is already saved; leave it out until the verdict, so the stats don't spoil it.
   renderStats({ hideToday: true });
