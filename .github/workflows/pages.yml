@@ -1,15 +1,21 @@
 name: Test and deploy to GitHub Pages
 
+# Every push to main is a release. If the commit has no v* tag yet, it gets the next
+# patch version after the highest tag (v0.1.3 -> v0.1.4; v0.0.1 when there are none).
+# To bump the minor or major version, tag the commit yourself (git tag v0.2.0) and push
+# the tag; it deploys as is, and later pushes count up from it.
 on:
   push:
     branches: [main]
+    tags: ['v*']
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write   # to push the new version tag
   pages: write
   id-token: write
 
+# Whole runs queue one after another, so each one sees the tag the last one pushed.
 concurrency:
   group: pages
   cancel-in-progress: false
@@ -35,7 +41,22 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0   # tags, for the version shown in the title
+          fetch-depth: 0   # all tags, to find the latest version
+      - name: Pick the version
+        id: version
+        run: |
+          HERE="$(git tag --points-at HEAD -l 'v*' --sort=-v:refname | head -n1)"
+          if [ -n "$HERE" ]; then
+            echo "Commit is already tagged $HERE"
+            echo "new=" >> "$GITHUB_OUTPUT"
+          else
+            LATEST="$(git tag -l 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n1)"
+            IFS=. read -r MAJ MIN PAT <<< "${LATEST:-v0.0.0}"
+            NEXT="${MAJ}.${MIN}.$((PAT + 1))"
+            echo "Latest is ${LATEST:-none}; this release is $NEXT"
+            git tag "$NEXT"   # local for now, so stamp.sh sees it; pushed after deploying
+            echo "new=$NEXT" >> "$GITHUB_OUTPUT"
+          fi
       - name: Assemble site (game files only)
         run: |
           mkdir _site
@@ -47,3 +68,6 @@ jobs:
           path: _site
       - id: deployment
         uses: actions/deploy-pages@v4
+      - name: Push the version tag
+        if: steps.version.outputs.new != ''
+        run: git push origin "refs/tags/${{ steps.version.outputs.new }}"
