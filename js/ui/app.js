@@ -9,6 +9,7 @@ import { localDateKey, dayNumber, msUntilLocalMidnight } from '../date.js';
 import { mountPlanet, setMotion } from '../render/views.js';
 import { startStarfield } from '../render/starfield.js';
 import { CONTENT } from '../content/index.js';
+import { slotForKey, isAdvanceKey, ownsKeys, isTyping } from './keys.js';
 
 const $ = sel => document.querySelector(sel);
 const screen = $('#screen');
@@ -34,6 +35,9 @@ let current = daily;           // the round on screen (daily or endless)
 let endlessRun = null;
 let sessionNewLore = new Set();
 let unmounts = [];
+// The screen on show handles single keys through this (set by each screen, cleared on change).
+let screenKeys = null;
+const narrow = matchMedia('(max-width: 720px)');
 
 // ── effects toggle ─────────────────────────────────────────────────────────
 function applyFx() {
@@ -55,15 +59,22 @@ function planetCanvas(planet, label, { revealed = false } = {}) {
   c.reveal = un.reveal;
   return c;
 }
-function resetScreen() { unmounts.forEach(u => u()); unmounts = []; clear(screen); }
+function resetScreen() { unmounts.forEach(u => u()); unmounts = []; screenKeys = null; clear(screen); }
+// Keys reach the screen only with no dialog open and nobody typing.
+document.addEventListener('keydown', e => {
+  if (modal.open || e.defaultPrevented || isTyping(e.target) || !screenKeys) return;
+  screenKeys(e);
+});
 function toast(text) {
   const t = h('div', { class: 'toast panel', role: 'status' }, text);
   document.body.append(t);
   setTimeout(() => t.remove(), 2200);
 }
+// Each stat stays on one line; the line breaks between them.
 function fmtStats(p) {
   const s = p.stats;
-  return `${s.tempC} °C · ${s.gravity} g · DAY ${s.dayHours == null ? 'NEVER ENDS' : s.dayHours + ' H'}`;
+  const parts = [`${s.tempC} °C`, `${s.gravity} g`, `DAY ${s.dayHours == null ? 'NEVER ENDS' : s.dayHours + ' H'}`];
+  return parts.flatMap((t, i) => [i ? ' · ' : null, h('span', { class: 'nowrap' }, t)]).filter(Boolean);
 }
 const KIND = { world: 'WORLD', sky: 'SKY', quirk: 'QUIRK', life: 'LIFE', twist: 'TWIST', found: 'FOUND' };
 const stars = p => `${'★'.repeat(p.pip.stars)}${'☆'.repeat(5 - p.pip.stars)}`;
@@ -95,7 +106,7 @@ function renderPick() {
   const grid = h('div', { class: 'grid', role: 'group', 'aria-label': 'Choose a planet' });
   let cursor = 0;
   const cards = current.planets.map((p, i) => {
-    const card = h('div', { class: 'planet-card panel' },
+    const card = h('div', { class: 'planet-card panel', 'aria-label': `Planet ${ROMAN[i]}` },
       h('div', { class: 'top' },
         planetCanvas(p, `Planet ${ROMAN[i]}: ${p.name}`),
         h('div', { class: 'head' },
@@ -108,14 +119,49 @@ function renderPick() {
     card.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') setCursor(i); });
     return card;
   });
-  const setCursor = i => { cursor = i; cards.forEach((c, j) => c.classList.toggle('cursor', i === j)); };
+  // On phones the cards are a swiping carousel; the I–IV tabs show where you are and jump.
+  const dots = h('div', { class: 'dots', role: 'tablist', 'aria-label': 'Planets' });
+  const dotButtons = cards.map((_, i) => h('button', { type: 'button', role: 'tab', 'aria-label': `Planet ${ROMAN[i]}`, onclick: () => { setCursor(i); scrollToCard(i); } }, ROMAN[i]));
+  dots.append(...dotButtons);
+  const setCursor = i => {
+    cursor = i;
+    cards.forEach((c, j) => c.classList.toggle('cursor', i === j));
+    dotButtons.forEach((b, j) => b.setAttribute('aria-selected', String(i === j)));
+  };
+  const carousel = () => narrow.matches && grid.scrollWidth > grid.clientWidth + 4;
+  const scrollToCard = i => {
+    if (!carousel()) return;
+    const c = cards[i];
+    grid.scrollTo({ left: c.offsetLeft - (grid.clientWidth - c.offsetWidth) / 2, behavior: fx && !reducedMotion ? 'smooth' : 'auto' });
+  };
+  // Follow the swipe: the card nearest the middle is the one you're on.
+  let raf = 0;
+  grid.addEventListener('scroll', () => {
+    if (raf) return;
+    raf = requestAnimationFrame(() => {
+      raf = 0;
+      const mid = grid.scrollLeft + grid.clientWidth / 2;
+      let best = 0;
+      cards.forEach((c, j) => { if (Math.abs(c.offsetLeft + c.offsetWidth / 2 - mid) < Math.abs(cards[best].offsetLeft + cards[best].offsetWidth / 2 - mid)) best = j; });
+      if (best !== cursor) setCursor(best);
+    });
+  }, { passive: true });
+  const focusCard = i => { setCursor(i); cards[i].querySelector('button').focus({ preventScroll: true }); scrollToCard(i); };
   setCursor(0);
   grid.append(...cards);
-  screen.append(grid);
+  screen.append(dots, grid);
   grid.addEventListener('keydown', e => {
-    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { setCursor((cursor + 1) % 4); cards[cursor].querySelector('button').focus(); e.preventDefault(); }
-    if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { setCursor((cursor + 3) % 4); cards[cursor].querySelector('button').focus(); e.preventDefault(); }
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { focusCard((cursor + 1) % 4); e.preventDefault(); }
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { focusCard((cursor + 3) % 4); e.preventDefault(); }
   });
+  // 1–4 jump to a planet and focus its button, so Enter picks it.
+  screenKeys = e => {
+    const i = slotForKey(e);
+    if (i == null) return;
+    e.preventDefault();
+    focusCard(i);
+    (carousel() ? grid : cards[i]).scrollIntoView({ block: 'nearest' });
+  };
   renderStats();
 }
 
@@ -132,22 +178,24 @@ function renderJourney(newLore) {
   const p = current.planets[i];
   const { log, survived } = p.fate;
   const list = h('ol', { class: 'log' });
-  const next = h('button', { type: 'button', class: 'gold' }, 'Next ▶︎'); // ▶ is in the pixel font (▸ isn't); FE0E stops iOS drawing it as an emoji
+  const next = h('button', { type: 'button', class: 'gold next' }, 'Next ▶︎'); // ▶ is in the pixel font (▸ isn't); FE0E stops iOS drawing it as an emoji
   const skip = h('button', { type: 'button' }, 'Skip to the end');
   const verdict = h('div', { class: 'verdict' });
   const canvas = planetCanvas(p, `Planet ${ROMAN[i]}: ${p.name}`);
-  screen.append(h('div', { class: 'journey panel' },
+  const panel = h('div', { class: 'journey panel' },
     h('div', { class: 'journey-head' },
       canvas,
-      h('div', {}, h('div', { class: 'name' }, `${ROMAN[i]} · ${p.name}`), h('div', { class: 'sub' }, 'YOUR YEAR ON THE PLANET'))),
+      h('div', {}, h('div', { class: 'name' }, `${ROMAN[i]} · ${p.name}`), h('div', { class: 'sub' }, 'YOUR YEAR ON THE PLANET'),
+        h('div', { class: 'sub hint', 'aria-hidden': 'true' }, matchMedia('(pointer: coarse)').matches ? 'TAP THE DIARY TO READ ON' : 'CLICK OR PRESS SPACE TO READ ON'))),
     list, verdict,
-    h('div', { class: 'actions' }, skip, next)));
+    h('div', { class: 'actions' }, skip, next));
+  screen.append(panel);
 
-  let k = 0, busy = false, wasBusy = false, done = false;
-  // The press that finishes the typing (the typewriter skips on any press)
-  // shouldn't also advance the diary. Our listeners run before the window's.
-  next.addEventListener('pointerdown', () => { wasBusy = busy; });
-  next.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') wasBusy = busy; });
+  let k = 0, busy = false, pressBusy = false, done = false;
+  // The press that finishes the typing (the typewriter skips on any press) shouldn't also
+  // advance the diary. Our listeners run before the window's, so they see it still typing.
+  panel.addEventListener('pointerdown', () => { pressBusy = busy; });
+  next.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') pressBusy = busy; });
   const finish = () => {
     if (done) return;
     done = true;
@@ -155,6 +203,7 @@ function renderJourney(newLore) {
     verdict.className = `verdict ${survived ? 'alive' : 'dead'}`;
     verdict.append(h('div', { class: 'big' }, survived ? 'YOU SURVIVED' : 'YOU DIED'));
     skip.remove();
+    panel.querySelector('.hint')?.remove();
     next.textContent = 'See all four planets →';
     verdict.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     renderStats();
@@ -169,9 +218,24 @@ function renderJourney(newLore) {
     busy = false;
     if (k === log.length) finish();
   };
+  const onward = () => { renderReveal(false, newLore); scrollTo({ top: 0 }); };
   next.onclick = () => {
-    if (wasBusy) { wasBusy = false; return; }
-    if (done) { renderReveal(false, newLore); scrollTo({ top: 0 }); } else if (!busy) step();
+    if (pressBusy) { pressBusy = false; return; }
+    if (done) onward(); else if (!busy) step();
+  };
+  // A tap anywhere on the diary reads on (but not once it's over: leaving takes the button).
+  panel.addEventListener('click', e => {
+    if (e.target.closest('button, a') || done) return;
+    if (pressBusy) { pressBusy = false; return; }
+    if (String(getSelection?.() || '')) return;   // selecting text, not tapping
+    if (!busy) step();
+  });
+  // Space or Enter anywhere reads on too; on a focused button they press it instead.
+  screenKeys = e => {
+    if (!isAdvanceKey(e) || ownsKeys(e.target)) return;
+    e.preventDefault();
+    if (busy) return;      // this press finishes the typing (the typewriter hears it next)
+    if (done) onward(); else step();
   };
   skip.onclick = () => {
     clear(list).append(...log.map(e => logItem(e)));

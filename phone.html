@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pocket Planets · phone frame</title>
+<style>
+  body { margin: 0; background: #222; display: flex; gap: 12px; padding: 8px; align-items: flex-start; }
+  iframe { border: 0; background: #000; flex: none; }
+  p { color: #aaa; font: 12px monospace; margin: 0; }
+</style>
+</head>
+<body>
+<!-- Dev only (not deployed): the game in a phone-sized frame, since headless browsers
+     won't size a window below ~500px. Everything after ? goes to the game, except:
+     w, h = frame size (default 412 x 915, a Pixel 10 Pro); scroll = px to scroll the game;
+     click = CSS selectors (| between) to click once loaded; wait = ms before that (600). -->
+<script>
+  const q = new URLSearchParams(location.search);
+  const w = +(q.get('w') || 412), h = +(q.get('h') || 915), scroll = q.get('scroll'), click = q.get('click'), wait = +(q.get('wait') || 600);
+  for (const k of ['w', 'h', 'scroll', 'click', 'wait']) q.delete(k);
+  const f = document.createElement('iframe');
+  f.width = w; f.height = h;
+  f.src = 'index.html' + (q.toString() ? '?' + q : '');
+  f.onload = () => setTimeout(() => {
+    const d = f.contentDocument;
+    if (click) for (const sel of click.split('|')) d.querySelector(sel)?.click();
+    if (scroll) f.contentWindow.scrollTo(0, scroll === 'end' ? 1e6 : +scroll);
+    const over = d.documentElement.scrollWidth - d.documentElement.clientWidth;
+    const p = document.createElement('p');
+    p.id = 'overflow';
+    p.textContent = `overflow-x: ${over}px`;
+    document.body.append(p);
+  }, wait);
+  document.body.append(f);
+</script>
+</body>
+</html>

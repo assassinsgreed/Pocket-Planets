@@ -36,6 +36,7 @@ h1 .ver { font-size: 10px; color: var(--dim); text-shadow: none; vertical-align:
 h2 { font-size: 14px; margin: 0 0 10px; color: var(--gold); }
 h3 { font-size: 11px; margin: 0 0 6px; color: var(--dim); }
 a { color: var(--pip); }
+.nowrap { white-space: nowrap; }
 
 .wrap {
   max-width: 1040px; margin: 0 auto; padding: 16px;
@@ -82,6 +83,8 @@ header.top nav { display: flex; gap: 8px; flex-wrap: wrap; }
 
 /* ── pick grid ────────────────────────────────────────────────────────── */
 .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+/* I–IV tabs for the phone carousel (hidden on wider screens, where all four show) */
+.dots { display: none; }
 .planet-card { min-width: 0; display: flex; flex-direction: column; gap: 12px; padding: 14px 14px 12px; position: relative; }
 .planet-card .top { display: grid; grid-template-columns: 130px 1fr; gap: 14px; align-items: center; }
 .planet-card .head { min-width: 0; }
@@ -90,7 +93,7 @@ header.top nav { display: flex; gap: 8px; flex-wrap: wrap; }
 .planet-card .label { font-family: 'PressStart', monospace; font-size: 12px; color: var(--gold); margin: 0 22px 8px 0; line-height: 1.5; display: flex; flex-wrap: wrap; column-gap: 10px; align-items: baseline; }
 .planet-card .stars { color: var(--pip); font-family: 'VT323', monospace; font-size: 22px; letter-spacing: 1px; }
 .planet-card .pip { color: var(--pip); font-size: 19px; margin-bottom: 6px; }
-.planet-card .statsline { font-family: 'PressStart', monospace; font-size: 8px; color: var(--dim); margin: 2px 0 8px; line-height: 1.8; }
+.planet-card .statsline { font-family: 'PressStart', monospace; font-size: 10px; color: var(--dim); margin: 2px 0 8px; line-height: 1.8; }
 .planet-card .facts { border-top: 2px solid #2a2258; padding-top: 10px; }
 .planet-card.cursor::before {
   content: '◀'; position: absolute; right: 10px; top: 12px; color: var(--gold);
@@ -109,14 +112,16 @@ header.top nav { display: flex; gap: 8px; flex-wrap: wrap; }
 .facts li::before { content: '■'; position: absolute; left: 0; color: var(--hi); font-size: 13px; top: 2px; }
 .facts li.twist::before { content: '!'; color: var(--gold); font-family: 'PressStart', monospace; font-size: 11px; }
 .facts li.found::before { content: '?'; color: var(--pip); font-family: 'PressStart', monospace; font-size: 11px; }
-.facts .kind { font-family: 'PressStart', monospace; font-size: 8px; color: var(--dim); width: 5ch; /* longest label: QUIRK/TWIST/WORLD */ }
+.facts .kind { font-family: 'PressStart', monospace; font-size: 10px; color: var(--dim); width: 5ch; /* longest label: QUIRK/TWIST/WORLD */ }
 
 /* ── your year ────────────────────────────────────────────────────────── */
 .journey { max-width: 760px; margin: 0 auto; }
 .journey-head { display: flex; gap: 16px; align-items: center; margin-bottom: 14px; }
 .journey-head canvas { width: 96px; }
 .journey-head .name { font-family: 'PressStart', monospace; font-size: 15px; color: var(--gold); margin-bottom: 8px; }
-.journey-head .sub { font-family: 'PressStart', monospace; font-size: 9px; color: var(--dim); }
+.journey-head .sub { font-family: 'PressStart', monospace; font-size: 10px; color: var(--dim); line-height: 1.5; }
+.journey-head .hint { color: #6a62a0; margin-top: 4px; }
+.journey .log { cursor: pointer; }
 .journey .actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 16px; }
 .journey .verdict { margin: 14px 0 0; }
 .journey .verdict .big { animation: pop 0.25s steps(3); }
@@ -155,10 +160,10 @@ header.top nav { display: flex; gap: 8px; flex-wrap: wrap; }
 .detail .log-head { margin: 16px 0 8px; font-size: 10px; }
 .detail .log-head.alive { color: var(--good); }
 .detail .log-head.dead { color: var(--bad); }
-.yours-badge { font-family: 'PressStart', monospace; font-size: 9px; color: #000; background: var(--gold); padding: 3px 6px; margin-left: 6px; vertical-align: middle; }
+.yours-badge { font-family: 'PressStart', monospace; font-size: 10px; color: #000; background: var(--gold); padding: 3px 6px; margin-left: 6px; vertical-align: middle; }
 
 .newlore { margin-top: 14px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-.chip { font-family: 'PressStart', monospace; font-size: 9px; padding: 5px 8px; background: #082a33; color: var(--pip); border: 2px solid var(--pip); }
+.chip { font-family: 'PressStart', monospace; font-size: 10px; padding: 5px 8px; background: #082a33; color: var(--pip); border: 2px solid var(--pip); }
 
 .after { display: flex; gap: 12px; justify-content: center; align-items: center; flex-wrap: wrap; margin: 20px 0 28px; }
 .countdown { font-family: 'PressStart', monospace; font-size: 10px; color: var(--dim); }
@@ -212,15 +217,29 @@ body.fx canvas.planet { filter: blur(0.35px) saturate(1.1); }
 
 @media (max-width: 720px) {
   body { font-size: 20px; }
-  .grid { grid-template-columns: 1fr; gap: 12px; }
+  /* the four cards swipe sideways, one at a time, with the next one peeking in */
+  .grid {
+    display: flex; gap: 10px; overflow-x: auto; overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory; scrollbar-width: none; position: relative;
+    margin: 0 -10px; padding: 3px 10px 12px; scroll-padding: 0 10px; align-items: flex-start;
+  }
+  .grid::-webkit-scrollbar { display: none; }
+  .grid .planet-card { flex: 0 0 calc(100% - 26px); scroll-snap-align: center; scroll-snap-stop: always; }
+  .dots { display: flex; justify-content: center; gap: 8px; margin: 0 0 10px; }
+  .dots button { min-width: 52px; min-height: 40px; padding: 6px 8px; font-size: 10px; }
+  .dots button[aria-selected="true"] { background: #4a3300; color: var(--gold); border-color: #ffdf80 #2a1a00 #2a1a00 #ffdf80; }
   .planet-card .top { grid-template-columns: 96px 1fr; gap: 10px; }
   .planet-card.cursor::before { display: none; }
+  .planet-card.cursor { border-color: var(--hi) var(--lo) var(--lo) var(--hi); }
   .log li { grid-template-columns: 1fr; gap: 2px; }
   .wrap { padding: 10px; padding-left: max(10px, env(safe-area-inset-left)); padding-right: max(10px, env(safe-area-inset-right)); }
   /* 44px tap targets; nothing in the pixel font below 10px */
   button, .btn { font-size: 10px; padding: 8px 10px; min-height: 44px; }
   .tabs button { font-size: 10px; padding: 8px 10px; }
-  .planet-card .statsline, .facts .kind, .chip, .yours-badge, .journey-head .sub { font-size: 10px; }
+  header.top { gap: 10px; }
+  header.top > div { min-width: 0; }
+  header.top nav { width: 100%; gap: 4px; flex-wrap: nowrap; }
+  header.top nav button { flex: 1 1 auto; padding: 8px 4px; }
   /* the diary's Next button stays on screen as the log grows */
   .journey .actions {
     position: sticky; bottom: 0; z-index: 2;
@@ -234,6 +253,7 @@ body.fx canvas.planet { filter: blur(0.35px) saturate(1.1); }
   .detail canvas { max-width: 200px; margin: 0 auto; }
   h1 { font-size: 16px; }
   .verdict .big { font-size: 18px; }
+  .verdict .line { font-size: 22px; }
 }
 @media (prefers-reduced-motion: reduce) {
   body.fx .fuzz::after, .planet-card.cursor::before, .journey .log li, .journey .verdict .big { animation: none; }
