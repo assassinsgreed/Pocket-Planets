@@ -42,14 +42,14 @@ export function nextEndlessRound(run, store) {
  * Commits a pick. Daily picks are written to history exactly once; endless picks
  * update the run tally, which is saved so a reload resumes the run. Lore from all
  * four revealed planets unlocks either way.
- * Returns { fate, newLore }.
+ * Returns { fate, newLore, fresh }: fresh is true only when this call recorded a new pick.
  */
 export function commitPick(round, slot, store, content = CONTENT) {
   if (round.mode === 'daily' && round.picked == null) {
     const prior = store.history()[round.seedKey];   // picked in another tab meanwhile
     if (prior) round.picked = prior.slot;
   }
-  if (round.picked != null) return { fate: round.planets[round.picked].fate, newLore: [] };
+  if (round.picked != null) return { fate: round.planets[round.picked].fate, newLore: [], fresh: false };
   round.picked = slot;
   const fate = round.planets[slot].fate;
   if (round.mode === 'daily') {
@@ -60,5 +60,5 @@ export function commitPick(round, slot, store, content = CONTENT) {
     store.saveEndless(round);
   }
   const newLore = store.unlock(resolveLoreUnlocks(round.planets, store.codex(), content.codex));
-  return { fate, newLore };
+  return { fate, newLore, fresh: true };
 }

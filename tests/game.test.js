@@ -119,3 +119,13 @@ test('endless: a corrupt saved run starts a new one', () => {
   const run = startEndless('2026-12-16', createStore(backend));
   assertEq(run.round, 0); assertEq(run.tally.played, 0);
 });
+test('game: commitPick reports fresh only for a new pick', () => {
+  const store = createStore(mem());
+  const r = startDaily('2026-12-21', store);
+  assertEq(commitPick(r, 1, store).fresh, true);
+  assertEq(commitPick(r, 1, store).fresh, false);                                  // same round again
+  assertEq(commitPick(startDaily('2026-12-21', store), 2, store).fresh, false);    // reload
+  const other = startDaily('2026-12-22', store);                                   // another tab picks first
+  commitPick(startDaily('2026-12-22', store), 0, store);
+  assertEq(commitPick(other, 3, store).fresh, false);
+});
