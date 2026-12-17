@@ -35,9 +35,9 @@ function painter() {
  * @param {HTMLDialogElement} modal
  * @param {object[]} entries newest first
  * @param {object} grouped the Incident Register, from groupRegister (js/register.js)
- * @param {{tab?: 'planets'|'incidents'}} [opts]
+ * @param {{tab?: 'planets'|'incidents', highlight?: string}} [opts] highlight: a new incident to star and scroll to
  */
-export function openAlbum(modal, entries, grouped, { tab = 'planets' } = {}) {
+export function openAlbum(modal, entries, grouped, { tab = 'planets', highlight = null } = {}) {
   clear(modal);
   const paint = painter();
   const panel = h('div', { class: 'panel album' });
@@ -73,8 +73,9 @@ export function openAlbum(modal, entries, grouped, { tab = 'planets' } = {}) {
 
   const showIncidents = () => {
     gridScroll = 0;
-    clear(panel).append(tabs('incidents'), renderRegister(grouped), h('div', { class: 'actions' }, close));
+    clear(panel).append(tabs('incidents'), renderRegister(grouped, { highlight }), h('div', { class: 'actions' }, close));
     panel.scrollTop = 0;
+    panel.querySelector('.incident.new')?.scrollIntoView({ block: 'center' });
   };
 
   const showGrid = () => {

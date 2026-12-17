@@ -4,13 +4,14 @@ import { fmtDate } from '../album.js';
 import { incidentNo } from '../register.js';
 
 /**
- * Draws a register grouped by groupRegister (js/register.js).
+ * Draws a register grouped by groupRegister (js/register.js). `highlight`: the id of a
+ * just-recorded incident, starred like a new Codex entry.
  * @returns {HTMLElement}
  */
-export function renderRegister(grouped) {
-  const entry = e => h('div', { class: 'incident' },
+export function renderRegister(grouped, { highlight = null } = {}) {
+  const entry = e => h('div', { class: `incident${e.id === highlight ? ' new' : ''}` },
     h('div', { class: 't' },
-      h('span', {}, `${incidentNo(e.num)}  Day ${e.day} · ${e.name}`),
+      h('span', {}, `${e.id === highlight ? '★ ' : ''}${incidentNo(e.num)} · Day ${e.day} · ${e.name}`),
       e.count > 1 ? h('span', { class: 'times' }, `×${e.count}`) : null),
     h('div', { class: 'x' }, e.text),
     h('div', { class: 'd' }, fmtDate(e.date)));

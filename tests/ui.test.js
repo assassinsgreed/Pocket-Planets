@@ -287,3 +287,10 @@ test('album: tabs switch between planets and incidents', () => {
     assert(!modal.textContent.includes('INCIDENT REGISTER'));
   } finally { modal.close(); modal.remove(); }
 });
+test('register view: the new incident is starred and marked', () => {
+  const el = renderRegister(grouped([egg]), { highlight: 't-moon-egg' });
+  const row = el.querySelector('.incident.new');
+  assert(row, 'marked');
+  assert(row.textContent.startsWith('★ #031'), row.textContent);
+  assert(!renderRegister(grouped([egg])).querySelector('.incident.new'));
+});

@@ -462,3 +462,4 @@ header.top nav button.icon.off-by-fx { opacity: 0.6; }
 .chip.incident-chip { background: #2a0a12; color: var(--bad); border-color: var(--bad); }
 .album-tabs button { min-height: 44px; }
 .after .newlore { flex-basis: 100%; justify-content: center; margin-top: 0; }
+.incident.new { border-left-color: var(--gold); }

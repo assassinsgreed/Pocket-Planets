@@ -440,7 +440,7 @@ function renderReveal(animate, newLore = [], newIncident = null) {
     chips.push(h('button', { type: 'button', class: 'chip', onclick: openCodex, title: titles.map(e => e.title).join(' · ') }, label));
   }
   const incident = newIncident && killers().find(k => k.id === newIncident);
-  if (incident) chips.push(h('button', { type: 'button', class: 'chip incident-chip', onclick: () => openRegister() }, `NEW INCIDENT: ${incidentNo(incident.num)}`));
+  if (incident) chips.push(h('button', { type: 'button', class: 'chip incident-chip', onclick: () => openRegister(undefined, newIncident) }, `NEW INCIDENT: ${incidentNo(incident.num)}`));
   if (chips.length) {
     setTimeout(() => play('codex'), 250);
     after.prepend(h('div', { class: 'newlore' }, ...chips));
@@ -561,8 +561,8 @@ function openCodex() {
 }
 $('#btn-codex').addEventListener('click', openCodex);
 // The album, on its Planets tab or (openRegister) its Incident Register tab.
-const showAlbum = (tab, record = store.register()) => openAlbum(modal, store.album(), groupRegister(record), { tab });
-const openRegister = record => showAlbum('incidents', record);
+const showAlbum = (tab, record = store.register(), highlight = null) => openAlbum(modal, store.album(), groupRegister(record), { tab, highlight });
+const openRegister = (record, highlight) => showAlbum('incidents', record, highlight);
 $('#btn-album').addEventListener('click', () => showAlbum('planets'));
 
 // ── how to play: paged, shown on the first visit and from Help ─────────────
