@@ -19,6 +19,8 @@ import { generateDay } from '../generator.js';
 import { codexGoals } from '../codex.js';
 import { shareCardBlob } from '../sharecard.js';
 import { mountSolarMap } from './solar.js';
+import { pollPanel } from './poll.js';
+import { sendPick, fetchPoll } from '../poll.js';
 
 const $ = sel => document.querySelector(sel);
 const screen = $('#screen');
@@ -41,6 +43,15 @@ const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let fx = store.getSetting('fx', !reducedMotion);
 // ?debugModifier=<id> (local only) gives today's rounds that modifier; =none gives them none.
 const debugMod = isLocal ? params.get('debugModifier') : null;
+// The crew poll never talks to Firestore from a local dev server: it shows made-up counts,
+// or with ?debugPoll=fail|loading, the lost-connection and loading states.
+const debugPoll = isLocal ? params.get('debugPoll') : null;
+const pollLoader = day => () => {
+  if (!isLocal) return fetchPoll(day);
+  if (debugPoll === 'fail') return Promise.reject(new Error('debugPoll=fail'));
+  if (debugPoll === 'loading') return new Promise(() => {});
+  return new Promise(r => setTimeout(() => r([491, 144, 362, 207]), 400));
+};
 const withDebugMod = round => {
   if (debugMod) round.planets = generateDay(round.seedKey, CONTENT, { modifier: debugMod === 'none' ? null : debugMod });
   return round;
@@ -265,7 +276,9 @@ function renderPickList() {
 
 function doPick(i) {
   play('land');
-  const { newLore } = commitPick(current, i, store);
+  const { newLore, fresh } = commitPick(current, i, store);
+  // Counted once, in the background: the diary never waits on the network.
+  if (current.mode === 'daily' && fresh && !isLocal) sendPick(current.seedKey, i);
   // Into the album it goes (once: a reload that re-picks finds it already there).
   try { store.addToAlbum(albumEntry(current, today)); } catch (e) { console.warn('album: not saved', e); }
   newLore.forEach(id => sessionNewLore.add(id));
@@ -402,7 +415,8 @@ function renderReveal(animate, newLore = []) {
     }, label)));
   }
   // The actions sit right under the verdict line, above the planet tabs.
-  screen.append(after, modifierBanner(current) || '', tabs, panel);
+  const poll = current.mode === 'daily' ? pollPanel({ yourSlot: picked, load: pollLoader(current.seedKey) }) : '';
+  screen.append(after, poll, modifierBanner(current) || '', tabs, panel);
 
   show(picked, animate);
   if (animate) typeInto(line, fate.line, { cps: 45 }); else line.textContent = fate.line;

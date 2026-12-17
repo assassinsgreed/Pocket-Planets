@@ -426,7 +426,7 @@ header.top nav button.icon.off-by-fx { opacity: 0.6; }
 .poll .poll-title { text-align: center; }
 .poll-status { font-family: 'PressStart', monospace; font-size: 10px; color: var(--dim); text-align: center; margin: 8px 0; line-height: 1.6; }
 .poll-status.lost { color: var(--bad); }
-.poll-row { display: grid; grid-template-columns: 3.2em 1fr 3.6em 4.6em; align-items: center; gap: 8px; margin: 8px 0;
+.poll-row { display: grid; grid-template-columns: 2.6em 1fr 3.4em 5.2em; white-space: nowrap; align-items: center; gap: 8px; margin: 8px 0;
   font-family: 'PressStart', monospace; font-size: 10px; color: var(--text); }
 .poll-bar { height: 12px; background: var(--panel-2); border: 2px solid var(--lo); }
 .poll-fill { display: block; height: 100%; background: var(--hi); }
