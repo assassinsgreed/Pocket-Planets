@@ -50,6 +50,15 @@ test('every fragment id is unique', () => {
   const dup = all.filter((id, i) => all.indexOf(id) !== i);
   assert(!dup.length, `duplicates: ${dup.join(', ')}`);
 });
+test('story fragments are harmless and have 2–3 beats', () => {
+  for (const cat of ['worlds', 'skies', 'quirks', 'life', 'twists']) for (const f of CONTENT[cat]) {
+    if (f.story === undefined) continue;
+    assert(!f.danger && !f.dooms, `${f.id}: a hazard cannot carry a story`);
+    assert(Array.isArray(f.story) && f.story.length >= 2 && f.story.length <= 3, `${f.id}: story needs 2–3 beats`);
+    assert(f.story.every(b => typeof b === 'string' && b.trim()), `${f.id}: empty beat`);
+    assert(typeof f.log === 'string' && f.log, `${f.id}: story fragments keep a log line`);
+  }
+});
 test('dangerous fragments have death text', () => {
   for (const cat of ['worlds', 'skies', 'quirks', 'life', 'twists']) for (const f of CONTENT[cat]) {
     if (f.danger === 'lethal' || f.danger === 'harsh' || f.dooms) assert(f.death, `${f.id} has no death line`);
