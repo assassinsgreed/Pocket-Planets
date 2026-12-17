@@ -6,7 +6,7 @@ Each day, you must pick from one of four planets to survive a year on. After cho
 ## Features
 - Over a billion different planet variations. Planets are generated based on an algorithm.
 - 1 in 3 planets are tied to underlying interplanetary lore. After you choose, the lore from all four of the day's planets is added to the Codex, so you don't need to pick a lore planet to collect it.
-- Endless mode, for those that just want to pick planet choices without survival streaks.
+- Endless mode, for those that just want to pick planet choices without survival streaks. Everyone gets the same sequence of planets each day, so you can play it together.
 - Designed with a cozy PS1 style aesthetic.
 
 ## Running locally

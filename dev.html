@@ -8,7 +8,7 @@
   .day { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 28px; }
   canvas { width: 256px; height: 256px; image-rendering: pixelated; display: block; }
   .card { background: #120f22; padding: 8px; border: 1px solid #2a2450; }
-  .dead { color: #ff7a7a; } .alive { color: #7aff9a; }
+  .dead { color: #ff7a7a; } .alive { color: #7aff9a; } .omen { color: #ffd25a; } .close { color: #7fe3ff; } ol { padding-left: 0; list-style: none; }
   small { color: #8a82b0; } #err { color: #f66; white-space: pre; }
 </style>
 </head>
@@ -38,6 +38,7 @@
       card.insertAdjacentHTML('beforeend', `<b>${p.name}</b> <small>${p.world} · ${p.visual.pattern}</small>
         <div class="${p.fate.survived ? 'alive' : 'dead'}">${p.fate.line}</div>
         <small>${p.brochure}</small><ul>${p.lines.map(l => `<li><small>[${l.kind}]</small> ${l.text}</li>`).join('')}</ul>
+        <ol>${p.fate.log.map(e => `<li class="${e.tone}"><small>${e.day} ${e.tone}</small> ${e.text}</li>`).join('')}</ol>
         <small>${p.stats.tempC}°C · ${p.stats.gravity}g · ${p.stats.dayHours ?? '∞'}h · PIP ${'★'.repeat(p.pip.stars)} "${p.pip.comment}" · lore ${p.loreIds.join(',') || '-'}</small>`);
       row.append(card);
     }

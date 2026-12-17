@@ -57,6 +57,14 @@ function fmtStats(p) {
   return `${s.tempC} °C · ${s.gravity} g · DAY ${s.dayHours == null ? 'NEVER ENDS' : s.dayHours + ' H'}`;
 }
 const KIND = { world: 'WORLD', sky: 'SKY', quirk: 'QUIRK', life: 'LIFE', twist: 'TWIST' };
+const stars = p => `${'★'.repeat(p.pip.stars)}${'☆'.repeat(5 - p.pip.stars)}`;
+const pipText = p => `PIP ${stars(p)} "${p.pip.comment}"`;
+// Before landing, the twist stays a secret: it comes out in the diary.
+const facts = (p, { twist = true } = {}) => h('ul', { class: 'facts' },
+  p.lines.filter(l => twist || l.kind !== 'twist').map(l => h('li', { class: l.kind }, h('span', { class: 'kind' }, KIND[l.kind]), l.text)));
+const logItem = (e, text = e.text) => h('li', { class: e.tone },
+  h('span', { class: 'day' }, `DAY ${e.day}`), h('span', { class: 'text' }, text));
+function logList(log) { return h('ol', { class: 'log' }, log.map(e => logItem(e))); }
 
 function header() {
   const dl = $('#dayline');
@@ -75,11 +83,15 @@ function renderPick() {
   let cursor = 0;
   const cards = current.planets.map((p, i) => {
     const card = h('div', { class: 'planet-card panel' },
-      planetCanvas(p, `Planet ${ROMAN[i]}`),
-      h('div', { class: 'label' }, ROMAN[i]),
-      h('button', { type: 'button', class: 'gold', onclick: () => confirmPick(i), onfocus: () => setCursor(i) }, 'Live here'));
+      h('div', { class: 'top' },
+        planetCanvas(p, `Planet ${ROMAN[i]}: ${p.name}`),
+        h('div', { class: 'head' },
+          h('div', { class: 'label' }, h('span', {}, `${ROMAN[i]} · ${p.name}`), h('span', { class: 'stars', 'aria-label': `PIP rating ${p.pip.stars} of 5` }, stars(p))),
+          h('div', { class: 'pip' }, `PIP: "${p.pip.comment}"`),
+          h('div', { class: 'statsline' }, fmtStats(p)),
+          h('button', { type: 'button', class: 'gold', onclick: () => confirmPick(i), onfocus: () => setCursor(i) }, 'Live here'))),
+      facts(p, { twist: false }));
     card.addEventListener('mouseenter', () => setCursor(i));
-    card.addEventListener('click', e => { if (e.target.tagName !== 'BUTTON') confirmPick(i); });
     return card;
   });
   const setCursor = i => { cursor = i; cards.forEach((c, j) => c.classList.toggle('cursor', i === j)); };
@@ -107,7 +119,63 @@ function confirmPick(i) {
 function doPick(i) {
   const { newLore } = commitPick(current, i, store);
   newLore.forEach(id => sessionNewLore.add(id));
-  renderReveal(true, newLore);
+  renderJourney(newLore);
+}
+
+// ── your year, one diary entry per click ───────────────────────────────────
+function renderJourney(newLore) {
+  resetScreen(); header();
+  const i = current.picked;
+  const p = current.planets[i];
+  const { log, survived } = p.fate;
+  const list = h('ol', { class: 'log' });
+  const next = h('button', { type: 'button', class: 'gold' }, 'Next ▸');
+  const skip = h('button', { type: 'button' }, 'Skip to the end');
+  const verdict = h('div', { class: 'verdict' });
+  screen.append(h('div', { class: 'journey panel' },
+    h('div', { class: 'journey-head' },
+      planetCanvas(p, `Planet ${ROMAN[i]}: ${p.name}`),
+      h('div', {}, h('div', { class: 'name' }, `${ROMAN[i]} · ${p.name}`), h('div', { class: 'sub' }, 'YOUR YEAR ON THE PLANET'))),
+    list, verdict,
+    h('div', { class: 'actions' }, skip, next)));
+
+  let k = 0, busy = false, wasBusy = false, done = false;
+  // The press that finishes the typing (the typewriter skips on any press)
+  // shouldn't also advance the diary. Our listeners run before the window's.
+  next.addEventListener('pointerdown', () => { wasBusy = busy; });
+  next.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') wasBusy = busy; });
+  const finish = () => {
+    if (done) return;
+    done = true;
+    verdict.className = `verdict ${survived ? 'alive' : 'dead'}`;
+    verdict.append(h('div', { class: 'big' }, survived ? 'YOU SURVIVED' : 'YOU DIED'));
+    skip.remove();
+    next.textContent = 'See all four planets →';
+    verdict.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  };
+  const step = async () => {
+    const e = log[k++];
+    const li = logItem(e, '');
+    list.append(li);
+    li.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    busy = true;
+    await typeInto(li.querySelector('.text'), e.text, { cps: 55 });
+    busy = false;
+    if (k === log.length) finish();
+  };
+  next.onclick = () => {
+    if (wasBusy) { wasBusy = false; return; }
+    if (done) { renderReveal(false, newLore); scrollTo({ top: 0 }); } else if (!busy) step();
+  };
+  skip.onclick = () => {
+    clear(list).append(...log.map(e => logItem(e)));
+    k = log.length;
+    finish();
+    next.focus();
+  };
+  step();
+  next.focus();
+  renderStats();
 }
 
 // ── reveal ─────────────────────────────────────────────────────────────────
@@ -161,18 +229,17 @@ function renderReveal(animate, newLore = []) {
 function detail(p, i, typing) {
   const isPick = i === current.picked;
   const brochure = h('div', { class: 'brochure' });
-  const items = p.lines.map(l => h('li', { class: l.kind }, h('span', { class: 'kind' }, KIND[l.kind]), l.text));
-  const fateText = isPick ? p.fate.line : `If you had picked this: ${p.fate.line}`;
-  const fate = h('div', { class: `fate ${p.fate.survived ? 'alive' : 'dead'}` }, (p.fate.survived ? '✓ ' : '✗ ') + fateText);
+  const heading = isPick ? 'YOUR YEAR' : p.fate.survived ? 'IF YOU HAD PICKED THIS: YOU LIVE' : 'IF YOU HAD PICKED THIS: YOU DIE';
   const el = h('div', { class: 'detail' },
     h('div', {}, planetCanvas(p, `Planet ${ROMAN[i]}: ${p.name}`)),
     h('div', {},
       h('div', { class: 'name' }, `${ROMAN[i]} · ${p.name}`, isPick ? h('span', { class: 'yours-badge' }, 'YOUR PICK') : null),
-      h('div', { class: 'pip' }, `PIP rating ${'★'.repeat(p.pip.stars)}${'☆'.repeat(5 - p.pip.stars)}: "${p.pip.comment}"`),
+      h('div', { class: 'pip' }, pipText(p)),
       brochure,
       h('div', { class: 'statsline' }, fmtStats(p)),
-      h('ul', {}, items),
-      fate));
+      facts(p),
+      h('h3', { class: `log-head ${p.fate.survived ? 'alive' : 'dead'}` }, heading),
+      logList(p.fate.log)));
   if (typing) typeInto(brochure, `BRIGHTWELL SAYS: ${p.brochure}`, { cps: 90 });
   else brochure.textContent = `BRIGHTWELL SAYS: ${p.brochure}`;
   return el;
@@ -240,10 +307,33 @@ function openCodex() {
 }
 $('#btn-codex').addEventListener('click', openCodex);
 
+// ── how to play (shown once on first visit, reopenable from Help) ──────────
+function openWelcome() {
+  clear(modal);
+  const go = h('button', { type: 'button', class: 'gold', onclick: () => modal.close() }, 'Sign me up');
+  modal.append(h('div', { class: 'panel welcome' },
+    h('h2', {}, 'Welcome, volunteer!'),
+    h('p', {}, 'Brightwell Interstellar needs settlers. Every day you are offered ', h('b', {}, 'four new planets'),
+      '. Everyone who plays that day gets the same four.'),
+    h('ol', {},
+      h('li', {}, h('b', {}, 'Read the brochures. '), 'Each planet lists its temperature, gravity, day length and a few notable facts.'),
+      h('li', {}, h('b', {}, 'Pick one. '), 'You get a single choice per day, and there are no refunds after landing.'),
+      h('li', {}, h('b', {}, 'Live through the year. '), 'Read your diary one entry at a time and find out whether you made it.'),
+      h('li', {}, h('b', {}, 'Compare. '), 'See how the other three planets would have gone, then share your result and build a streak.')),
+    h('p', {}, h('b', {}, 'PIP'), ', our survey AI, rates every planet. PIP is very confident. PIP is not always right.'),
+    h('p', {}, 'Lore from the day\'s planets fills your ', h('b', {}, 'Codex'), '. Want more after your daily pick? Try ',
+      h('b', {}, 'Endless'), ' mode. New planets arrive at midnight.'),
+    h('div', { class: 'actions' }, go)));
+  modal.addEventListener('close', () => store.setSetting('welcomed', true), { once: true });
+  modal.showModal();
+  go.focus();
+}
+$('#btn-help').addEventListener('click', openWelcome);
+
 // ── modes ──────────────────────────────────────────────────────────────────
 function goEndless() {
-  const id = Array.from(crypto.getRandomValues(new Uint32Array(2)), n => n.toString(36)).join('');
-  endlessRun = startEndless(id, store);
+  // Seeded by the date, so everyone playing endless today gets the same sequence.
+  endlessRun = startEndless(today, store);
   current = endlessRun;
   renderPick();
   scrollTo({ top: 0 });
@@ -262,4 +352,6 @@ if (isLocal && /^[0-3]$/.test(params.get('debugPick') || '') && daily.picked == 
 else if (daily.picked != null) renderReveal(false);
 else renderPick();
 if (isLocal && params.get('debugCodex')) openCodex();
+else if (isLocal && (params.has('debugPick') || params.has('debugEndless'))) { /* dev shortcuts skip the welcome */ }
+else if (!store.getSetting('welcomed', false) || (isLocal && params.get('debugWelcome'))) openWelcome();
 if (isLocal && params.get('debugEndless')) { goEndless(); if (/^[0-3]$/.test(params.get('debugEndless'))) doPick(+params.get('debugEndless')); }

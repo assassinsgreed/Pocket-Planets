@@ -16,6 +16,7 @@ Debug switches, which only work on `localhost` or `127.0.0.1`:
 | `?date=2027-01-05` | pretend today is that date |
 | `?debugPick=0..3` | auto-pick that planet for today |
 | `?debugCodex=1` | open the Codex on load |
+| `?debugWelcome=1` | show the first-visit welcome on load |
 | `?debugEndless=1` / `=0..3` | start endless mode (and auto-pick) |
 
 `dev.html?seed=2026-12-16&days=3` shows days of planets with every detail and
@@ -47,7 +48,13 @@ the live metrics (survival %, lore %, top causes of death).
     worlds).
   - `index.js`: merges everything and holds the tuning settings
     (`loreWeight`, `themeBoost`, `lifeChance`, `twistChance`, `harshRisk`).
-- `js/fate.js` decides survival from the danger fields on each fragment.
+- `js/fate.js` decides survival from the danger fields on each fragment, then
+  writes the year's diary (`fate.log`): an arrival, quiet days from `log`
+  lines, warning signs from the killer's `omens`, close calls with other
+  dangers (`omens[0]` then `survive`), the twist's `log`, and the final line.
+  The diary uses its own random stream, so it never changes who survives.
+- Keep `text` short (90 characters at most): it is shown on the pick cards.
+  Twists are hidden until after the pick and come out in the diary.
 
 ### Adding a fragment
 
@@ -56,6 +63,8 @@ the live metrics (survival %, lore %, top causes of death).
   tags: ['what-it-provides-or-is'], requires: ['tag'], requiresAny: ['a', 'b'], excludes: ['tag'],
   danger: 'harsh' | 'lethal', window: [fromDay, toDay], counters: ['caves', 'allies'],
   death: 'lowercase line after "Day N: "', survive: 'lowercase line after "Day 365: "',
+  omens: ['First warning sign, a full sentence.', 'A worse one.'],   // required on dangers, 1–3
+  log: 'A quiet diary day on this planet, a full sentence.',        // required on worlds and skies
   lore: '#brightwell', visual: { glow: '#ff6a00' } }
 ```
 

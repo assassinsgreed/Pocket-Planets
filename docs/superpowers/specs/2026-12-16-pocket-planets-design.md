@@ -103,9 +103,10 @@ of play.
 - The date is read once when the page loads. A session that runs past
   midnight keeps that day's planets until the page is reloaded.
 - A "Day #N" number counts from a fixed launch date, for the share text.
-- **Endless mode** uses the same generator with a random seed string per run
-  (`endless:<random>:<round>`) instead of the date, so every round is a new
-  group of four with the same 1-to-3-survivors rule.
+- **Endless mode** uses the same generator with the seed string
+  `endless:<date>:<round>`, so every round is a new group of four with the
+  same 1-to-3-survivors rule, and everyone playing endless on the same day
+  gets the same sequence of rounds.
 
 ### Planet anatomy
 
@@ -299,7 +300,9 @@ makes strange worlds feel stranger.
   Each round works like the daily: pick screen, confirm, your fate, then
   browse the other three. A "Next planets →" button deals the next group.
 - A small counter shows "Run: survived 4 of 6". Nothing about the run is
-  saved, and leaving or reloading ends it. *(My call: no streaks, as asked,
+  saved, and leaving or reloading ends it. Runs are seeded by the date, so
+  a new run on the same day starts again from round 1 of that day's
+  sequence, the same sequence every other player sees. *(My call: no streaks, as asked,
   and no saved runs.)*
 - Lore pieces seen in endless mode still unlock Codex entries. *(My call: it
   rewards exploring. Easy to turn off.)*

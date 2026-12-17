@@ -36,6 +36,31 @@ test('no unfilled placeholders in any rendered text', () => {
     for (const t of texts) assert(typeof t === 'string' && t.length && !/[{}]/.test(t), `${p.key}: "${t}"`);
   }
 });
+test('every planet has a diary that ends on its fate day', () => {
+  for (const d of days) for (const p of d) {
+    const log = p.fate.log;
+    assert(log.length >= (p.fate.day === 1 ? 1 : 2), `${p.key}: log too short`);
+    assertEq(log[0].day, 1, p.key);
+    for (let i = 1; i < log.length; i++) assert(log[i].day > log[i - 1].day, `${p.key}: days out of order`);
+    const last = log[log.length - 1];
+    assertEq(last.day, p.fate.day, p.key);
+    assertEq(last.tone, p.fate.survived ? 'alive' : 'dead', p.key);
+    for (const e of log) assert(e.text && !/[{}]/.test(e.text) && /^[A-Z"']/.test(e.text), `${p.key}: bad log text "${e.text}"`);
+  }
+});
+test('a death is foreshadowed when there is room for it', () => {
+  for (const d of days) for (const p of d) if (!p.fate.survived && p.fate.day >= 6)
+    assert(p.fate.log.some(e => e.tone === 'omen'), `${p.key}: died on day ${p.fate.day} with no warning (${p.fate.causeId})`);
+});
+test('dangers have omens; worlds and skies have diary lines; texts are short', () => {
+  const bad = [];
+  for (const cat of ['worlds', 'skies', 'quirks', 'life', 'twists']) for (const f of CONTENT[cat]) {
+    if ((f.danger || f.dooms) && !(f.omens && f.omens.length >= 1 && f.omens.length <= 3)) bad.push(`${f.id}: omens`);
+    if ((cat === 'worlds' || cat === 'skies') && !f.log) bad.push(`${f.id}: log`);
+    if (f.text.length > 90) bad.push(`${f.id}: text ${f.text.length} chars`);
+  }
+  assert(!bad.length, bad.join('; '));
+});
 test('no tag contradictions and requires always satisfied', () => {
   for (const d of days) for (const p of d) {
     const frs = p.fragments.map(id => fragById.get(id));
@@ -93,6 +118,36 @@ test('fate: earliest lethal is the cause', () => {
 test('fate: same rng seed gives same day', () => {
   const fr = [{ id: 'x', danger: 'lethal', window: [1, 300], death: 'd' }];
   assertEq(evaluateFate(fr, [], createRng(9)).day, evaluateFate(fr, [], createRng(9)).day);
+});
+test('fate: a survival line from a hazard comes after that hazard\'s warning', () => {
+  const mimic = { id: 'm', danger: 'lethal', window: [60, 250], counters: ['caves'], omens: ['A second dome appears.'], survive: 'you never trusted that door.' };
+  for (let s = 1; s < 40; s++) {
+    const f = evaluateFate([{ id: 'w', log: 'w' }, mimic], ['caves'], createRng(s));
+    assertEq(f.line, 'Day 365: you never trusted that door.');
+    assert(f.log.some(e => e.text === 'A second dome appears.'), `seed ${s}`);
+  }
+});
+test('fate: a diary never repeats a line', () => {
+  for (const d of days) for (const p of d) {
+    const texts = p.fate.log.map(e => e.text.trim().toLowerCase());
+    assertEq(new Set(texts).size, texts.length, `${p.key}: ${texts.join(' | ')}`);
+  }
+  // A threat met earlier in the year that also closes it: its survival line appears once.
+  const shared = { id: 'm', danger: 'lethal', window: [60, 250], counters: ['caves'], omens: ['A dome appears.'], survive: 'you never trusted that door.' };
+  for (let s = 1; s < 40; s++) {
+    const f = evaluateFate([shared, { id: 'h', danger: 'harsh', window: [20, 40], counters: ['caves'], omens: ['Wind.'], survive: 'you never trusted that door.' }], ['caves'], createRng(s));
+    assertEq(f.log.filter(e => /never trusted that door/i.test(e.text)).length, 1, `seed ${s}`);
+  }
+});
+test('fate: generic diary lines are few and land on days they make sense', () => {
+  for (const d of days) for (const p of d) {
+    const texts = p.fate.log.map(e => e.text);
+    const at = t => p.fate.log.find(e => e.text === t);
+    const diary = at('You start a diary. This is it.'), dome = at('You finish building the dome. It is slightly crooked, but it is yours.');
+    assert(!diary || diary.day <= 6, `${p.key}: diary started on day ${diary && diary.day}`);
+    assert(!dome || dome.day <= 30, `${p.key}: dome finished on day ${dome && dome.day}`);
+    assert(texts.filter(t => /^(You (start|finish|run out|name|try|grow|catch|realise|find a rock|walk)|A (supply|quiet)|The water|Brightwell sends)/.test(t)).length <= 3, p.key);
+  }
 });
 
 // lore

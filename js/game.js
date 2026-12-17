@@ -9,6 +9,7 @@ export function startDaily(todayKey, store) {
   return { mode: 'daily', seedKey: todayKey, planets: generateDay(todayKey), picked: prior ? prior.slot : null };
 }
 
+/** Starts an endless run. runId is the date key, so a day's sequence of rounds is shared by all players. */
 export function startEndless(runId, store) {
   const run = { mode: 'endless', runId, round: 0, tally: { played: 0, survived: 0 } };
   return Object.assign(run, endlessRound(run));

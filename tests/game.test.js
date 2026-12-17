@@ -55,6 +55,20 @@ test('endless: never writes history, does unlock codex, rounds differ', () => {
   assertEq(run.tally.played, 12);
   assert(run.tally.survived >= 0 && run.tally.survived <= 12);
 });
+test('endless: same day gives every player the same sequence; another day differs', () => {
+  const a = startEndless('2026-12-16', createStore(mem()));
+  const b = startEndless('2026-12-16', createStore(mem()));
+  const c = startEndless('2026-12-17', createStore(mem()));
+  const daily = startDaily('2026-12-16', createStore(mem()));
+  const sig = r => JSON.stringify(r.planets.map(p => p.name));
+  for (let i = 0; i < 5; i++) {
+    if (i) { nextEndlessRound(a); nextEndlessRound(b); nextEndlessRound(c); }
+    assertEq(a.seedKey, b.seedKey);
+    assertEq(sig(a), sig(b));
+    assert(sig(a) !== sig(c), `round ${i} matches another day`);
+    assert(sig(a) !== sig(daily), `round ${i} matches the daily`);
+  }
+});
 test('endless: commit twice on one round counts once', () => {
   const store = createStore(mem());
   const run = startEndless('x', store);
