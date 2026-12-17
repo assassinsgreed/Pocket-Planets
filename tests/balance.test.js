@@ -1,0 +1,57 @@
+import { test, assert } from './harness.js';
+import { generateDay } from '../js/generator.js';
+import { CONTENT } from '../js/content/index.js';
+import { addDays } from '../js/date.js';
+
+const N = 3000;
+const planets = [];
+for (let i = 0; i < N; i++) planets.push(...generateDay(addDays('2026-12-16', i)));
+const pct = (n) => (100 * n) / planets.length;
+
+test(`survival rate per planet is 35–50%`, () => {
+  const s = pct(planets.filter(p => p.fate.survived).length);
+  assert(s >= 35 && s <= 50, `survival ${s.toFixed(1)}%`);
+});
+test('25–45% of planets carry lore', () => {
+  const l = pct(planets.filter(p => p.loreIds.length).length);
+  assert(l >= 25 && l <= 45, `lore ${l.toFixed(1)}%`);
+});
+test('no quirk appears on more than 6% of planets', () => {
+  const counts = new Map();
+  for (const p of planets) for (const q of p.quirks) counts.set(q, (counts.get(q) || 0) + 1);
+  const [worst, n] = [...counts].sort((a, b) => b[1] - a[1])[0];
+  assert(pct(n) <= 6, `${worst} on ${pct(n).toFixed(1)}%`);
+});
+test('every quirk is reachable', () => {
+  const seen = new Set(planets.flatMap(p => p.quirks));
+  const missing = CONTENT.quirks.filter(q => !seen.has(q.id)).map(q => q.id);
+  assert(!missing.length, `never generated: ${missing.join(', ')}`);
+});
+test('library meets size targets', () => {
+  const c = CONTENT;
+  const sizes = { worlds: [c.worlds.length, 20], skies: [c.skies.length, 24], quirks: [c.quirks.length, 100], life: [c.life.length, 36], twists: [c.twists.length, 36], codex: [c.codex.length, 40] };
+  const short = Object.entries(sizes).filter(([, [have, want]]) => have < want).map(([k, [h, w]]) => `${k} ${h}/${w}`);
+  assert(!short.length, short.join(', '));
+});
+test('every lore link resolves to a codex entry or thread', () => {
+  const ids = new Set(CONTENT.codex.map(e => e.id)), threads = new Set(CONTENT.threads.map(t => t.id));
+  for (const cat of ['worlds', 'skies', 'quirks', 'life', 'twists']) for (const f of CONTENT[cat]) {
+    if (!f.lore) continue;
+    assert(f.lore.startsWith('#') ? threads.has(f.lore.slice(1)) : ids.has(f.lore), `${f.id} -> ${f.lore}`);
+  }
+});
+test('every codex entry is reachable from some fragment', () => {
+  const links = [];
+  for (const cat of ['worlds', 'skies', 'quirks', 'life', 'twists']) for (const f of CONTENT[cat]) if (f.lore) links.push(f.lore);
+  for (const e of CONTENT.codex) assert(links.includes(e.id) || links.includes('#' + e.thread), `unreachable ${e.id}`);
+});
+test('every fragment id is unique', () => {
+  const all = ['worlds', 'skies', 'quirks', 'life', 'twists'].flatMap(c => CONTENT[c].map(f => f.id));
+  const dup = all.filter((id, i) => all.indexOf(id) !== i);
+  assert(!dup.length, `duplicates: ${dup.join(', ')}`);
+});
+test('dangerous fragments have death text', () => {
+  for (const cat of ['worlds', 'skies', 'quirks', 'life', 'twists']) for (const f of CONTENT[cat]) {
+    if (f.danger === 'lethal' || f.danger === 'harsh' || f.dooms) assert(f.death, `${f.id} has no death line`);
+  }
+});
