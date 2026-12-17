@@ -1,0 +1,63 @@
+import { test, assert, assertEq } from './harness.js';
+import { startDaily, startEndless, nextEndlessRound, commitPick } from '../js/game.js';
+import { createStore } from '../js/storage.js';
+import { generateDay } from '../js/generator.js';
+
+const mem = () => { const m = {}; return { getItem: k => m[k] ?? null, setItem: (k, v) => { m[k] = v; } }; };
+
+test('daily: round uses the date as the seed', () => {
+  const r = startDaily('2026-12-20', createStore(mem()));
+  assertEq(r.mode, 'daily'); assertEq(r.seedKey, '2026-12-20');
+  assertEq(JSON.stringify(r.planets), JSON.stringify(generateDay('2026-12-20')));
+  assertEq(r.picked, null);
+});
+test('daily: committing records history once and returns the fate', () => {
+  const store = createStore(mem());
+  const r = startDaily('2026-12-20', store);
+  const out = commitPick(r, 2, store);
+  assertEq(out.fate, r.planets[2].fate);
+  assertEq(store.history()['2026-12-20'].slot, 2);
+  assertEq(r.picked, 2);
+});
+test('daily: reloading after a pick restores the pick and cannot change it', () => {
+  const store = createStore(mem());
+  commitPick(startDaily('2026-12-20', store), 1, store);
+  const again = startDaily('2026-12-20', store);
+  assertEq(again.picked, 1);
+  const out = commitPick(again, 3, store);
+  assertEq(again.picked, 1); assertEq(out.fate, again.planets[1].fate);
+  assertEq(store.history()['2026-12-20'].slot, 1);
+});
+test('daily: lore from all four revealed planets unlocks', () => {
+  for (let d = 10; d < 40; d++) {
+    const store = createStore(mem());
+    const key = `2027-01-${d < 32 ? String(d).padStart(2, '0') : '01'}`;
+    const r = startDaily(key, store);
+    const links = r.planets.flatMap(p => p.loreIds).length;
+    const out = commitPick(r, 0, store);
+    assertEq(out.newLore.length, links, key);
+  }
+});
+test('endless: never writes history, does unlock codex, rounds differ', () => {
+  const store = createStore(mem());
+  const run = startEndless('abc', store);
+  assertEq(run.mode, 'endless');
+  const seen = new Set();
+  let unlocked = 0;
+  for (let i = 0; i < 12; i++) {
+    const r = i === 0 ? run : nextEndlessRound(run, store);
+    seen.add(r.seedKey);
+    unlocked += commitPick(r, i % 4, store).newLore.length;
+  }
+  assertEq(Object.keys(store.history()).length, 0);
+  assertEq(seen.size, 12);
+  assertEq(store.codex().length, unlocked);
+  assertEq(run.tally.played, 12);
+  assert(run.tally.survived >= 0 && run.tally.survived <= 12);
+});
+test('endless: commit twice on one round counts once', () => {
+  const store = createStore(mem());
+  const run = startEndless('x', store);
+  commitPick(run, 0, store); commitPick(run, 1, store);
+  assertEq(run.tally.played, 1); assertEq(run.picked, 0);
+});

@@ -10,4 +10,4 @@ PROFILE="$(mktemp -d)"
   --hide-scrollbars --window-size="${3:-1280,900}" --virtual-time-budget=4000 --screenshot="$(cygpath -w "$PWD/$2" 2>/dev/null || echo "$2")" \
   "http://127.0.0.1:$PORT/$1" 2>/dev/null
 "$BROWSER" --headless=new --no-first-run --user-data-dir="$PROFILE" --enable-unsafe-swiftshader --use-angle=swiftshader \
-  --virtual-time-budget=4000 --dump-dom "http://127.0.0.1:$PORT/$1" 2>/dev/null | grep -o '<div id="err">[^<]*' | sed 's/<div id="err">//' | head -5
+  --virtual-time-budget=4000 --dump-dom "http://127.0.0.1:$PORT/$1" 2>/dev/null > "$PROFILE/dom.html"; grep -o "<div id=\"err\">[^<]*" "$PROFILE/dom.html" | head -3; grep -c "class=\"planet-card\|class=\"detail\"" "$PROFILE/dom.html"

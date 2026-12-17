@@ -1,0 +1,177 @@
+/* Pocket Planets: late-90s console look. Chunky panels, pixel fonts, CRT fuzz. */
+@font-face { font-family: 'VT323'; src: url('../fonts/VT323-Regular.ttf') format('truetype'); font-display: swap; }
+@font-face { font-family: 'PressStart'; src: url('../fonts/PressStart2P-Regular.ttf') format('truetype'); font-display: swap; }
+
+:root {
+  --bg: #07061a;
+  --panel: #151033;
+  --panel-2: #1e1746;
+  --hi: #6b5bd6;
+  --lo: #04030d;
+  --text: #ece6ff;
+  --dim: #9a90c8;
+  --gold: #ffd25a;
+  --good: #7dff9b;
+  --bad: #ff6b7a;
+  --pip: #7fe3ff;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'VT323', ui-monospace, monospace;
+  font-size: 22px;
+  line-height: 1.15;
+  -webkit-font-smoothing: none;
+  font-smooth: never;
+}
+#stars { position: fixed; inset: 0; width: 100vw; height: 100vh; image-rendering: pixelated; z-index: -1; }
+
+h1, h2, h3, .pixel { font-family: 'PressStart', monospace; font-weight: normal; letter-spacing: 1px; }
+h1 { font-size: 22px; margin: 0; color: var(--gold); text-shadow: 3px 3px 0 #7a3a00; }
+h2 { font-size: 14px; margin: 0 0 10px; color: var(--gold); }
+h3 { font-size: 11px; margin: 0 0 6px; color: var(--dim); }
+a { color: var(--pip); }
+
+.wrap { max-width: 1040px; margin: 0 auto; padding: 16px; }
+
+/* ── panels & buttons ─────────────────────────────────────────────────── */
+.panel {
+  background: var(--panel);
+  border: 3px solid;
+  border-color: var(--hi) var(--lo) var(--lo) var(--hi);
+  box-shadow: 0 0 0 3px #000, 6px 6px 0 3px rgba(0, 0, 0, 0.5);
+  padding: 14px 16px;
+}
+button, .btn {
+  font-family: 'PressStart', monospace;
+  font-size: 11px;
+  color: var(--text);
+  background: var(--panel-2);
+  border: 3px solid;
+  border-color: var(--hi) var(--lo) var(--lo) var(--hi);
+  padding: 9px 12px;
+  cursor: pointer;
+  text-transform: uppercase;
+}
+button:hover, button:focus-visible { background: #2c2268; color: var(--gold); outline: none; }
+button:active { border-color: var(--lo) var(--hi) var(--hi) var(--lo); }
+button.gold { background: #4a3300; color: var(--gold); border-color: #ffdf80 #2a1a00 #2a1a00 #ffdf80; }
+button.gold:hover { background: #6a4800; }
+button:disabled { opacity: 0.5; cursor: default; }
+
+/* ── header ───────────────────────────────────────────────────────────── */
+header.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+header.top .sub { font-family: 'PressStart', monospace; font-size: 10px; color: var(--dim); margin-top: 6px; }
+header.top nav { display: flex; gap: 8px; flex-wrap: wrap; }
+.intro { text-align: center; margin: 4px 0 16px; color: var(--dim); }
+.intro b { color: var(--gold); font-weight: normal; }
+.mode-banner { font-family: 'PressStart', monospace; font-size: 10px; color: var(--pip); text-align: center; margin-bottom: 10px; }
+
+/* ── pick grid ────────────────────────────────────────────────────────── */
+.grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.planet-card { min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 12px 8px; position: relative; }
+.planet-card canvas, .detail canvas { image-rendering: pixelated; image-rendering: crisp-edges; width: 100%; max-width: 224px; aspect-ratio: 1; display: block; }
+.planet-card .label { font-family: 'PressStart', monospace; font-size: 16px; color: var(--gold); }
+.planet-card.cursor::before {
+  content: '▶'; position: absolute; left: 8px; top: 10px; color: var(--gold);
+  font-family: 'PressStart', monospace; font-size: 14px; animation: blink 0.8s steps(1) infinite;
+}
+.planet-card.cursor { border-color: var(--gold) #5a3a00 #5a3a00 var(--gold); }
+@keyframes blink { 50% { opacity: 0; } }
+
+/* ── reveal ───────────────────────────────────────────────────────────── */
+.verdict { text-align: center; margin-bottom: 14px; }
+.verdict .big { font-family: 'PressStart', monospace; font-size: 26px; margin: 6px 0 10px; }
+.verdict.alive .big { color: var(--good); text-shadow: 3px 3px 0 #0a4a1a; }
+.verdict.dead .big { color: var(--bad); text-shadow: 3px 3px 0 #4a0a14; }
+.verdict .line { font-size: 26px; min-height: 1.2em; }
+.tabs { display: flex; gap: 8px; margin-bottom: -3px; flex-wrap: wrap; }
+.tabs button { font-size: 12px; padding: 10px 14px; }
+.tabs button[aria-selected="true"] { background: var(--panel); color: var(--gold); border-bottom-color: var(--panel); position: relative; z-index: 1; }
+.tabs .mark { margin-left: 6px; }
+.detail { display: grid; grid-template-columns: 240px 1fr; gap: 18px; align-items: start; }
+.detail .name { font-family: 'PressStart', monospace; font-size: 16px; color: var(--gold); margin-bottom: 8px; }
+.detail .pip { color: var(--pip); margin-bottom: 8px; }
+.detail .brochure { color: var(--gold); opacity: 0.9; font-style: italic; border-left: 3px solid var(--gold); padding-left: 10px; margin: 8px 0 12px; }
+.detail .statsline { font-family: 'PressStart', monospace; font-size: 10px; color: var(--dim); margin: 4px 0 10px; line-height: 1.8; }
+.detail ul { margin: 0; padding-left: 0; list-style: none; }
+.detail li { margin: 0 0 9px; padding-left: 22px; position: relative; }
+.detail li::before { content: '■'; position: absolute; left: 2px; color: var(--hi); font-size: 14px; top: 2px; }
+.detail li.twist::before { content: '!'; color: var(--gold); font-family: 'PressStart', monospace; font-size: 12px; }
+.detail .kind { font-family: 'PressStart', monospace; font-size: 9px; color: var(--dim); margin-right: 6px; }
+.detail .fate { margin-top: 14px; padding: 10px 12px; background: #0c0920; border: 2px dashed var(--hi); font-size: 23px; }
+.detail .fate.alive { color: var(--good); }
+.detail .fate.dead { color: var(--bad); }
+.yours-badge { font-family: 'PressStart', monospace; font-size: 9px; color: #000; background: var(--gold); padding: 3px 6px; margin-left: 6px; vertical-align: middle; }
+
+.newlore { margin-top: 14px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.chip { font-family: 'PressStart', monospace; font-size: 9px; padding: 5px 8px; background: #082a33; color: var(--pip); border: 2px solid var(--pip); }
+
+.after { display: flex; gap: 12px; justify-content: center; align-items: center; flex-wrap: wrap; margin-top: 16px; }
+.countdown { font-family: 'PressStart', monospace; font-size: 10px; color: var(--dim); }
+.toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 50; font-family: 'PressStart', monospace; font-size: 11px; }
+
+/* ── stats ────────────────────────────────────────────────────────────── */
+#stats[hidden] { display: none; }
+#stats { margin-top: 18px; display: flex; gap: 18px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+#stats .nums { display: flex; gap: 20px; flex-wrap: wrap; }
+#stats .num b { display: block; font-family: 'PressStart', monospace; font-size: 16px; color: var(--gold); font-weight: normal; }
+#stats .num span { font-size: 18px; color: var(--dim); }
+.strip { display: flex; gap: 4px; }
+.strip i { width: 16px; height: 16px; background: #221c44; border: 2px solid; border-color: #3a3170 #0a0818 #0a0818 #3a3170; }
+.strip i.w { background: #2fae55; border-color: #8affaa #0a3a18 #0a3a18 #8affaa; }
+.strip i.l { background: #b8323f; border-color: #ff9aa6 #3a0a10 #3a0a10 #ff9aa6; }
+
+/* ── modal ────────────────────────────────────────────────────────────── */
+dialog { padding: 0; border: none; background: transparent; color: var(--text); max-width: min(760px, 94vw); width: 100%; }
+dialog::backdrop { background: rgba(2, 1, 10, 0.78); }
+dialog .panel { max-height: 82vh; overflow: auto; }
+dialog .actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 14px; }
+.codex-thread { margin-bottom: 18px; }
+.codex-thread h3 { display: flex; justify-content: space-between; color: var(--gold); }
+.codex-entry { margin: 0 0 10px; padding: 8px 10px; background: #0d0a24; border-left: 3px solid var(--hi); }
+.codex-entry .t { font-family: 'PressStart', monospace; font-size: 10px; color: var(--pip); margin-bottom: 4px; }
+.codex-entry.locked { color: #4a4278; border-left-color: #2a2450; }
+.codex-entry.new { border-left-color: var(--gold); }
+
+footer { margin: 26px 0 10px; text-align: center; font-size: 17px; color: #6a62a0; }
+
+/* ── CRT fuzz (toggleable) ────────────────────────────────────────────── */
+.fuzz { display: none; }
+body.fx .fuzz {
+  display: block; position: fixed; inset: 0; pointer-events: none; z-index: 100;
+  background:
+    repeating-linear-gradient(to bottom, rgba(0, 0, 0, 0) 0, rgba(0, 0, 0, 0) 2px, rgba(0, 0, 0, 0.16) 3px),
+    radial-gradient(ellipse at center, rgba(0, 0, 0, 0) 60%, rgba(0, 0, 0, 0.45) 100%);
+}
+body.fx .fuzz::after {
+  content: ''; position: absolute; inset: -50%;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.5'/%3E%3C/svg%3E");
+  opacity: 0.07; animation: grain 0.6s steps(3) infinite;
+}
+@keyframes grain { 0% { transform: translate(0, 0); } 33% { transform: translate(-3%, 2%); } 66% { transform: translate(2%, -3%); } }
+body.fx main, body.fx header, body.fx #stats, body.fx dialog {
+  text-shadow: 1px 0 rgba(255, 40, 90, 0.28), -1px 0 rgba(40, 200, 255, 0.28), 0 0 3px rgba(200, 190, 255, 0.25);
+}
+body.fx canvas.planet { filter: blur(0.35px) saturate(1.1); }
+
+@media (max-width: 720px) {
+  body { font-size: 20px; }
+  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .wrap { padding: 10px; }
+  button, .btn { font-size: 9px; padding: 8px 9px; }
+  .planet-card .label { font-size: 13px; }
+  .tabs button { font-size: 10px; padding: 8px 10px; }
+  .detail { gap: 10px; }
+  #stats .nums { gap: 14px; }
+  .detail { grid-template-columns: 1fr; }
+  .detail canvas { max-width: 200px; margin: 0 auto; }
+  h1 { font-size: 16px; }
+  .verdict .big { font-size: 18px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  body.fx .fuzz::after, .planet-card.cursor::before { animation: none; }
+}

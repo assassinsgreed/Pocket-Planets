@@ -1,62 +1,39 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Pocket Planets</title>
-<meta name="description" content="Four planets a day. Pick one. Survive a year.">
-<!-- Placeholder landing page. Replaced by the full game UI in plan Task 6. -->
-<style>
-  @font-face { font-family: 'Press Start 2P'; src: url('fonts/PressStart2P-Regular.ttf') format('truetype'); font-display: swap; }
-  @font-face { font-family: 'VT323'; src: url('fonts/VT323-Regular.ttf') format('truetype'); font-display: swap; }
-
-  :root { --bg: #07060f; --panel: #16142b; --hi: #3a3566; --lo: #050410; --ink: #e8e3ff; --dim: #9a93c9; --accent: #ffcf5a; }
-  * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; }
-  body {
-    background:
-      radial-gradient(1px 1px at 20% 30%, #fff8 50%, transparent 51%) 0 0 / 97px 89px,
-      radial-gradient(1px 1px at 60% 70%, #fff5 50%, transparent 51%) 0 0 / 61px 71px,
-      var(--bg);
-    color: var(--ink);
-    font: 24px/1.25 'VT323', monospace;
-    display: grid; place-items: center; padding: 16px;
-  }
-  body::after { /* faint scanlines */
-    content: ''; position: fixed; inset: 0; pointer-events: none;
-    background: repeating-linear-gradient(#0000 0 2px, #0003 2px 3px);
-  }
-  main {
-    max-width: 640px; width: 100%; text-align: center; padding: 32px 24px;
-    background: var(--panel);
-    border: 4px solid; border-color: var(--hi) var(--lo) var(--lo) var(--hi);
-  }
-  h1 { font: 24px/1.4 'Press Start 2P', monospace; margin: 0 0 8px; color: var(--accent); text-shadow: 2px 0 #f0f4, -2px 0 #0ff4; }
-  .day { font-family: 'Press Start 2P', monospace; font-size: 12px; color: var(--dim); margin: 0 0 24px; }
-  p { margin: 0 0 12px; }
-  .soon { margin-top: 24px; color: var(--accent); }
-  .cursor { animation: blink 1s steps(1) infinite; }
-  @keyframes blink { 50% { opacity: 0; } }
-  @media (prefers-reduced-motion: reduce) { .cursor { animation: none; } }
-  @media (max-width: 480px) { h1 { font-size: 16px; } body { font-size: 20px; } }
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pocket Planets</title>
+  <meta name="description" content="Four planets a day. Pick one. Survive a year.">
+  <meta property="og:title" content="Pocket Planets">
+  <meta property="og:description" content="Four planets a day. Pick one. Survive a year.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='5' fill='%23ffd25a'/%3E%3Cellipse cx='8' cy='8' rx='7.5' ry='2' fill='none' stroke='%237fe3ff' stroke-width='1.2'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/style.css">
 </head>
-<body>
-<main>
-  <h1>POCKET PLANETS</h1>
-  <p class="day" id="day">&nbsp;</p>
-  <p>Brightwell Interstellar thanks you for volunteering!</p>
-  <p>Each day, four new worlds. Pick one. Survive a year.</p>
-  <p class="soon">Colonist intake opens soon<span class="cursor">_</span></p>
-</main>
-<script>
-  // Day #1 = 2026-12-16, counted in the visitor's local date.
-  (function () {
-    var now = new Date();
-    var today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
-    var n = Math.floor((today - Date.UTC(2026, 11, 16)) / 864e5) + 1;
-    document.getElementById('day').textContent = n >= 1 ? 'Day #' + n : 'Launching soon';
-  })();
-</script>
+<body class="fx">
+  <canvas id="stars" aria-hidden="true"></canvas>
+  <div class="fuzz" aria-hidden="true"></div>
+  <div class="wrap">
+    <header class="top">
+      <div>
+        <h1>POCKET PLANETS</h1>
+        <div class="sub" id="dayline">BRIGHTWELL INTERSTELLAR</div>
+      </div>
+      <nav>
+        <button id="btn-codex" type="button">Codex</button>
+        <button id="btn-endless" type="button">Endless</button>
+        <button id="btn-fx" type="button" aria-pressed="true">FX: On</button>
+      </nav>
+    </header>
+    <main id="screen" aria-live="polite"></main>
+    <section id="stats" class="panel" aria-label="Your stats"></section>
+    <footer>
+      Inspired by HelmetSimulations' planet shorts · made with Claude ·
+      fonts VT323 &amp; Press Start 2P (OFL)
+    </footer>
+  </div>
+  <dialog id="modal"></dialog>
+  <noscript><p class="wrap">Pocket Planets needs JavaScript to dream up its planets.</p></noscript>
+  <script type="module" src="js/ui/app.js"></script>
 </body>
 </html>
