@@ -253,6 +253,9 @@ button.linkish { background: none; border: none; color: var(--dim); padding: 6px
 .codex-entry .t { font-family: 'PressStart', monospace; font-size: 10px; color: var(--pip); margin-bottom: 4px; }
 .codex-entry.locked { color: #4a4278; border-left-color: #2a2450; }
 .codex-entry.new { border-left-color: var(--gold); }
+.codex-entry.goal { color: var(--dim); border-left: 3px dashed var(--pip); background: #0a1424; }
+.codex-entry.goal .t { color: var(--pip); }
+.codex-entry.goal .t::before { content: '▶ '; }
 
 footer { margin: 26px 0 10px; text-align: center; font-size: 17px; color: #6a62a0; }
 

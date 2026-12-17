@@ -15,6 +15,7 @@ import { helpPages } from './help.js';
 import { openAlbum } from './album.js';
 import { albumEntry } from '../album.js';
 import { generateDay } from '../generator.js';
+import { codexGoals } from '../codex.js';
 
 const $ = sel => document.querySelector(sel);
 const screen = $('#screen');
@@ -396,15 +397,18 @@ function renderStats({ hideToday = false } = {}) {
 // ── codex ──────────────────────────────────────────────────────────────────
 function openCodex() {
   const have = new Set(store.codex());
+  const goals = codexGoals(CONTENT, have);
   clear(modal);
   const body = h('div', { class: 'panel' }, h('h2', {}, `CODEX · ${have.size}/${CONTENT.codex.length}`),
-    h('p', {}, 'Lore you have uncovered on the planets you have seen. Entries unlock in order.'));
+    h('p', {}, 'Lore you have uncovered on the planets you have seen. Entries unlock in order; each story hints at where its next one turns up.'));
   for (const t of CONTENT.threads) {
     const entries = CONTENT.codex.filter(e => e.thread === t.id).sort((a, b) => a.order - b.order);
     const got = entries.filter(e => have.has(e.id)).length;
     const sec = h('div', { class: 'codex-thread' }, h('h3', {}, h('span', {}, got ? t.title : '???'), h('span', {}, `${got}/${entries.length}`)));
+    const goal = goals.find(g => g.thread === t.id);
     for (const e of entries) {
       if (have.has(e.id)) sec.append(h('div', { class: `codex-entry${sessionNewLore.has(e.id) ? ' new' : ''}` }, h('div', { class: 't' }, (sessionNewLore.has(e.id) ? '★ ' : '') + e.title), e.text));
+      else if (goal && goal.next === e.id && goal.hint) sec.append(h('div', { class: 'codex-entry locked goal' }, h('div', { class: 't' }, 'NEXT ENTRY'), goal.hint));
       else sec.append(h('div', { class: 'codex-entry locked' }, h('div', { class: 't' }, '???'), '▒▒▒▒ ▒▒▒ ▒▒▒▒▒▒ ▒▒'));
     }
     body.append(sec);

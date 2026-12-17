@@ -77,3 +77,35 @@ test('explain: a save with no known fact (by: null) is handled', () => {
   assertEq(explainChips(p, true).has(null), false);
   assertEq(explainSummary(p), 'Something here kept the danger off you.');
 });
+
+import { codexGoals, threadHint } from '../js/codex.js';
+import { CONTENT } from '../js/content/index.js';
+
+const mini = {
+  threads: [{ id: 'a', title: 'A' }, { id: 'b', title: 'B' }, { id: 'c', title: 'C' }],
+  codex: [
+    { id: 'a-1', thread: 'a', order: 1 }, { id: 'a-2', thread: 'a', order: 2 },
+    { id: 'b-1', thread: 'b', order: 1 },
+    { id: 'c-2', thread: 'c', order: 2 }, { id: 'c-1', thread: 'c', order: 1 },
+  ],
+  worlds: [{ id: 'w', lore: '#a', tags: ['frozen', 'ice'] }],
+  skies: [],
+  quirks: [{ id: 'q1', lore: '#a', requiresAny: ['volcanic', 'lava'] }, { id: 'q2', lore: '#a', requires: ['frozen'] }, { id: 'q3', lore: 'c-1' }],
+  life: [],
+  twists: [{ id: 't1', lore: '#b' }, { id: 't2', lore: '#b', requires: ['breathable'] }],
+};
+test('codex goals: one per thread with a locked entry, pointing at the next one', () => {
+  const goals = codexGoals(mini, ['a-1', 'b-1']);
+  assertEq(goals.map(g => [g.thread, g.next, g.got, g.known]), [['a', 'a-2', 1, true], ['c', 'c-1', 0, false]]);
+});
+test('codex goals: hints come from where the thread\'s fragments live', () => {
+  assertEq(threadHint('a', mini), 'Look on frozen worlds or volcanic worlds. It often turns up in a planet\'s quirks.');
+  assertEq(threadHint('b', mini), 'It often comes out as a twist, after landing.', 'unknown tags make no place');
+  assertEq(threadHint('c', mini), 'It often turns up in a planet\'s quirks.', 'entry-id links count');
+  assertEq(threadHint('nope', mini), null);
+});
+test('codex goals: every thread in the real content has a hint', () => {
+  const goals = codexGoals(CONTENT, []);
+  assertEq(goals.length, CONTENT.threads.length);
+  for (const g of goals) assert(g.hint && g.hint.length < 140, `${g.thread}: ${g.hint}`);
+});
