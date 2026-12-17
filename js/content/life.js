@@ -54,7 +54,7 @@ export const LIFE = [
   { id: 'l-duckling-grazers', tags: ['food', 'warmth', 'allies', 'ground'], excludes: [...NOAIR, 'bottomless'],
     text: 'Woolly six-legged grazers follow you like ducklings. Warm, gentle, edible.',
     log: 'The grazers follow you out on your walk and back again, in a neat little line.' },
-  { id: 'l-walking-trees', tags: ['plants', 'shifting'], requiresAny: ['forest', 'garden', 'water'],
+  { id: 'l-walking-trees', excludes: ['gas'], tags: ['plants', 'shifting'], requiresAny: ['forest', 'garden', 'water'],
     text: 'At night the trees walk down to the water in single file.',
     log: 'You stay up late and watch the trees walk down to the water. One waits for a slow one.' },
   { id: 'l-ice-worms', tags: ['caves', 'warmth'], requires: ['frozen'],
