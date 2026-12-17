@@ -36,9 +36,13 @@ const today = isLocal && /^\d{4}-\d\d-\d\d$/.test(params.get('date') || '') ? pa
 
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let fx = store.getSetting('fx', !reducedMotion);
-// ?fake=1 (local only) fills in round 2's engine fields on rounds that lack them, to try the UI.
-const devFake = isLocal && params.get('fake') ? (await import('../../dev/fake-round2.js')).decorate : r => r;
-let daily = devFake(startDaily(today, store));
+// ?debugModifier=<id> (local only) gives today's rounds that modifier; =none gives them none.
+const debugMod = isLocal ? params.get('debugModifier') : null;
+const withDebugMod = round => {
+  if (debugMod) round.planets = generateDay(round.seedKey, CONTENT, { modifier: debugMod === 'none' ? null : debugMod });
+  return round;
+};
+let daily = withDebugMod(startDaily(today, store));
 let current = daily;           // the round on screen (daily or endless)
 let endlessRun = null;
 let sessionNewLore = new Set();
@@ -312,7 +316,7 @@ function renderReveal(animate, newLore = []) {
       h('button', { type: 'button', onclick: () => goEndless() }, 'Play endless →'),
       countdownEl());
   } else {
-    after.append(h('button', { type: 'button', class: 'gold', onclick: () => { devFake(nextEndlessRound(current, store)); renderPick(); scrollTo({ top: 0 }); } }, 'Next planets →'),
+    after.append(h('button', { type: 'button', class: 'gold', onclick: () => { withDebugMod(nextEndlessRound(current, store)); renderPick(); scrollTo({ top: 0 }); } }, 'Next planets →'),
       h('button', { type: 'button', onclick: () => goDaily() }, 'Back to daily'));
   }
   if (newLore.length) {
@@ -467,7 +471,7 @@ $('#btn-help').addEventListener('click', () => openHelp(0));
 function goEndless() {
   // Seeded by the date, so everyone playing endless today gets the same sequence.
   // Today's run is saved as it goes, so this picks up where it was left (even after a reload).
-  endlessRun = devFake(startEndless(today, store));
+  endlessRun = withDebugMod(startEndless(today, store));
   current = endlessRun;
   store.setSetting('mode', 'endless');
   if (current.picked != null) renderReveal(false); else renderPick();
