@@ -327,7 +327,12 @@ function renderReveal(animate, newLore = []) {
   if (newLore.length) {
     setTimeout(() => play('codex'), 250);
     const titles = newLore.map(id => CONTENT.codex.find(e => e.id === id)).filter(Boolean);
-    after.prepend(h('div', { class: 'newlore' }, ...titles.map(e => h('button', { type: 'button', class: 'chip', onclick: openCodex }, `NEW CODEX: ${e.title}`))));
+    // One chip however many unlocked: a first play can open five, which would push the actions down.
+    // The Codex stars the new entries, so the titles are there one tap away.
+    const label = titles.length === 1 ? `NEW CODEX: ${titles[0].title}` : `${titles.length} NEW CODEX ENTRIES`;
+    if (titles.length) after.prepend(h('div', { class: 'newlore' }, h('button', {
+      type: 'button', class: 'chip', onclick: openCodex, title: titles.map(e => e.title).join(' · '),
+    }, label)));
   }
   // The actions sit right under the verdict line, above the planet tabs.
   screen.append(after, modifierBanner(current) || '', tabs, panel);
