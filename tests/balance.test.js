@@ -29,7 +29,7 @@ test('every quirk is reachable', () => {
 });
 test('library meets size targets', () => {
   const c = CONTENT;
-  const sizes = { worlds: [c.worlds.length, 30], skies: [c.skies.length, 30], quirks: [c.quirks.length, 250], life: [c.life.length, 120], twists: [c.twists.length, 100], codex: [c.codex.length, 40] };
+  const sizes = { worlds: [c.worlds.length, 39], skies: [c.skies.length, 39], quirks: [c.quirks.length, 326], life: [c.life.length, 159], twists: [c.twists.length, 130], codex: [c.codex.length, 40] };
   const short = Object.entries(sizes).filter(([, [have, want]]) => have < want).map(([k, [h, w]]) => `${k} ${h}/${w}`);
   assert(!short.length, short.join(', '));
 });
@@ -50,6 +50,15 @@ test('every fragment id is unique', () => {
   const dup = all.filter((id, i) => all.indexOf(id) !== i);
   assert(!dup.length, `duplicates: ${dup.join(', ')}`);
 });
+test('story fragments are harmless and have 2–3 beats', () => {
+  for (const cat of ['worlds', 'skies', 'quirks', 'life', 'twists']) for (const f of CONTENT[cat]) {
+    if (f.story === undefined) continue;
+    assert(!f.danger && !f.dooms, `${f.id}: a hazard cannot carry a story`);
+    assert(Array.isArray(f.story) && f.story.length >= 2 && f.story.length <= 3, `${f.id}: story needs 2–3 beats`);
+    assert(f.story.every(b => typeof b === 'string' && b.trim()), `${f.id}: empty beat`);
+    assert(typeof f.log === 'string' && f.log, `${f.id}: story fragments keep a log line`);
+  }
+});
 test('dangerous fragments have death text', () => {
   for (const cat of ['worlds', 'skies', 'quirks', 'life', 'twists']) for (const f of CONTENT[cat]) {
     if (f.danger === 'lethal' || f.danger === 'harsh' || f.dooms) assert(f.death, `${f.id} has no death line`);
@@ -61,10 +70,11 @@ test('dangerous fragments have death text', () => {
   const surv = pct(planets.filter(p => p.fate.survived).length).toFixed(1);
   const lore = pct(planets.filter(p => p.loreIds.length).length).toFixed(1);
   const twist = pct(planets.filter(p => p.twist).length).toFixed(1);
+  const story = pct(planets.filter(p => p.fate.log.some(e => e.tone === 'story')).length).toFixed(1);
   const causes = new Map();
   for (const p of planets) if (!p.fate.survived) causes.set(p.fate.causeId, (causes.get(p.fate.causeId) || 0) + 1);
   const top = [...causes].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([id, n]) => `${id} ${(100 * n / planets.length).toFixed(1)}%`).join(', ');
   const daysByCount = [0, 0, 0, 0, 0];
   for (let i = 0; i < planets.length; i += 4) daysByCount[planets.slice(i, i + 4).filter(p => p.fate.survived).length]++;
-  test(`metrics: survive ${surv}% · lore ${lore}% · twist ${twist}% · survivors/day ${daysByCount.join('/')} · top causes: ${top}`, () => {});
+  test(`metrics: survive ${surv}% · lore ${lore}% · twist ${twist}% · story ${story}% · survivors/day ${daysByCount.join('/')} · top causes: ${top}`, () => {});
 }

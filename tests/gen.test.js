@@ -150,6 +150,63 @@ test('fate: generic diary lines are few and land on days they make sense', () =>
   }
 });
 
+// story beats
+const storyFrag = (id, beats = ['B1 {name}', 'B2', 'B3']) => ({ id, log: `L-${id}`, story: beats });
+const storyEntries = f => f.log.filter(e => e.tone === 'story');
+const ascending = es => es.every((e, i) => i === 0 || e.day > es[i - 1].day);
+test('fate: a story\'s beats appear in order before the last day', () => {
+  for (let s = 1; s <= 40; s++) {
+    const f = evaluateFate([storyFrag('s')], [], createRng(s), { name: 'Zed' });
+    const st = storyEntries(f);
+    assertEq(st.map(e => e.text), ['B1 Zed', 'B2', 'B3'], `seed ${s}`);
+    assert(ascending(st) && st.every(e => e.day < 365), `seed ${s}: ${JSON.stringify(st)}`);
+    assert(!f.log.some(e => e.text === 'L-s'), `seed ${s}: log line shown alongside story`);
+  }
+});
+test('fate: only one story per diary', () => {
+  for (let s = 1; s <= 40; s++) {
+    const f = evaluateFate([storyFrag('a', ['A1', 'A2']), storyFrag('b', ['B1', 'B2'])], [], createRng(s));
+    const st = storyEntries(f).map(e => e.text[0]);
+    assertEq(st.length, 2, `seed ${s}`);
+    assertEq(new Set(st).size, 1, `seed ${s}: ${st}`);
+  }
+});
+test('fate: a twist with a story shows its beats, not its log', () => {
+  for (let s = 1; s <= 40; s++) {
+    const f = evaluateFate([storyFrag('t')], [], createRng(s), {}, { twistId: 't' });
+    assertEq(storyEntries(f).length, 3, `seed ${s}`);
+    assert(!f.log.some(e => e.text === 'L-t'), `seed ${s}`);
+  }
+});
+test('fate: short years drop late beats and keep order', () => {
+  const beats = ['B1', 'B2', 'B3'];
+  for (let s = 1; s <= 40; s++) {
+    const f = evaluateFate([storyFrag('s', beats), { id: 'd', danger: 'lethal', window: [6, 6], death: 'x', omens: ['o'] }], [], createRng(s));
+    const st = storyEntries(f);
+    assert(ascending(st) && st.every(e => e.day < 6), `seed ${s}: ${JSON.stringify(st)}`);
+    assertEq(st.map(e => e.text), beats.slice(0, st.length), `seed ${s}`);
+  }
+});
+test('fate: dead on arrival has no story beats', () => {
+  const f = evaluateFate([storyFrag('s'), { id: 'd', danger: 'lethal', window: [1, 1], death: 'x' }], [], createRng(3));
+  assertEq(storyEntries(f).length, 0);
+});
+test('fate: generated diaries show at most one story and stay short', () => {
+  for (const d of days) for (const p of d) {
+    const st = storyEntries(p.fate);
+    const owners = new Set(st.map(e => p.fragments.find(id => (fragById.get(id).story || []).some(b => e.text.startsWith(b.split('{')[0])))));
+    assert(owners.size <= 1, `${p.key}: stories from ${[...owners]}`);
+    // 9 is the longest diary before stories existed (arrival, omens, close calls, quiet days, end).
+    assert(p.fate.log.length <= 9, `${p.key}: ${p.fate.log.length} entries`);
+  }
+});
+test('fate: story beats count toward the quiet-day target', () => {
+  for (let s = 1; s <= 40; s++) {
+    const f = evaluateFate([storyFrag('s'), { id: 'w', log: 'W' }, { id: 'x', log: 'X' }, { id: 'y', log: 'Y' }], [], createRng(s));
+    assert(f.log.length <= 7, `seed ${s}: ${f.log.length} entries`);
+  }
+});
+
 // lore
 const codex = [
   { id: 'mystery-1', thread: 'mystery', order: 1 }, { id: 'mystery-2', thread: 'mystery', order: 2 },

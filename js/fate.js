@@ -149,10 +149,33 @@ function buildLog(fragments, tags, outcome, rng, ctx, twistId) {
 
   // Quiet days: things this planet is like, then generic filler.
   const target = Math.min(7, Math.max(4, Math.round(end / 50) + 3));
-  // The twist is hidden until you land, so its line always makes the diary.
-  const twist = fragments.find(f => f.id === twistId && f.log && f !== cause);
+
+  // A story: one harmless fragment's beats, in order, spread through the year. Beats use
+  // the quiet days the diary has room for (after the twist's line); with room for fewer
+  // than two, the fragment is just a quiet day. Late beats that do not fit are dropped,
+  // never reordered. Its own rng keeps planets without stories on the diary they had.
+  const tellers = fragments.filter(f => f.story && f.story.length && f !== cause);
+  const teller = tellers.length ? rng.fork('story').pick(tellers) : null;
+  const twistFrag = fragments.find(f => f.id === twistId && f.log && f !== cause);
+  const room = target - entries.length - 1 - (twistFrag && twistFrag !== teller ? 1 : 0);
+  const story = teller && room >= 2 ? teller : null;
+  if (story) {
+    const srng = rng.fork('story-days');
+    const k = Math.min(story.story.length, room);
+    let prev = 1;
+    for (let i = 0; i < k; i++) {
+      const want = Math.round(2 + ((end - 3) * (i + 1)) / (k + 1)) + srng.int(-3, 3);
+      const day = claim(want, prev + 1, end - 1);
+      if (day == null) break;
+      prev = day;
+      add(day, fill(story.story[i], story), 'story');
+    }
+  }
+
+  // The twist is hidden until you land, so its line always makes the diary (unless its story already told it).
+  const twist = twistFrag && twistFrag !== story ? twistFrag : null;
   if (twist) add(claim(rng.int(2, Math.max(2, Math.round(end * 0.6))), 2, end - 1), fill(twist.log, twist), 'twist');
-  const calm = rng.shuffle(fragments.filter(f => f.log && f !== cause && f !== twist)).map(f => fill(f.log, f));
+  const calm = rng.shuffle(fragments.filter(f => f.log && f !== cause && f !== twist && f !== story)).map(f => fill(f.log, f));
   while (entries.length + 1 < target && calm.length) {
     const day = claim(rng.int(2, end - 1), 2, end - 1);
     if (day == null) break;
