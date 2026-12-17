@@ -91,7 +91,8 @@ function renderPick() {
           h('div', { class: 'statsline' }, fmtStats(p)),
           h('button', { type: 'button', class: 'gold', onclick: () => confirmPick(i), onfocus: () => setCursor(i) }, 'Live here'))),
       facts(p, { twist: false }));
-    card.addEventListener('mouseenter', () => setCursor(i));
+    // Mouse only: on touch screens a tap would move the cursor before the button's click.
+    card.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') setCursor(i); });
     return card;
   });
   const setCursor = i => { cursor = i; cards.forEach((c, j) => c.classList.toggle('cursor', i === j)); };
@@ -129,7 +130,7 @@ function renderJourney(newLore) {
   const p = current.planets[i];
   const { log, survived } = p.fate;
   const list = h('ol', { class: 'log' });
-  const next = h('button', { type: 'button', class: 'gold' }, 'Next ▸');
+  const next = h('button', { type: 'button', class: 'gold' }, 'Next ▶︎'); // ▶ is in the pixel font (▸ isn't); FE0E stops iOS drawing it as an emoji
   const skip = h('button', { type: 'button' }, 'Skip to the end');
   const verdict = h('div', { class: 'verdict' });
   screen.append(h('div', { class: 'journey panel' },
@@ -204,7 +205,6 @@ function renderReveal(animate, newLore = []) {
     unmounts.forEach(u => u()); unmounts = [];
     clear(panel).append(detail(current.planets[i], i, typing));
   };
-  screen.append(tabs, panel);
 
   const after = h('div', { class: 'after' });
   if (current.mode === 'daily') {
@@ -219,7 +219,8 @@ function renderReveal(animate, newLore = []) {
     const titles = newLore.map(id => CONTENT.codex.find(e => e.id === id)).filter(Boolean);
     after.prepend(h('div', { class: 'newlore' }, ...titles.map(e => h('button', { type: 'button', class: 'chip', onclick: openCodex }, `NEW CODEX: ${e.title}`))));
   }
-  screen.append(after);
+  // The actions sit right under the verdict line, above the planet tabs.
+  screen.append(after, tabs, panel);
 
   show(picked, animate);
   if (animate) typeInto(line, fate.line, { cps: 45 }); else line.textContent = fate.line;
@@ -264,6 +265,11 @@ async function share() {
   if (!rec) return;
   const st = computeStats(store.history(), today);
   const text = shareText({ dayNo: dayNumber(today), slot: rec.slot, survived: rec.survived, deathDay: rec.deathDay, streak: st.streak, rate: st.rate, url: location.origin + location.pathname });
+  // Phones get the system share sheet; desktops keep copy-to-clipboard.
+  if (navigator.share && matchMedia('(pointer: coarse)').matches) {
+    try { await navigator.share({ text }); return; }
+    catch (e) { if (e.name === 'AbortError') return; } // cancelled; anything else falls back to copying
+  }
   try { await navigator.clipboard.writeText(text); toast('Copied! Paste it to your friends.'); }
   catch {
     clear(modal).append(h('div', { class: 'panel' }, h('h2', {}, 'Copy your result'),

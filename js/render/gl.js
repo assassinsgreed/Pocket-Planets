@@ -1,7 +1,7 @@
 // PS1-style planet renderer: one shared WebGL1 context drawing into a tiny canvas.
 // Low-poly sphere, vertex snapping (wobble), affine texture mapping (warp), Gouraud
 // lighting with a hard-ish terminator, and ordered dithering to a reduced palette.
-import { buildTextures, hex } from './texture.js';
+import { bodyScale, buildTextures, hex } from './texture.js';
 
 const VS = `
 attribute vec3 aPos;
@@ -176,6 +176,7 @@ export function createGLRenderer(size = 128) {
       ringTilt: 0.35 + ((h >>> 10) % 100) / 400,
       phase: (h % 6283) / 1000,
       spin: v.spin || 0.2,
+      body: bodyScale(v),
     };
     cache.set(planet.key, p);
     if (cache.size > 40) { const first = cache.keys().next().value; const old = cache.get(first); gl.deleteTexture(old.surface); if (old.clouds) gl.deleteTexture(old.clouds); cache.delete(first); }
@@ -202,7 +203,7 @@ export function createGLRenderer(size = 128) {
     const sysScale = p.rings ? 0.68 : p.moons ? 0.82 : 0.95;
     const tiltM = m4.mul(m4.rotZ(p.tilt), m4.rotX(0.18));
     const spinA = p.phase + t * p.spin;
-    const model = (s, extraSpin = 0) => m4.mul(m4.scale(sysScale), m4.mul(tiltM, m4.mul(m4.rotY(spinA + extraSpin), m4.scale(s))));
+    const model = (s, extraSpin = 0) => m4.mul(m4.scale(sysScale), m4.mul(tiltM, m4.mul(m4.rotY(spinA + extraSpin), m4.scale(s * p.body))));
     const setModel = M => { gl.uniformMatrix4fv(U.mvp, false, m4.mul(PV, M)); gl.uniformMatrix3fv(U.rot, false, m4.mat3(M)); };
 
     // planet

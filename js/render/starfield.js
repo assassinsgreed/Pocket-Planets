@@ -6,8 +6,13 @@ export function startStarfield(canvas, { motion = () => true } = {}) {
   let stars = [];
   const SCALE = 3;
   function resize() {
-    canvas.width = Math.ceil(innerWidth / SCALE);
-    canvas.height = Math.ceil(innerHeight / SCALE);
+    // Sized from the CSS box (100lvh), which stays put when a phone's address
+    // bar slides in and out; rebuilding on those resizes made the stars jump.
+    const w = Math.ceil((canvas.clientWidth || innerWidth) / SCALE);
+    const h = Math.ceil((canvas.clientHeight || innerHeight) / SCALE);
+    if (w === canvas.width && h === canvas.height && stars.length) return;
+    canvas.width = w;
+    canvas.height = h;
     const rng = createRng('stars');
     const n = Math.floor((canvas.width * canvas.height) / 90);
     stars = Array.from({ length: n }, () => ({

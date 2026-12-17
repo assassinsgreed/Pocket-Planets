@@ -3,7 +3,7 @@
 // Surface alpha channel = emissive strength (glowing lava, sea glow...).
 
 export const TEX_W = 64, TEX_H = 32;
-export const PATTERNS = ['continents', 'ocean', 'bands', 'cracks', 'craters', 'facets', 'spots', 'swirl', 'veins', 'ice', 'eye'];
+export const PATTERNS = ['continents', 'ocean', 'bands', 'cracks', 'craters', 'facets', 'spots', 'swirl', 'veins', 'ice', 'eye', 'dunes', 'terraces', 'storms', 'canyons', 'scales'];
 
 function hex(h, fallback = [128, 128, 128]) {
   if (!h || typeof h !== 'string') return fallback;
@@ -100,10 +100,13 @@ export function buildTextures(visual) {
       }
       case 'craters': {
         c = mix(pal[1], pal[2], smooth(0.4, 0.7, n));
-        const k = cell(px * 5 + off, py * 5, pz * 5);
-        if (k.d < 0.28) c = mix(pal[0], pal[1], k.d / 0.28);
-        else if (k.d < 0.34) c = pal[2];
-        if (glow && k.d < 0.16) { c = glow; e = 1; }
+        // Big sparse craters (only some cells hold one) so they survive 64x32.
+        const k = cell(px * 2 + off, py * 2, pz * 2);
+        if (k.id < 0.6) {
+          if (k.d < 0.32) c = mix(pal[0], pal[1], smooth(0, 0.32, k.d));
+          else if (k.d < 0.42) c = pal[2];
+          if (glow && k.d < 0.14) { c = glow; e = 1; }
+        }
         break;
       }
       case 'facets': {
@@ -151,6 +154,55 @@ export function buildTextures(visual) {
         if (glow && t < -0.5 && n2 > 0.6) e = 0.8;
         break;
       }
+      case 'dunes': {
+        // Wind-combed ripples crossing the latitude lines, bent by noise; bright crests.
+        const lon = Math.atan2(pz, px);
+        const w = Math.sin(lon * 10 + lat * 4 + n * 9) * 0.5 + 0.5;
+        c = mix(pal[0], pal[1], smooth(0.1, 0.55, w));
+        c = mix(c, pal[2], smooth(0.75, 1, w) * (0.5 + n2 * 0.5));
+        if (glow && w > 0.95) e = 0.6;
+        break;
+      }
+      case 'terraces': {
+        // Height quantised into steps, with a dark lip at each step edge.
+        const hgt = clamp01((n - 0.25) * 2);
+        const steps = 6, s = Math.floor(hgt * steps), f = hgt * steps - s;
+        c = mix(pal[0], pal[2], s / (steps - 1));
+        if (s > 0 && f < 0.15) c = mix(c, pal[0], 0.45);
+        else if (s >= 1 && s <= 3) c = mix(c, pal[1], 0.5);
+        if (glow && s === 0 && n2 > 0.55) e = 0.8;
+        break;
+      }
+      case 'storms': {
+        // Gas giant: soft bands plus a few oval storms stretched along the bands.
+        const b = Math.sin(lat * 9 + n * 3) * 0.5 + 0.5;
+        c = mix(mix(pal[0], pal[1], b), pal[2], smooth(0.55, 0.8, n2) * 0.5);
+        const k = cell(px * 1.6 + off, py * 4, pz * 1.6);
+        if (k.id > 0.5 && k.d < 0.5) {
+          const r = k.d / 0.5;
+          c = mix(r < 0.5 ? pal[2] : pal[0], c, smooth(0.6, 1, r));
+          if (glow && r < 0.3) e = 0.8;
+        }
+        break;
+      }
+      case 'canyons': {
+        // Ridged noise cut wide: dark canyon floors with bright rims on a plateau.
+        const r = 1 - Math.abs(2 * fbm(px * 1.6 + off, py * 1.6, pz * 1.6) - 1);
+        c = mix(pal[1], pal[2], smooth(0.3, 0.7, n) * 0.5);
+        if (r > 0.94) { c = glow || pal[0]; if (glow) e = 1; }
+        else if (r > 0.89) c = mix(pal[0], pal[1], 0.5);
+        else if (r > 0.85) c = pal[2];
+        break;
+      }
+      case 'scales': {
+        // Overlapping plates: each cell lit at its centre and shaded toward its rim.
+        const k = cell(px * 2.8 + off, py * 2.8, pz * 2.8);
+        c = mix(pal[2], pal[1], smooth(0.05, 0.7, k.d));
+        if (k.edge < 0.1) c = pal[0];
+        c = mix(c, pal[0], clamp01((0.5 - n) * 0.8));
+        if (glow && k.edge < 0.05) e = 0.9;
+        break;
+      }
     }
     const i = (y * TEX_W + x) * 4;
     surface.data[i] = c[0]; surface.data[i + 1] = c[1]; surface.data[i + 2] = c[2];
@@ -175,3 +227,9 @@ export function buildTextures(visual) {
 }
 
 export { hex };
+
+// Each planet's body is 85–115% of the standard size, fixed by its seed.
+// Uses the top bits of the seed; tilt, ring tilt and phase use the low ones.
+export function bodyScale(visual) {
+  return 0.85 + 0.3 * (((visual.seed >>> 0) >>> 22) / 1023);
+}

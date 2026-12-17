@@ -1,6 +1,6 @@
 // Fallback renderer when WebGL is unavailable: per-pixel sphere with the same
 // texture, lighting and ordered dithering (no mesh wobble).
-import { buildTextures, hex, TEX_W, TEX_H } from './texture.js';
+import { buildTextures, bodyScale, hex, TEX_W, TEX_H } from './texture.js';
 
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => v / 16 - 0.5);
 const L = (() => { const v = [-0.62, 0.38, 0.68]; const l = Math.hypot(...v); return v.map(x => x / l); })();
@@ -13,7 +13,8 @@ export function renderSoft(planet, t, ctx) {
   const v = planet.visual;
   const atmo = v.atmo ? hex(v.atmo) : null;
   const img = ctx.createImageData(size, size);
-  const R = size * 0.44, cx = size / 2, cy = size / 2;
+  // 0.4 leaves room for the largest body (x1.15) plus its atmosphere halo.
+  const R = size * 0.4 * bodyScale(v), cx = size / 2, cy = size / 2;
   const spin = ((v.seed >>> 0) % 6283) / 1000 + t * (v.spin || 0.2);
   const levels = 22;
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {

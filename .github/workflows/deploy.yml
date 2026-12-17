@@ -34,6 +34,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # tags, for the version shown in the title
       - name: Assemble site (no build step; dev-only files left out)
         run: |
           mkdir _site
@@ -42,6 +44,7 @@ jobs:
             --exclude 'tests' --exclude 'tests.html' \
             --exclude 'scripts' --exclude 'docs' --exclude '.superpowers'
           touch _site/.nojekyll
+          bash scripts/stamp.sh _site/index.html
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

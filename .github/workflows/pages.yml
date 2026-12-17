@@ -34,10 +34,13 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # tags, for the version shown in the title
       - name: Assemble site (game files only)
         run: |
           mkdir _site
-          cp -r index.html css js fonts _site/
+          cp -r index.html site.webmanifest icons css js fonts _site/
+          bash scripts/stamp.sh _site/index.html
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

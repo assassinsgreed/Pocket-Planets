@@ -1,5 +1,6 @@
 import { test, assert, assertEq } from './harness.js';
-import { buildTextures, PATTERNS } from '../js/render/texture.js';
+import { bodyScale, buildTextures, PATTERNS } from '../js/render/texture.js';
+import { hashString } from '../js/rng.js';
 import { CONTENT } from '../js/content/index.js';
 
 const vis = (o = {}) => ({ seed: 1234, palette: ['#102030', '#405060', '#a0b0c0'], pattern: 'continents', ...o });
@@ -12,6 +13,12 @@ test('texture: 64x32 RGBA and deterministic', () => {
 test('texture: different seeds differ', () => {
   const a = buildTextures(vis()).surface.data, b = buildTextures(vis({ seed: 99 })).surface.data;
   assert(a.some((v, i) => v !== b[i]));
+});
+test('body scale: 85–115%, fixed per seed, and actually varies', () => {
+  const s = Array.from({ length: 500 }, (_, i) => bodyScale({ seed: hashString('planet-' + i) }));
+  assert(s.every(x => x >= 0.85 && x <= 1.15), 'out of range');
+  assert(Math.min(...s) < 0.88 && Math.max(...s) > 1.12, 'spread too narrow');
+  assertEq(bodyScale({ seed: 1234 }), bodyScale({ seed: 1234 }));
 });
 test('texture: every pattern used by content is implemented', () => {
   for (const w of CONTENT.worlds) assert(PATTERNS.includes(w.visual.pattern), `${w.id}: ${w.visual.pattern}`);

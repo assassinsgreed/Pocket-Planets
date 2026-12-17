@@ -6,7 +6,7 @@ export const WORLDS = [
     text: 'Dunes of {colour} glass that chime in a wind that never stops.',
     log: 'The dunes play a new tune all night. You catch yourself humming it at breakfast.',
     pitch: ['Beachfront property in every direction!', 'Endless golden views (some glare).'],
-    visual: { palette: ['#7a4a2a', '#c98a4a', '#f3d08a'], pattern: 'bands' },
+    visual: { palette: ['#7a4a2a', '#c98a4a', '#f3d08a'], pattern: 'dunes' },
   },
   {
     id: 'w-floorless-sea', tags: ['ocean', 'aquatic'], temp: [4, 22],
@@ -92,7 +92,7 @@ export const WORLDS = [
     text: 'One perfectly flat salt plain. The horizon never gets closer.',
     log: 'You walk toward the horizon all day. When you look back, the dome is still right there.',
     pitch: ['No hills, ever!', 'Uninterrupted horizons!'],
-    visual: { palette: ['#a0a0a8', '#d8d8dc', '#ffffff'], pattern: 'craters' },
+    visual: { palette: ['#dcdce0', '#f4f4f6', '#9a9aa4'], pattern: 'cracks' },
   },
   {
     id: 'w-ink-ocean', tags: ['ocean', 'ink', 'temperate'], temp: [8, 26],
@@ -113,7 +113,7 @@ export const WORLDS = [
     text: 'Mountains cut into perfect terraces by the Former Tenants. For what?',
     log: 'You climb fourteen terraces and find a single carved step that leads nowhere.',
     pitch: ['Ready-made terraces for the keen gardener!'],
-    visual: { palette: ['#2a3a2a', '#6a8a5a', '#d0d8b0'], pattern: 'bands' },
+    visual: { palette: ['#2a3a2a', '#6a8a5a', '#d0d8b0'], pattern: 'terraces' },
   },
   {
     id: 'w-brightwell-estate', tags: ['brightwell', 'outpost', 'temperate'], temp: [10, 24], lore: '#brightwell', weight: 0.6,
@@ -163,7 +163,7 @@ export const WORLDS = [
     text: 'Endless rust canyons, some deep enough to have their own weather.',
     log: 'You watch a tiny rainstorm happen at the bottom of a canyon, far below your feet.',
     pitch: ['Plenty of room to grow (downward)!'],
-    visual: { palette: ['#3a1408', '#a0401a', '#f0a060'], pattern: 'veins' },
+    visual: { palette: ['#3a1408', '#a0401a', '#f0a060'], pattern: 'canyons' },
   },
   {
     id: 'w-snowglobe', tags: ['frozen', 'ice', 'snow'], temp: [-50, -15],
@@ -229,7 +229,7 @@ export const WORLDS = [
     text: 'Red dust, red rocks, red sky. You will be the only blue thing here.',
     log: 'You find a pebble that is slightly less red than the others. You keep it on your shelf.',
     pitch: ['Endless warm sunshine!'],
-    visual: { palette: ['#4a1008', '#b04020', '#f0a070'], pattern: 'bands' },
+    visual: { palette: ['#4a1008', '#b04020', '#f0a070'], pattern: 'dunes' },
   },
   {
     id: 'w-giant-trees', tags: ['forest', 'plants', 'temperate', 'highlands'], temp: [6, 24],
@@ -244,5 +244,47 @@ export const WORLDS = [
     log: 'It rains all day. The whole planet turns a deeper shade of orange.',
     pitch: ['Built to last!', 'Solid as a rock (iron, actually)!'],
     visual: { palette: ['#2a2a30', '#6a6a78', '#c0a080'], pattern: 'facets' },
+  },
+  {
+    id: 'w-pink-erg', tags: ['desert', 'sand', 'hot', 'ground'], temp: [25, 55],
+    text: 'Rolling dunes of pink sand, every one exactly the same height.',
+    log: 'You climb a dune to see further. The view is the same dune, many times.',
+    pitch: ['A blush-pink paradise!', 'Sandcastles on a planetary scale!'],
+    visual: { palette: ['#6a2a3a', '#d07890', '#ffd8e0'], pattern: 'dunes' },
+  },
+  {
+    id: 'w-paddy-steps', tags: ['water', 'plants', 'food', 'highlands', 'temperate'], temp: [14, 28],
+    text: 'Green hills stepped like stairs, every step a shallow, still pool.',
+    log: 'You count the steps up your hill. Two hundred and twelve, each one full of frogs.',
+    pitch: ['Water features on every level!'],
+    visual: { palette: ['#1a3a4a', '#4a8a3a', '#c8e890'], pattern: 'terraces', clouds: 0.3 },
+  },
+  {
+    id: 'w-storm-giant', tags: ['gas', 'islands', 'cold'], temp: [-20, 10],
+    text: 'A striped gas giant with storms wider than worlds. You live on a raft of cloud.',
+    log: 'A storm the size of a moon drifts past on the horizon. It takes all week.',
+    pitch: ['Endless sky views!', 'Weather you will never forget!'],
+    visual: { palette: ['#5a3018', '#c88a50', '#f4e4c8'], pattern: 'storms' },
+  },
+  {
+    id: 'w-ice-rifts', tags: ['frozen', 'ice'], temp: [-80, -30],
+    text: 'A blue ice shell split by rifts so deep you can hear an ocean below.',
+    log: 'You lie on the ice by a rift and listen to the hidden sea sigh.',
+    pitch: ['Peaceful, cool and quiet!'],
+    visual: { palette: ['#0a1830', '#4a80b0', '#d8f0ff'], pattern: 'canyons' },
+  },
+  {
+    id: 'w-cryovolcanoes', tags: ['frozen', 'ice', 'snow'], temp: [-110, -60],
+    text: 'Ice volcanoes that puff out snow instead of ash. The craters are full of slush.',
+    log: 'An ice volcano erupts nearby. Fresh snow for a mile around, perfect for sledging.',
+    pitch: ['Fresh snow, every single day!'],
+    visual: { palette: ['#203a60', '#90b8e0', '#f4faff'], pattern: 'craters', glow: '#b0f0ff', atmo: '#c0e0ff' },
+  },
+  {
+    id: 'w-scaled', tags: ['organic', 'warmth', 'temperate'], temp: [16, 32],
+    text: 'The ground is plated with overlapping green scales, warm to the touch.',
+    log: 'One of the scales near your dome has shifted overnight. You decide not to mention it.',
+    pitch: ['Underfloor heating included!'],
+    visual: { palette: ['#0e2a1a', '#2a7a4a', '#a0e0a0'], pattern: 'scales' },
   },
 ];
