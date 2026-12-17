@@ -152,8 +152,8 @@ function buildLog(fragments, tags, outcome, rng, ctx, twistId) {
 
   // A story: one harmless fragment's beats, in order, spread through the year. Beats use
   // the quiet days the diary has room for (after the twist's line); with room for fewer
-  // than two, the fragment is just a quiet day. Late beats that do not fit are dropped,
-  // never reordered. Its own rng keeps planets without stories on the diary they had.
+  // than two, the fragment is just a quiet day. A story cut short drops middle beats, so it
+  // still opens and ends properly. Its own rng keeps planets without stories on the diary they had.
   const tellers = fragments.filter(f => f.story && f.story.length && f !== cause);
   const teller = tellers.length ? rng.fork('story').pick(tellers) : null;
   const twistFrag = fragments.find(f => f.id === twistId && f.log && f !== cause);
@@ -161,14 +161,16 @@ function buildLog(fragments, tags, outcome, rng, ctx, twistId) {
   const story = teller && room >= 2 ? teller : null;
   if (story) {
     const srng = rng.fork('story-days');
-    const k = Math.min(story.story.length, room);
+    const all = story.story;
+    const k = Math.min(all.length, room);
+    const beats = k < all.length ? [...all.slice(0, k - 1), all[all.length - 1]] : all;
     let prev = 1;
     for (let i = 0; i < k; i++) {
       const want = Math.round(2 + ((end - 3) * (i + 1)) / (k + 1)) + srng.int(-3, 3);
       const day = claim(want, prev + 1, end - 1);
       if (day == null) break;
       prev = day;
-      add(day, fill(story.story[i], story), 'story');
+      add(day, fill(beats[i], story), 'story');
     }
   }
 

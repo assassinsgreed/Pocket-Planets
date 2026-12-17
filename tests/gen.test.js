@@ -178,13 +178,20 @@ test('fate: a twist with a story shows its beats, not its log', () => {
     assert(!f.log.some(e => e.text === 'L-t'), `seed ${s}`);
   }
 });
-test('fate: short years drop late beats and keep order', () => {
+test('fate: short years keep a story in order and never shown without its start', () => {
   const beats = ['B1', 'B2', 'B3'];
   for (let s = 1; s <= 40; s++) {
     const f = evaluateFate([storyFrag('s', beats), { id: 'd', danger: 'lethal', window: [6, 6], death: 'x', omens: ['o'] }], [], createRng(s));
     const st = storyEntries(f);
     assert(ascending(st) && st.every(e => e.day < 6), `seed ${s}: ${JSON.stringify(st)}`);
-    assertEq(st.map(e => e.text), beats.slice(0, st.length), `seed ${s}`);
+    if (st.length) assertEq(st[0].text, 'B1', `seed ${s}`);
+  }
+});
+test('fate: a story cut short still reaches its ending', () => {
+  // Death on day 100 with one omen leaves room for two quiet days: the story's first and last beats.
+  for (let s = 1; s <= 40; s++) {
+    const f = evaluateFate([storyFrag('s', ['B1', 'B2', 'B3']), { id: 'd', danger: 'lethal', window: [100, 100], death: 'x', omens: ['o'] }], [], createRng(s));
+    assertEq(storyEntries(f).map(e => e.text), ['B1', 'B3'], `seed ${s}`);
   }
 });
 test('fate: dead on arrival has no story beats', () => {
