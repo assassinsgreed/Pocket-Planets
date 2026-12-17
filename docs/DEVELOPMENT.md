@@ -58,9 +58,10 @@ hints), `js/sharecard.js` (the share PNG), `js/audio.js` (sound).
     from the bottom that never moves the page: its height is fixed as it opens, to
     the space under the map, and the card scrolls inside it). Hover
     previews, click or tap chooses, Live here in the panel picks. The geometry is
-    in `js/ui/orbits.js`: the planets go round together a quarter-turn apart and
-    the innermost ring clears the sun, so all four are always in view; a test
-    checks a full lap at several widths. FX off or reduced motion stops them.
+    in `js/ui/orbits.js`: the innermost ring clears the sun, so no planet passes
+    behind it; inner rings go round faster (`LAPS`, 2–5 minutes a lap), so planets
+    sometimes pass in front of one another, the nearer drawn on top. A test checks
+    the sun clearance and bounds at several widths. FX off or reduced motion stops them.
   - **List:** on screens up to 720px the cards are a scroll-snap carousel with
     I–IV tabs; wider, a 2×2 grid.
   - In both, keys `1`–`4` (and arrows) move between planets and focus the Live

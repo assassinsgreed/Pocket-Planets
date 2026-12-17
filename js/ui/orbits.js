@@ -1,10 +1,12 @@
 // Geometry for the pick screen's solar system map, free of the DOM so it can be tested.
-// Four rings on a gently tilted plane around a sun. The planets go round together, a
-// quarter-turn apart, so none ever covers another; the innermost ring's near and far
-// points clear the sun, so none ever passes behind it. All four are always in view.
+// Four rings on a gently tilted plane around a sun. The innermost ring's near and far points
+// clear the sun, so no planet ever passes behind it. They start a quarter-turn apart, and
+// inner rings go round faster, so now and then one passes in front of another (the List
+// view is there for a clear look at all four).
 import { hashString } from '../rng.js';
 
-export const LAP_SECONDS = 180;
+/** Seconds for one lap of each ring, innermost first. */
+export const LAPS = [120, 165, 225, 300];
 const TILT = 0.5;          // ring height / width: how far the plane leans toward you
 const PAD = 4;             // space between the outermost planet and the map's edge
 const LABEL = 24;          // room under the lowest planet for its numeral (below the selection ring)
@@ -28,10 +30,11 @@ export function orbitLayout(width) {
   return { w, h: Math.ceil(2 * cy + LABEL), cx: w / 2, cy, sunR, planetR, tilt: TILT, radii };
 }
 
-/** Where each ring's planet is at this angle (radians). depth: 0 at the back, 1 at the front. */
-export function orbitPositions(layout, angle) {
+/** Where each ring's planet is, `seconds` into the orbit from start angle a0 (radians).
+ *  depth: 0 at the back, 1 at the front. */
+export function orbitPositions(layout, a0, seconds) {
   return layout.radii.map((r, k) => {
-    const a = angle + k * Math.PI / 2;
+    const a = a0 + k * Math.PI / 2 + seconds / LAPS[k] * Math.PI * 2;
     return { x: layout.cx + r * Math.cos(a), y: layout.cy + r * layout.tilt * Math.sin(a), depth: (Math.sin(a) + 1) / 2 };
   });
 }

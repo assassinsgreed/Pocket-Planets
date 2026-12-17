@@ -2,7 +2,7 @@
 // innermost, with a details panel beside it (a sheet from the bottom on phones).
 // Geometry lives in orbits.js; this file only builds and moves the DOM.
 import { h, clear } from './dom.js';
-import { orbitOrder, orbitLayout, orbitPositions, LAP_SECONDS, startAngle } from './orbits.js';
+import { orbitOrder, orbitLayout, orbitPositions, startAngle } from './orbits.js';
 
 const ROMAN = ['I', 'II', 'III', 'IV'];
 const HINT = 'Select a planet to see it up close.';
@@ -101,7 +101,7 @@ export function mountSolarMap(container, planets, { details, mount, seed = '', m
   let last = performance.now();
   function place() {
     if (!layout) return;
-    const ps = orbitPositions(layout, a0 + elapsed / LAP_SECONDS * Math.PI * 2);
+    const ps = orbitPositions(layout, a0, elapsed);
     buttons.forEach((b, i) => {
       const p = ps[ringOf.get(i)];
       b.style.transform = `translate(${(p.x - layout.planetR).toFixed(1)}px, ${(p.y - layout.planetR).toFixed(1)}px)`;

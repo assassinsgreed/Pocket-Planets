@@ -148,33 +148,44 @@ test('codex goals: the frontier thread points at its new worlds', () => {
   assert(/Look on /.test(g.hint), g.hint);
 });
 
-import { orbitOrder, orbitLayout, orbitPositions, LAP_SECONDS, startAngle } from '../js/ui/orbits.js';
+import { orbitOrder, orbitLayout, orbitPositions, LAPS, startAngle } from '../js/ui/orbits.js';
 test('orbits: hottest planet nearest the sun, ties by slot', () => {
-  const ps = [10, 60, -30, 60].map(tempC => ({ stats: { tempC } }));
+  const ps = [10, 60, -30, 20].map(tempC => ({ stats: { tempC } }));
   assertEq(orbitOrder(ps), [1, 3, 0, 2]);
+  assertEq(orbitOrder([10, 60, -30, 60].map(tempC => ({ stats: { tempC } }))), [1, 3, 0, 2]);
 });
-test('orbits: every planet stays in view, clear of the sun and each other, all lap', () => {
-  assert(LAP_SECONDS >= 120, 'slow');
+test('orbits: slow, inner rings faster; planets start a quarter-turn apart', () => {
+  assertEq(LAPS.length, 4);
+  assert(LAPS[0] >= 90, 'slow');
+  for (let k = 1; k < 4; k++) assert(LAPS[k] > LAPS[k - 1], `ring ${k} slower than ring ${k - 1}`);
   const a0 = startAngle('2026-12-17');
   assert(Number.isFinite(a0) && a0 === startAngle('2026-12-17'), 'seeded');
+  const L = orbitLayout(412);
+  const ang = p => Math.atan2((p.y - L.cy) / L.tilt, p.x - L.cx);
+  const ps = orbitPositions(L, a0, 0);
+  for (let k = 1; k < 4; k++) {
+    const d = ((ang(ps[k]) - ang(ps[k - 1])) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI);
+    assert(Math.abs(d - Math.PI / 2) < 1e-6, `ring ${k} a quarter-turn on`);
+  }
+});
+test('orbits: every planet stays in the map and clear of the sun, all the time', () => {
+  const a0 = startAngle('2026-12-17');
   for (const width of [300, 360, 412, 560, 720, 1000]) {
     const L = orbitLayout(width);
     assert(L.planetR * 2 >= 44, `${width}: tap target`);
     assert(L.w <= width, `${width}: fits`);
-    for (let s = 0; s < 720; s++) {
-      const ps = orbitPositions(L, a0 + s / 720 * Math.PI * 2);
+    for (let s = 0; s < 1200; s++) {
+      const ps = orbitPositions(L, a0, s * 0.75);
       assertEq(ps.length, 4);
       ps.forEach((p, i) => {
         const r = L.planetR;
         assert(p.depth >= 0 && p.depth <= 1, 'depth');
         assert(p.x - r >= 0 && p.x + r <= L.w && p.y - r >= 0 && p.y + r <= L.h, `${width}: planet ${i} out of the map`);
         assert(Math.hypot(p.x - L.cx, p.y - L.cy) >= L.sunR + r + 2, `${width}: planet ${i} touches the sun`);
-        for (let j = i + 1; j < 4; j++) assert(Math.hypot(p.x - ps[j].x, p.y - ps[j].y) >= 2 * r + 2, `${width}: planets ${i} and ${j} touch`);
       });
     }
   }
 });
-
 import { mountSolarMap } from '../js/ui/solar.js';
 test('solar map: four planet buttons; choosing one fills the panel; destroy cleans up', () => {
   const box = document.createElement('div');

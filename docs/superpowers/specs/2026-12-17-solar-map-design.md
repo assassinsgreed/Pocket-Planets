@@ -43,13 +43,12 @@ turns the pick into a considered decision instead of a single tap.
 
 - **Orbits by temperature:** hottest planet innermost, coldest outermost, so the
   layout makes sense.
-- **All four always in view** (user's requirement): the system is only gently
-  tilted, the innermost ring clears the sun, so no planet ever passes behind it,
-  and the planets keep a quarter-turn apart, all going round together (one lap
-  about every three minutes, from a seeded starting angle), so they never cross
-  or cover each other. Planets toward the back are drawn slightly smaller for
-  depth. Each has its roman numeral under it. A test checks a full lap: no
-  planet ever touches the sun or another planet.
+- **In view:** the system is only gently tilted and the innermost ring clears the
+  sun, so no planet ever passes behind it. Inner rings go round faster (2 to 5
+  minutes a lap), so now and then one planet passes in front of another, the
+  nearer drawn on top; the user accepted that, since the List view shows all four
+  plainly. Planets toward the back are drawn slightly smaller for depth. Each has
+  its roman numeral under it.
 - **Motion:** FX off or reduced motion freezes the planets in place (they still
   spin and draw as today's views do).
 - **Desktop (over 720px):** map on the left, panel on the right. Before any
