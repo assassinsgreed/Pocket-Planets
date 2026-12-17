@@ -101,6 +101,8 @@ export function generatePlanet(seedKey, slot, { reroll = 0, excludeWorlds = [] }
   const visual = { seed: hashString(key) };
   for (const f of chosen) if (f.visual) { const { features, ...rest } = f.visual; Object.assign(visual, rest); }
   visual.spin = has(tags, 'fast-spin') ? 0.5 : has(tags, 'slow-spin') || has(tags, 'tidally-locked') ? 0.08 : 0.2;
+  // A tidally locked world keeps its day side to its sun: drawn without spin, day side lit.
+  if (has(tags, 'tidally-locked')) visual.locked = true;
 
   const b = content.brochure;
   const bRng = rng.fork('brochure');

@@ -45,9 +45,9 @@ const ARRIVALS = [
   { on: ['ocean', 'islands'], excludes: ['gas'], text: 'You splash down on {name}. The dome bobs, rights itself, and stays up. So far, so good.' },
   { on: ['islands'], excludes: ['gas'], text: 'The pilot picks the biggest island on {name} for you. It is about the size of a tennis court.' },
   { on: ['gas'], text: 'There is no ground on {name}. The shuttle hooks your dome to a floating reef and wishes you luck.' },
-  { on: ['frozen', 'ice', 'snow'], text: 'You land on {name}. Your breath freezes before it finishes leaving your mouth.' },
-  { on: ['frozen', 'ice', 'snow'], text: 'The shuttle sets down on {name} and is already de-icing for the trip home before you are out.' },
-  { on: ['hot', 'scorching', 'heat', 'lava'], text: 'The hatch opens on {name} and the heat walks in before you can walk out.' },
+  { on: ['frozen', 'ice', 'snow'], excludes: ['hot', 'scorching', 'lava'], text: 'You land on {name}. Your breath freezes before it finishes leaving your mouth.' },
+  { on: ['frozen', 'ice', 'snow'], excludes: ['hot', 'scorching', 'lava'], text: 'The shuttle sets down on {name} and is already de-icing for the trip home before you are out.' },
+  { on: ['hot', 'scorching', 'heat', 'lava'], excludes: ['frozen', 'ice', 'snow', 'cold'], text: 'The hatch opens on {name} and the heat walks in before you can walk out.' },
   { on: ['scorching', 'lava', 'volcanic'], text: 'The pilot lands on {name} with the soles of their boots lifted off the floor. You are told this is normal.' },
   { on: ['desert', 'sand', 'salt'], text: 'You land on {name}. The shuttle\'s footprints are gone by the time it takes off.' },
   { on: ['forest', 'jungle', 'plants', 'garden'], text: 'The shuttle lands in a clearing on {name}. By evening, the clearing is smaller.' },
@@ -66,9 +66,11 @@ const ARRIVALS = [
 ];
 // Chance a landing uses a line made for this planet, when one fits.
 const LOCAL_ARRIVAL = 0.6;
-function pickArrival(tags, rng) {
+// `here`: the tags a landing can be about (the world's and the sky's), so one quirk or
+// the twist does not set the scene for the whole planet.
+function pickArrival(tags, here, rng) {
   const fits = a => !(a.excludes || []).some(t => tags.includes(t));
-  const local = ARRIVALS.filter(a => a.on && a.on.some(t => tags.includes(t)) && fits(a));
+  const local = ARRIVALS.filter(a => a.on && a.on.some(t => here.includes(t)) && fits(a));
   const generic = ARRIVALS.filter(a => !a.on && fits(a));
   return (local.length && rng.next() < LOCAL_ARRIVAL ? rng.pick(local) : rng.pick(generic)).text;
 }
@@ -193,7 +195,7 @@ function buildLog(fragments, tags, outcome, rng, ctx, twistId, hiddenIds) {
   const fill = (text, f) => fillTemplate(text, rng, ctx, f || {});
   const end = outcome.day;
   const used = new Set([1, end]);
-  const entries = [{ day: 1, text: fill(pickArrival(tags, rng.fork('arrival'))), tone: 'calm' }];
+  const entries = [{ day: 1, text: fill(pickArrival(tags, fragments.slice(0, 2).flatMap(f => f.tags || []), rng.fork('arrival'))), tone: 'calm' }];
   // The latest day anything but the end may use. On a fatal year it drops to the day
   // before the killer's first warning, so the diary runs calm, then dangerous, then dead,
   // and the killer's warnings run unbroken to the end.
@@ -251,18 +253,27 @@ function buildLog(fragments, tags, outcome, rng, ctx, twistId, hiddenIds) {
     if (!room(2)) break;
     // A warning is shown only with its outcome, so no thread is left hanging.
     const escaped = neutralised(f, tags) || (f.danger === 'harsh' && !saved);
-    if (!escaped || !f.survive) continue;
-    const [a, b] = windowOf(f);
-    const hi = Math.min(b, limit);
-    const omenDay = claim(rng.int(Math.min(a, hi), hi), 2, limit - 1);
-    if (omenDay == null) continue;
-    // The survive line reads as a clean escape, so on a fatal year a scar replaces it.
+    // Mid-year it takes an `escape` line (how you got through it this time), or on a fatal
+    // year a standalone `aftermath`; `survive` is a year-end summary and reads wrongly here.
+    // One aftermath per diary at most.
     const scar = !outcome.survived && f.aftermath && !scarred;
-    const endDay = claim(omenDay + rng.int(scar ? 5 : 3, scar ? 40 : 30), omenDay + 1, limit);
+    if (!escaped || !(scar || f.escape)) continue;
+    // On a fatal year this all ends a week before the killer's first warning, so the
+    // two threads do not pile up on the same few days.
+    const last = outcome.survived ? limit : limit - 7;
+    const [a, b] = windowOf(f);
+    const hi = Math.min(b, last - 3);
+    if (hi < 2) continue;
+    // A danger whose season starts too late here shows up earlier instead.
+    const lo = a <= hi ? a : Math.max(2, Math.round(hi * 0.3));
+    const omenDay = claim(rng.int(lo, hi), 2, hi);
+    if (omenDay == null) continue;
+    // At least a few days pass between a warning and how it turned out.
+    const endDay = claim(omenDay + rng.int(scar ? 5 : 3, scar ? 40 : 30), omenDay + 3, last);
     if (endDay == null) { used.delete(omenDay); continue; }
     if (add(omenDay, fill(f.omens[0], f), 'omen') == null) { used.delete(endDay); continue; }
     if (scar) scarred = add(endDay, fill(f.aftermath, f), 'scar') != null;
-    else add(endDay, cap(fill(f.survive, f)), 'close');
+    else add(endDay, fill(f.escape, f), 'close');
   }
 
   // Quiet days: things this planet is like, then generic filler.
@@ -289,9 +300,11 @@ function buildLog(fragments, tags, outcome, rng, ctx, twistId, hiddenIds) {
     const body = endsStory ? all.slice(0, -1) : all;
     const k = Math.min(body.length, roomLeft);
     const beats = k < body.length ? [...body.slice(0, k - 1), body[body.length - 1]] : body;
+    // A story opens in the first fortnight and spreads its beats over the time it has.
+    const first = srng.int(3, 12), span = Math.max(first, Math.round(Math.min(limit, end - 1) * 0.85));
     let prev = 1;
     for (let i = 0; i < k; i++) {
-      const want = Math.round(2 + ((end - 3) * (i + 1)) / (k + 1)) + srng.int(-3, 3);
+      const want = (k === 1 ? first : Math.round(first + ((span - first) * i) / (k - 1))) + (i ? srng.int(-3, 3) : 0);
       const day = claim(want, prev + 1, end - 1);
       if (day == null) break;
       prev = day;
@@ -302,13 +315,17 @@ function buildLog(fragments, tags, outcome, rng, ctx, twistId, hiddenIds) {
   // The twist is hidden until you land, so its line always makes the diary (unless its story already told it).
   const twist = twistFrag && twistFrag !== story ? twistFrag : null;
   if (twist) add(claim(rng.int(2, Math.max(2, Math.round(end * 0.6))), 2, end - 1), fill(twist.log, twist), 'twist');
+  // The diary gets going in the first weeks: if nothing has happened by day 21, the next
+  // discovery or quiet day lands in the first fortnight.
+  const early = () => !entries.some(e => e.day >= 2 && e.day <= 21);
+  const quietDay = () => early() ? claim(rng.int(2, 14), 2, 21) ?? claim(rng.int(2, limit), 2, end - 1) : claim(rng.int(2, limit), 2, end - 1);
   for (const f of found) {
-    const day = add(claim(rng.int(2, limit), 2, end - 1), fill(f.log, f), 'found');
+    const day = add(quietDay(), fill(f.log, f), 'found');
     if (day != null) entries[entries.length - 1].id = f.id;
   }
   const calm = rng.shuffle(fragments.filter(f => f.log && f !== cause && f !== twist && f !== story && !found.includes(f))).map(f => fill(f.log, f));
   while (entries.length + 1 < target && room(1) && calm.length) {
-    const day = claim(rng.int(2, end - 1), 2, end - 1);
+    const day = quietDay();
     if (day == null) break;
     add(day, calm.shift(), 'calm');
   }

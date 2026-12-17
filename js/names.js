@@ -42,10 +42,7 @@ export function makeName(rng, tags, names) {
     const form = rng.pick(names.forms);
     return form.replace('{w}', word).replace('{p}', rng.pick(names.place));
   }
-  let s = alienName(rng, names.syllables);
-  const suffixRoll = rng.next();
-  if (suffixRoll < 0.1) s += `-${rng.int(2, 19)}`;
-  else if (suffixRoll < 0.2) s += ` ${rng.pick(names.roman)}`;
-  else if (suffixRoll < 0.28) s += ` ${rng.pick(names.epithet)}`;
-  return s;
+  // A bare name reads as a place; numbers and numerals read as a catalogue entry.
+  const s = alienName(rng, names.syllables);
+  return rng.chance(0.12) ? `${s} ${rng.pick(names.epithet)}` : s;
 }

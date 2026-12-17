@@ -70,9 +70,15 @@ the live metrics (survival %, lore %, top causes of death).
   When another fact on the planet carries that tag, a harsh danger becomes as
   deadly as a lethal one (a counter still beats it), and the line appears between
   the killer's warnings. `counters` work as before.
-- **Dangers connect.** A danger you survive with a close call can leave an
-  `aftermath`: a lasting cost that the thing that kills you later finds you
-  carrying. It is shown only on fatal years.
+- **Dangers connect.** A danger you get through mid-year shows its first omen,
+  then its `escape` (never its `survive`, which is a year-end summary). On a
+  fatal year its `aftermath` shows instead: the event and its lasting cost, in
+  words that stand alone, which the thing that kills you later finds you
+  carrying. A danger with neither is left out of the diary.
+- Every line may refer only to what its fragment's `text` establishes, and a
+  `death` line says how you died. A fragment that assumes something a world
+  lacks (a seabed, solid ground) `excludes` that world's tag (`bottomless`,
+  `gas`).
 - **Hidden facts.** The pick card shows every danger and one harmless quirk.
   Other harmless quirks (ones that no danger on the planet counters or worsens)
   stay off the card and turn up in the diary as discoveries, from their `log`.
@@ -90,7 +96,8 @@ the live metrics (survival %, lore %, top causes of death).
   danger: 'harsh' | 'lethal', window: [fromDay, toDay], counters: ['caves', 'allies'],
   death: 'lowercase line after "Day N: "', survive: 'lowercase line after "Day 365: "',
   aggravates: { 'tag': 'How that fact makes this worse, a full sentence.' },   // dangers only
-  aftermath: 'A lasting cost after a close call, a full sentence.',           // dangers only
+  escape: 'How you got through it this time, following omens[0].',          // dangers only
+  aftermath: 'The event you survived and its lasting cost, standalone.',     // dangers only
   story: ['Beat one.', 'Beat two.', 'Last beat.'],                            // harmless only, 2–3
   omens: ['First warning sign, a full sentence.', 'A worse one.'],   // required on dangers, 1–3
   log: 'A quiet diary day on this planet, a full sentence.',        // required on worlds and skies

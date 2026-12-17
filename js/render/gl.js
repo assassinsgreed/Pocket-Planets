@@ -139,6 +139,10 @@ function segMatrix({ a, b, w }) {
 }
 
 const LIGHT = (() => { const v = [-0.62, 0.38, 0.68]; const l = Math.hypot(...v); return v.map(x => x / l); })();
+// Tidally locked worlds are lit from the side, like a half moon, with their day side (u = 0)
+// turned to the light and no spin: day, twilight band and night are all in view.
+const SIDE_LIGHT = (() => { const v = [-0.95, 0.15, 0.3]; const l = Math.hypot(...v); return v.map(x => x / l); })();
+const LOCKED_FACE = Math.atan2(-SIDE_LIGHT[2], SIDE_LIGHT[0]);
 
 export function createGLRenderer(size = 128) {
   const canvas = document.createElement('canvas');
@@ -202,8 +206,9 @@ export function createGLRenderer(size = 128) {
       moonColor: hex(v.moonColor || '#b8b0a8').map(c => c / 255),
       tilt: ((h % 1000) / 1000 - 0.5) * 0.7,
       ringTilt: 0.35 + ((h >>> 10) % 100) / 400,
-      phase: (h % 6283) / 1000,
-      spin: v.spin || 0.2,
+      light: v.locked ? SIDE_LIGHT : LIGHT,
+      phase: v.locked ? LOCKED_FACE : (h % 6283) / 1000,
+      spin: v.locked ? 0 : v.spin || 0.2,
       body: bodyScale(v),
       props: hasProps(v),
       propColor: propColor(v),
@@ -226,7 +231,7 @@ export function createGLRenderer(size = 128) {
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.DEPTH_TEST);
     gl.uniform1f(U.snap, size / 5);
-    gl.uniform3fv(U.light, LIGHT);
+    gl.uniform3fv(U.light, p.light);
     gl.uniform1f(U.levels, 22);
     gl.uniform1f(U.alpha, 1);
     gl.uniform4f(U.clip, 0, 0, 0, 0);

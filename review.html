@@ -93,6 +93,10 @@ footer{max-width:1240px;margin:auto;padding:0 max(4vw,16px) 60px;color:var(--dim
 const errEl = document.getElementById('err');
 addEventListener('error', e => { errEl.textContent += 'Error: ' + e.message + '\n'; });
 
+if (location.protocol === 'file:') {
+  errEl.textContent = 'Browsers block modules on pages opened from disk. In the repo folder run: python -m http.server 8000, then open http://localhost:8000/review.html';
+  throw new Error('opened from file://');
+}
 const { generateDay } = await import('./js/generator.js');
 const { mountPlanet } = await import('./js/render/views.js');
 
@@ -103,7 +107,7 @@ const docId = p => p.key.replace(/[^a-z0-9]+/gi, '-');
 
 const q = new URLSearchParams(location.search);
 const PICKS = q.get('picks') ? q.get('picks').split(',').map(s => { const [seed, slot] = s.split('~'); return [seed, +slot]; })
-  : [['round2:1', 1], ['round2:7', 3], ['round2:12', 0], ['round2:22', 2], ['round2:5', 2]];
+  : [['round4:1', 0], ['round4:5', 0], ['round4:6', 0], ['round4:7', 1], ['round4:8', 0]];
 const planets = PICKS.map(([seed, slot]) => generateDay(seed)[slot]);
 const fb = {};
 for (const p of planets) fb[docId(p)] = { planet: p.key, name: p.name, verdict: '', aspects: {}, note: '' };
@@ -155,7 +159,7 @@ for (const c of document.querySelectorAll('canvas[data-i]')) mountPlanet(c, plan
 
 // ── feedback state ──
 const statusEl = document.getElementById('status');
-const LS = 'pp-review-v2';
+const LS = 'pp-review-v4';
 try { const saved = JSON.parse(localStorage.getItem(LS) || '{}'); for (const id in fb) if (saved[id]) fb[id] = saved[id]; } catch {}
 
 const reviewed = f => f && (f.verdict || f.note.trim() || Object.keys(f.aspects).length);

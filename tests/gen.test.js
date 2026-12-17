@@ -443,3 +443,42 @@ test('planets carry at most one wildcard quirk when themed ones fit', () => {
   }
   assert(two / n < 0.12, `${(100 * two / n).toFixed(1)}% of planets have 2+ wildcard quirks`);
 });
+test('fate: a close call or aftermath comes at least three days after its warning', () => {
+  for (const d of days) for (const p of d) {
+    const log = p.fate.log;
+    const start = s => s.split('{')[0].toLowerCase();
+    for (const e of log) if (e.tone === 'close' || e.tone === 'scar') {
+      const owner = p.fragments.map(id => fragById.get(id)).find(f =>
+        [f.survive, f.aftermath].some(s => s && e.text.toLowerCase().startsWith(start(s))));
+      if (!owner || !owner.omens) continue;
+      const warn = log.find(x => x.tone === 'omen' && x.text.toLowerCase().startsWith(start(owner.omens[0])));
+      assert(warn && e.day - warn.day >= 3, `${p.key} ${owner.id}: ${warn && warn.day} -> ${e.day}`);
+    }
+  }
+});
+
+// Round-three review: close calls use `escape`, diaries start early, names have no numbers.
+test('fate: a close call is the danger\'s escape line, never its year-end survive line', () => {
+  const h = { id: 'h', danger: 'harsh', window: [20, 200], omens: ['H.'], survive: 'you kept going.', escape: 'You duck behind a rock.' };
+  for (let s = 1; s <= 30; s++) {
+    const killer = { id: 'k', danger: 'lethal', window: [300, 320], omens: ['K.'], death: 'k.' };
+    const quiet = { id: 'h2', danger: 'harsh', counters: ['caves'], window: [20, 200], omens: ['G.'], survive: 'you hid.' };
+    const f = evaluateFate([{ id: 'w', log: 'W.' }, { ...h, counters: ['caves'] }, quiet, killer], ['caves'], createRng(s), {}, {});
+    for (const e of f.log.filter(e => e.tone === 'close')) assertEq(e.text, 'You duck behind a rock.', `seed ${s}`);
+    assert(!f.log.some(e => e.text === 'G.'), `seed ${s}: a danger without an escape line showed a warning that cannot pay off`);
+  }
+});
+test('fate: a diary with quiet days starts within the first three weeks', () => {
+  for (const d of days) for (const p of d) {
+    const log = p.fate.log;
+    if (p.fate.day < 60 || !log.slice(1, -1).some(e => ['found', 'calm', 'story'].includes(e.tone))) continue;
+    assert(log.some(e => e.day >= 2 && e.day <= 21), `${p.key}: first entry after landing on day ${log[1] && log[1].day}`);
+  }
+});
+test('alien names carry no numbers or numerals', () => {
+  for (const d of days) for (const p of d) if (!CONTENT.names.brand.some(b => p.name.startsWith(b)))
+    assert(!/\d|\s(II|III|IV|VI|IX|XII)$/.test(p.name), p.name);
+});
+test('tidally locked planets are drawn locked to their sun', () => {
+  for (const d of days) for (const p of d) assertEq(!!p.visual.locked, p.tags.includes('tidally-locked'), p.key);
+});

@@ -5,6 +5,9 @@ import { propParts, propColor, hasProps } from './features.js';
 
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => v / 16 - 0.5);
 const L = (() => { const v = [-0.62, 0.38, 0.68]; const l = Math.hypot(...v); return v.map(x => x / l); })();
+// Tidally locked worlds are lit from the side, day side (u = 0) to the light, without spin.
+const SIDE_L = (() => { const v = [-0.95, 0.15, 0.3]; const l = Math.hypot(...v); return v.map(x => x / l); })();
+const LOCKED_FACE = -Math.atan2(SIDE_L[2], SIDE_L[0]);
 const cache = new Map();
 
 export function renderSoft(planet, t, ctx, revealed = false) {
@@ -18,7 +21,8 @@ export function renderSoft(planet, t, ctx, revealed = false) {
   // 0.4 leaves room for the largest body (x1.15) plus its atmosphere halo.
   const props = hasProps(v);
   const R = size * 0.4 * bodyScale(v) * (props ? 0.85 : 1), cx = size / 2, cy = size / 2;
-  const spin = ((v.seed >>> 0) % 6283) / 1000 + t * (v.spin || 0.2);
+  const light = v.locked ? SIDE_L : L;
+  const spin = v.locked ? LOCKED_FACE : ((v.seed >>> 0) % 6283) / 1000 + t * (v.spin || 0.2);
   const levels = 22;
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
     const nx = (x + 0.5 - cx) / R, ny = (cy - y - 0.5) / R;
@@ -31,7 +35,7 @@ export function renderSoft(planet, t, ctx, revealed = false) {
       const u = (((lon / (Math.PI * 2)) % 1) + 1) % 1, vv = lat / Math.PI + 0.5;
       const tx_ = Math.min(TEX_W - 1, Math.floor(u * TEX_W)), ty = Math.min(TEX_H - 1, Math.floor(vv * TEX_H));
       const ti = (ty * TEX_W + tx_) * 4, s = tx.surface.data;
-      const d = nx * L[0] + ny * L[1] + nz * L[2];
+      const d = nx * light[0] + ny * light[1] + nz * light[2];
       const lit = Math.min(1, Math.max(0, (d + 0.08) / 0.3) * 0.92 + 0.08);
       const k = Math.max(lit, (s[ti + 3] / 255) * 1.1);
       col = [s[ti] * k, s[ti + 1] * k, s[ti + 2] * k];
