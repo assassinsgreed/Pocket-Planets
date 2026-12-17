@@ -138,3 +138,12 @@ test('theme rule blocks a lava world from taking aquatic life', () => {
   };
   for (let i = 0; i < 50; i++) assert(generatePlanet(`lava${i}`, 0, {}, content).life === null);
 });
+test('fate: a single harsh fragment kills when harshRisk is 1, never when 0', () => {
+  const h = [{ id: 'a', danger: 'harsh', window: [50, 60], death: 'a.', survive: 's.' }];
+  assert(!evaluateFate(h, [], createRng(1), {}, { harshRisk: 1 }).survived);
+  assert(evaluateFate(h, [], createRng(1), {}, { harshRisk: 0 }).survived);
+});
+test('fate: harshRisk never applies to a countered harsh fragment', () => {
+  const h = [{ id: 'a', danger: 'harsh', counters: ['caves'], window: [50, 60], death: 'a.' }];
+  assert(evaluateFate(h, ['caves'], createRng(1), {}, { harshRisk: 1 }).survived);
+});

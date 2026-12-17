@@ -150,4 +150,38 @@ export const SKIES = [
     text: 'No stars are visible, ever, in any direction. Astronomers say that is impossible. The planet says nothing.',
     pitch: ['Perfectly dark nights for sleeping!'], visual: { atmo: '#304060' },
   },
+  {
+    id: 's-sideways-rain', tags: ['breathable', 'rain', 'weather', 'water'],
+    text: 'The rain falls sideways, always from the east, always warm.',
+    pitch: ['Refreshing weather!'], visual: { atmo: '#90c0ff', clouds: 0.6 },
+  },
+  {
+    id: 's-steam', tags: ['breathable', 'tropical'],
+    text: 'The air is hot, wet and thick enough to drink.',
+    pitch: ['A natural spa experience!'], visual: { atmo: '#c0ffd0', clouds: 0.5 },
+  },
+  {
+    id: 's-endless-snow', tags: ['breathable', 'snow', 'weather'],
+    text: 'It snows constantly: big, slow flakes that never quite stop.',
+    pitch: ['A white Christmas every day!'], visual: { atmo: '#e0f0ff', clouds: 0.7, cloudColor: '#ffffff' },
+  },
+  {
+    id: 's-smog', tags: ['toxic'], requiresAny: ['volcanic', 'lava'],
+    text: 'A sky of sulphurous smog, lit orange from below by the volcanoes.',
+    danger: 'harsh', window: [80, 220], counters: ['outpost', 'caves'],
+    death: 'the smog thickened.', survive: 'you kept the airlock shut and the scrubbers humming.',
+    pitch: ['Warm, glowing sunsets!'], visual: { atmo: '#ff9040', clouds: 0.6, cloudColor: '#a06040' },
+  },
+  {
+    id: 's-glitter', tags: ['breathable'],
+    text: 'Glittering dust hangs in the air and makes every sunbeam sparkle. You will be finding it in your hair for years.',
+    pitch: ['Sparkling, magical air!'], visual: { atmo: '#ffe0ff' },
+  },
+  {
+    id: 's-ozone-hole', tags: ['breathable', 'radiation'],
+    text: 'The ozone layer has a hole in it, directly over the spot where you landed.',
+    danger: 'harsh', window: [100, 280], counters: ['shade', 'caves'],
+    death: 'the sun was too much.', survive: 'you spent your days in the shade.',
+    pitch: ['Bright, sunny days!'], visual: { atmo: '#b0a0ff' },
+  },
 ];

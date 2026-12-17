@@ -2,13 +2,13 @@
 // Temperature tags: frozen | cold | temperate | hot | scorching.
 export const WORLDS = [
   {
-    id: 'w-glass-dunes', tags: ['sand', 'hot'], temp: [35, 70],
+    id: 'w-glass-dunes', tags: ['sand', 'hot', 'desert'], temp: [35, 70],
     text: 'Dunes of {colour} glass that chime like wind bells when the wind picks up, which is always.',
     pitch: ['Beachfront property in every direction!', 'Endless golden views (some glare).'],
     visual: { palette: ['#7a4a2a', '#c98a4a', '#f3d08a'], pattern: 'bands' },
   },
   {
-    id: 'w-floorless-sea', tags: ['ocean'], temp: [4, 22],
+    id: 'w-floorless-sea', tags: ['ocean', 'aquatic'], temp: [4, 22],
     text: 'A single ocean, {n} kilometres deep, with no seabed. Sonar just keeps going.', n: [400, 900],
     danger: 'harsh', window: [40, 140], counters: ['islands', 'outpost', 'gas'],
     death: 'your floating dome developed a slow, philosophical lean, and then a fast one.',
@@ -32,7 +32,7 @@ export const WORLDS = [
     visual: { palette: ['#5a1f2a', '#d0606a', '#ffc0a0'], pattern: 'veins' },
   },
   {
-    id: 'w-iron-tundra', tags: ['frozen'], temp: [-95, -40],
+    id: 'w-iron-tundra', tags: ['frozen', 'ice'], temp: [-95, -40],
     text: 'Rust-red permafrost that hums, faintly magnetic. Compasses point at you.',
     danger: 'harsh', window: [140, 250], counters: ['warmth', 'caves'],
     death: 'the heater ran out of opinions.',
@@ -41,7 +41,7 @@ export const WORLDS = [
     visual: { palette: ['#3a1410', '#8a3a24', '#e8d8d0'], pattern: 'ice' },
   },
   {
-    id: 'w-lava-lattice', tags: ['lava', 'scorching'], temp: [60, 140],
+    id: 'w-lava-lattice', tags: ['lava', 'scorching', 'heat'], temp: [60, 140],
     text: 'A thin black crust floating on a sea of magma, cracked into hexagons that glow at night like a giant hob.',
     danger: 'harsh', window: [20, 110], counters: ['highlands', 'gas'],
     death: 'your hexagon sank, very slowly and then very quickly.',
@@ -68,13 +68,13 @@ export const WORLDS = [
     visual: { palette: ['#1a2030', '#b07040', '#f0e0c0'], pattern: 'eye' },
   },
   {
-    id: 'w-moss-sphere', tags: ['forest', 'water', 'temperate'], temp: [14, 30],
+    id: 'w-moss-sphere', tags: ['forest', 'water', 'temperate', 'plants'], temp: [14, 30],
     text: 'Moss so thick you sink to your knees covers the planet from pole to pole. It is warm and slightly damp, like the inside of a mouth.',
     pitch: ['Carpeted throughout!'],
     visual: { palette: ['#123018', '#3a7a30', '#a8d070'], pattern: 'spots', clouds: 0.4 },
   },
   {
-    id: 'w-salt-flat', tags: ['salt', 'hot'], temp: [25, 55],
+    id: 'w-salt-flat', tags: ['salt', 'hot', 'desert'], temp: [25, 55],
     text: 'One perfectly flat salt plain. The horizon is the only landmark, and it is always exactly the same distance away.',
     pitch: ['No hills, ever!', 'Uninterrupted horizons!'],
     visual: { palette: ['#a0a0a8', '#d8d8dc', '#ffffff'], pattern: 'craters' },
@@ -128,7 +128,7 @@ export const WORLDS = [
     visual: { palette: ['#20242a', '#50606a', '#c0ccd4'], pattern: 'swirl', clouds: 0.9, cloudColor: '#d8e0e8' },
   },
   {
-    id: 'w-garden', tags: ['garden', 'forest', 'water', 'food', 'temperate'], temp: [16, 26],
+    id: 'w-garden', tags: ['garden', 'forest', 'water', 'food', 'temperate', 'plants'], temp: [16, 26],
     text: 'Temperate, green, with rivers of fresh water and fruit on every branch. It looks exactly like a postcard of Earth, which is suspicious.',
     pitch: ['Just like home, only better!', 'Paradise, certified!'],
     visual: { palette: ['#1a3a6a', '#3a8a3a', '#e8f0c0'], pattern: 'continents', clouds: 0.5, atmo: '#80b0ff' },
@@ -140,7 +140,7 @@ export const WORLDS = [
     visual: { palette: ['#3a1408', '#a0401a', '#f0a060'], pattern: 'veins' },
   },
   {
-    id: 'w-snowglobe', tags: ['frozen'], temp: [-50, -15],
+    id: 'w-snowglobe', tags: ['frozen', 'ice', 'snow'], temp: [-50, -15],
     text: 'A small frozen world inside a magnetic field that makes the snow fall in slow spirals, forever, without ever landing.',
     danger: 'harsh', window: [120, 260], counters: ['warmth', 'caves'],
     death: 'the cold was patient, and you were not.',
@@ -153,5 +153,57 @@ export const WORLDS = [
     text: 'Mostly hollow: the crust is a honeycomb of warm hexagonal caves, each one the size of a cathedral.',
     pitch: ['Spacious, open-plan living!'],
     visual: { palette: ['#4a3010', '#c08a2a', '#f8d870'], pattern: 'facets' },
+  },
+  {
+    id: 'w-volcano-field', tags: ['volcanic', 'hot', 'heat', 'ground'], temp: [30, 85],
+    text: 'Ten thousand volcanoes, every one of them smoking politely, like old men in armchairs.',
+    danger: 'harsh', window: [50, 200], counters: ['caves', 'highlands'],
+    death: 'one of the old men coughed.', survive: 'you learned which volcanoes were grumpy and kept clear.',
+    pitch: ['Central heating, naturally!', 'Dramatic mountain views!'],
+    visual: { palette: ['#1a0c08', '#4a2418', '#8a5040'], pattern: 'craters', glow: '#ff5010', atmo: '#ff8050' },
+  },
+  {
+    id: 'w-archipelago', tags: ['ocean', 'islands', 'water', 'tropical', 'temperate'], temp: [22, 34],
+    text: 'A warm, shallow sea scattered with a million small islands, each one shaped like a letter of an alphabet nobody uses.',
+    pitch: ['Your own private island!', 'Island living at its finest!'],
+    visual: { palette: ['#0a3a5a', '#20a0b0', '#f0e0a0'], pattern: 'continents', clouds: 0.3, atmo: '#80e0ff' },
+  },
+  {
+    id: 'w-glacier', tags: ['frozen', 'ice', 'snow'], temp: [-75, -25],
+    text: 'A single glacier the size of a planet, creeping very slowly toward nowhere.',
+    danger: 'harsh', window: [130, 260], counters: ['warmth', 'caves'],
+    death: 'the cold crept in faster than the glacier did.', survive: 'you kept one warm room and never left it for long.',
+    pitch: ['Pristine, untouched landscapes!'],
+    visual: { palette: ['#5070a0', '#a0c8f0', '#f8fcff'], pattern: 'ice' },
+  },
+  {
+    id: 'w-jungle', tags: ['forest', 'plants', 'tropical', 'hot', 'water'], temp: [28, 45],
+    text: 'A jungle so dense that the sunlight takes three days to reach the floor, and arrives tired.',
+    pitch: ['Lush, green and full of life!', 'Nature at its most generous!'],
+    visual: { palette: ['#0a2010', '#206a28', '#80c050'], pattern: 'spots', clouds: 0.55, atmo: '#90ffa0' },
+  },
+  {
+    id: 'w-swamp', tags: ['swamp', 'water', 'plants', 'tropical', 'temperate'], temp: [18, 36],
+    text: 'One warm swamp from pole to pole, steaming and buzzing, smelling of soup and old socks.',
+    pitch: ['Waterside living, everywhere!'],
+    visual: { palette: ['#1a2410', '#4a5a28', '#a0a060'], pattern: 'spots', clouds: 0.5, cloudColor: '#c0c8a0' },
+  },
+  {
+    id: 'w-red-desert', tags: ['desert', 'sand', 'hot', 'ground'], temp: [20, 60],
+    text: 'Red dust, red rocks, red sky at dawn. The only blue thing on the planet is you, after a while.',
+    pitch: ['Endless warm sunshine!'],
+    visual: { palette: ['#4a1008', '#b04020', '#f0a070'], pattern: 'bands' },
+  },
+  {
+    id: 'w-giant-trees', tags: ['forest', 'plants', 'temperate', 'highlands'], temp: [6, 24],
+    text: 'Trees so tall that their tops poke out of the atmosphere. Squirrels up there wear little helmets.',
+    pitch: ['Tree-house living, reimagined!'],
+    visual: { palette: ['#102010', '#305a28', '#a0c070'], pattern: 'continents', clouds: 0.3 },
+  },
+  {
+    id: 'w-iron-ball', tags: ['metal', 'rock', 'ground', 'hot'], temp: [15, 50],
+    text: 'An almost pure ball of iron, rusting gently in the rain. The whole planet smells like a handful of coins.',
+    pitch: ['Built to last!', 'Solid as a rock (iron, actually)!'],
+    visual: { palette: ['#2a2a30', '#6a6a78', '#c0a080'], pattern: 'facets' },
   },
 ];

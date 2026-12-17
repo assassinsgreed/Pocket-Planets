@@ -29,7 +29,7 @@ test('every quirk is reachable', () => {
 });
 test('library meets size targets', () => {
   const c = CONTENT;
-  const sizes = { worlds: [c.worlds.length, 20], skies: [c.skies.length, 24], quirks: [c.quirks.length, 100], life: [c.life.length, 36], twists: [c.twists.length, 36], codex: [c.codex.length, 40] };
+  const sizes = { worlds: [c.worlds.length, 30], skies: [c.skies.length, 30], quirks: [c.quirks.length, 250], life: [c.life.length, 120], twists: [c.twists.length, 100], codex: [c.codex.length, 40] };
   const short = Object.entries(sizes).filter(([, [have, want]]) => have < want).map(([k, [h, w]]) => `${k} ${h}/${w}`);
   assert(!short.length, short.join(', '));
 });

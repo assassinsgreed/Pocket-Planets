@@ -17,8 +17,9 @@ const windowOf = f => f.window || DEFAULT_WINDOW[f.danger] || [1, 365];
  * @param {string[]} tags all tags on the planet
  * @param {object} rng seeded rng
  * @param {object} [ctx] template context (e.g. { name })
+ * @param {{harshRisk?: number}} [opts] chance that a lone uncountered harsh fragment still kills
  */
-export function evaluateFate(fragments, tags, rng, ctx = {}) {
+export function evaluateFate(fragments, tags, rng, ctx = {}, { harshRisk = 0 } = {}) {
   const fill = (text, f) => fillTemplate(text, rng, ctx, f);
   const die = f => {
     const [a, b] = windowOf(f);
@@ -37,6 +38,8 @@ export function evaluateFate(fragments, tags, rng, ctx = {}) {
   if (lethal.length) return die(lethal[0]);
   const harsh = fragments.filter(f => f.danger === 'harsh' && !neutralised(f, tags)).sort(byStart);
   if (harsh.length >= 2) return die(harsh[1]);
+  const riskRoll = rng.next();
+  if (harsh.length === 1 && riskRoll < harshRisk) return die(harsh[0]);
 
   const candidates = [
     ...harsh.filter(f => f.survive),

@@ -7,6 +7,13 @@ import { TWISTS } from './twists.js';
 import { THREADS, CODEX } from './lore.js';
 import { BROCHURE, NAMES } from './brochure.js';
 import { RULES } from './rules.js';
+import { HOT } from './packs/hot.js';
+import { WET } from './packs/wet.js';
+import { STRANGE } from './packs/strange.js';
+import { GENERAL } from './packs/general.js';
+
+const PACKS = [HOT, WET, STRANGE, GENERAL];
+const merge = (base, key) => [...base, ...PACKS.flatMap(p => p[key] || [])];
 
 export const CONTENT = {
   // Global multiplier on lore-linked fragment weights: tunes how many planets carry lore (~1/3).
@@ -14,11 +21,16 @@ export const CONTENT = {
   // Weight multiplier for fragments written for a specific theme, when they fit.
   themeBoost: 3,
   rules: RULES,
+  // How often a planet gets a lifeform / a twist (tunes survival rate and surprise).
+  lifeChance: 0.75,
+  twistChance: 0.5,
+  // Chance that a single uncountered harsh hazard is still fatal.
+  harshRisk: 0.25,
   worlds: WORLDS,
   skies: SKIES,
-  quirks: QUIRKS,
-  life: LIFE,
-  twists: TWISTS,
+  quirks: merge(QUIRKS, 'quirks'),
+  life: merge(LIFE, 'life'),
+  twists: merge(TWISTS, 'twists'),
   threads: THREADS,
   codex: CODEX,
   names: NAMES,

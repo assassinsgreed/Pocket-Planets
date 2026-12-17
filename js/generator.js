@@ -56,9 +56,9 @@ export function generatePlanet(seedKey, slot, { reroll = 0, excludeWorlds = [] }
     if (q) quirks.push(add(q));
   }
   let life = null;
-  if (pickRng.chance(0.6)) { const l = pick(content.life); if (l) life = add(l); }
+  if (pickRng.chance(content.lifeChance ?? 0.6)) { const l = pick(content.life); if (l) life = add(l); }
   let twist = null;
-  if (pickRng.chance(0.35)) { const t = pick(content.twists); if (t) twist = add(t); }
+  if (pickRng.chance(content.twistChance ?? 0.35)) { const t = pick(content.twists); if (t) twist = add(t); }
 
   const name = makeName(rng.fork('name'), tags, content.names);
   const ctx = { name };
@@ -85,7 +85,7 @@ export function generatePlanet(seedKey, slot, { reroll = 0, excludeWorlds = [] }
   const brochure = fillTemplate([bRng.pick(b.openers), pitch(world), pitch(sky), bRng.pick(b.closers)].filter(Boolean).join(' '), bRng, ctx);
   const pip = { stars: bRng.int(2, 5), comment: fillTemplate(bRng.pick(b.pip), bRng, ctx) };
 
-  const fate = evaluateFate(chosen, tags, rng.fork('fate'), ctx);
+  const fate = evaluateFate(chosen, tags, rng.fork('fate'), ctx, { harshRisk: content.harshRisk ?? 0 });
   const loreIds = chosen.filter(f => f.lore).map(f => f.lore);
 
   return {

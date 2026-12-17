@@ -114,11 +114,11 @@ targets for version 1:
 
 | Category | Per planet | Library size (v1 target) | Examples of the flavour |
 |---|---|---|---|
-| World type | 1 | ~20 | glass dunes, a sea with no floor, a fungal crust over a hollow core, a planet-sized coral |
-| Sky / atmosphere | 1 | ~25 | breathable but tastes of pennies, so dense you can swim through it, a sky that's the wrong colour at noon |
-| Quirks | 2–3 | ~120 | rain falls upward at dusk, gravity halves on one hemisphere, shadows arrive a few seconds late |
-| Lifeforms | 0–1 | ~50 | grazing herds of floating jellies, a single forest that is one curious organism |
-| Twist | 0–1 | ~50 | the "moon" is an egg, the oceans drain every 200 days |
+| World type | 1 | ~30 | glass dunes, a sea with no floor, a fungal crust over a hollow core, a planet-sized coral |
+| Sky / atmosphere | 1 | ~30 | breathable but tastes of pennies, so dense you can swim through it, a sky that's the wrong colour at noon |
+| Quirks | 2–3 | 250+ | rain falls upward at dusk, gravity halves on one hemisphere, shadows arrive a few seconds late |
+| Lifeforms | 0–1 | 120+ | grazing herds of floating jellies, a single forest that is one curious organism |
+| Twist | 0–1 | 100+ | the "moon" is an egg, the oceans drain every 200 days |
 | Name | 1 | syllable generator | made-up names like "Vessaroth-4" or "Ulm" |
 
 Each fragment record holds:
@@ -130,6 +130,15 @@ Each fragment record holds:
 - **Requires / excludes:** tag rules that stop contradictory combinations.
   The generator rerolls a fragment, in a seeded and deterministic way, if it
   conflicts.
+- **Trait tags** describe what a fragment *is* (`aquatic`, `airborne`,
+  `plants`, `ice`, `heat`, `weather`, `ground`, `desert`…). Planet-wide
+  **theme rules** forbid whole classes of combination: no aquatic life on a
+  lava world, nothing airborne in a vacuum, no ice on scorching worlds, no
+  ground-dwellers on a gas giant. *(Added at the user's request: "a planet
+  covered in volcanoes can't have aquatic life".)*
+- **Theme affinity:** fragments written for a specific environment get a
+  weight boost when they fit, so a volcanic world collects volcanic details
+  and feels like one place.
 - **Survival effect:** see Fate below.
 - **Lore link (optional):** the lore thread and Codex entry it belongs to.
   See Connected lore below.

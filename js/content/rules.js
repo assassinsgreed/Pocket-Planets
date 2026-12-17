@@ -10,7 +10,7 @@
 //   desert    dunes, dust, dry ground                 tropical  lush, humid, warm
 export const RULES = [
   { when: ['vacuum'], forbid: ['airborne', 'weather', 'rain', 'plants', 'aquatic', 'ocean', 'water', 'forest', 'storms'] },
-  { when: ['scorching', 'lava'], forbid: ['ice', 'snow', 'aquatic', 'plants', 'rain', 'frozen', 'forest', 'ocean', 'tropical'] },
+  { when: ['scorching', 'lava', 'volcanic'], forbid: ['ice', 'snow', 'aquatic', 'plants', 'rain', 'frozen', 'forest', 'ocean', 'tropical'] },
   { when: ['hot'], forbid: ['ice', 'snow', 'frozen'] },
   { when: ['frozen'], forbid: ['tropical', 'aquatic', 'rain', 'heat-loving', 'desert'] },
   { when: ['gas'], forbid: ['ground', 'aquatic', 'caves', 'desert'] },
