@@ -78,7 +78,7 @@ function renderPick() {
   resetScreen(); header();
   if (current.mode === 'endless') screen.append(h('div', { class: 'mode-banner' }, `RUN: SURVIVED ${current.tally.survived} OF ${current.tally.played}`));
   screen.append(h('p', { class: 'intro' },
-    h('b', {}, 'Brightwell Interstellar thanks you for volunteering!'), ' Choose your new home. Survive a year.'));
+    h('b', {}, 'Brightwell Interstellar thanks you for your service!'), ' Pick a planet. Survive a year. Tell us if it\'s livable.'));
   const grid = h('div', { class: 'grid', role: 'group', 'aria-label': 'Choose a planet' });
   let cursor = 0;
   const cards = current.planets.map((p, i) => {
@@ -111,7 +111,7 @@ function confirmPick(i) {
   const yes = h('button', { type: 'button', class: 'gold', onclick: () => { modal.close(); doPick(i); } }, 'Yes, commit');
   modal.append(h('div', { class: 'panel' },
     h('h2', {}, `Commit to a year on planet ${ROMAN[i]}?`),
-    h('p', {}, 'Brightwell contracts are binding. There are no refunds after landing.'),
+    h('p', {}, 'Survey contracts are binding. Pickup is in exactly one year, not a day sooner.'),
     h('div', { class: 'actions' }, h('button', { type: 'button', onclick: () => modal.close() }, 'Not yet'), yes)));
   modal.showModal();
   yes.focus();
@@ -316,10 +316,11 @@ $('#btn-codex').addEventListener('click', openCodex);
 // ── how to play (shown once on first visit, reopenable from Help) ──────────
 function openWelcome() {
   clear(modal);
-  const go = h('button', { type: 'button', class: 'gold', onclick: () => modal.close() }, 'Sign me up');
+  const go = h('button', { type: 'button', class: 'gold', onclick: () => modal.close() }, 'Sign the contract');
   modal.append(h('div', { class: 'panel welcome' },
-    h('h2', {}, 'Welcome, volunteer!'),
-    h('p', {}, 'Brightwell Interstellar needs settlers. Every day you are offered ', h('b', {}, 'four new planets'),
+    h('h2', {}, 'Welcome, surveyor!'),
+    h('p', {}, 'Brightwell Interstellar is surveying planets for future settlers, and it pays people to test them the only way that counts: ',
+      h('b', {}, 'by living on one for a year'), '. Every day you are offered ', h('b', {}, 'four new planets'),
       '. Everyone who plays that day gets the same four.'),
     h('ol', {},
       h('li', {}, h('b', {}, 'Read the brochures. '), 'Each planet lists its temperature, gravity, day length and a few notable facts.'),

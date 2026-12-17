@@ -181,8 +181,10 @@ corporation does in the shorts. All names below are *working names (my
 call)*, open to change:
 
 - **Brightwell Interstellar, the central corporation.** A relentlessly
-  upbeat relocation company. It sells one-year "starter world" contracts
-  ("Every world is home if you're brave enough!"). It cuts corners everywhere:
+  upbeat relocation company. It surveys planets for future settlement by
+  hiring people (the player included) on one-year contracts to live on a
+  world and see if they survive it ("Every world is home if you're brave
+  enough!"). It cuts corners everywhere:
   cheap survey drones, generous liability waivers, branded gear that half
   works (the SunnyDome™ habitat, NutriLoaf™ rations). Brightwell is in a lot
   of the content: abandoned Brightwell outposts, its terraforming accidents,
@@ -270,8 +272,8 @@ makes strange worlds feel stranger.
 
 ```
    POCKET PLANETS · Day #42
-   Brightwell Interstellar thanks you for volunteering!
-   Choose your new home. Survive a year.
+   Brightwell Interstellar thanks you for your service!
+   Pick a planet. Survive a year. Tell us if it's livable.
 
      I             II            III           IV
    ( ◐ )         (≈◯≈)         ( ● )         ( ◍ )

@@ -2,13 +2,15 @@
 // the next locked entry of that thread, in order, so each story unfolds piece by piece.
 //
 // Lore bible (keep fragments consistent with this):
-// - Brightwell Interstellar sells one-year "Starter World" contracts. It cuts corners.
+// - Brightwell Interstellar surveys planets for settlement. It hires the player (and many
+//   others) on one-year "Survey Tenancy" contracts to live on a world and report whether
+//   it is livable. It cuts corners.
 // - PIP is its well-meaning, badly calibrated survey AI.
 // - The Former Tenants built and owned these worlds, then "left". Their machines still run.
 // - The Driftfolk are independent settlers who never stay a full year anywhere.
 // - The mystery: Tenant worlds stay asleep while occupied for a full year. Brightwell is
-//   paid (by the Tenants' own systems) for occupancy, which is why it needs so many
-//   colonists, and why every contract is exactly one year. The lease is nearly up.
+//   paid (by the Tenants' own systems) for occupancy: the "survey" is the cover story,
+//   which is why it hires so many surveyors and why every contract is exactly one year. The lease is nearly up.
 
 export const THREADS = [
   { id: 'brightwell', title: 'Brightwell Interstellar' },
@@ -22,12 +24,12 @@ const e = (thread, order, title, text) => ({ id: `${thread}-${order}`, thread, o
 
 export const CODEX = [
   e('brightwell', 1, 'Brightwell Interstellar', "Founded on the slogan \"Every world is home if you're brave enough!\", Brightwell Interstellar has relocated over two million colonists. Asked where to, a spokesperson said \"all over!\" and left the room."),
-  e('brightwell', 2, 'The Starter World Contract', 'Every colonist signs a one-year Starter World Contract. Brightwell provides a SunnyDome™, ninety days of NutriLoaf™, and "moral support". Under Clause 14, a colonist who does not survive the year still counts as completing the contract.'),
+  e('brightwell', 2, 'The Survey Tenancy Contract', 'Every surveyor signs a one-year Survey Tenancy Contract: live on the planet, report whether it is livable. Brightwell provides a SunnyDome™, ninety days of NutriLoaf™, and "moral support". Under Clause 14, a surveyor who does not survive the year still counts as completing the survey.'),
   e('brightwell', 3, 'SunnyDome™', 'A pop-up habitat that sets itself up in under four minutes. It is rated for "most weather". Brightwell has recalled it six times. The seventh model is called the SunnyDome™ Classic.'),
   e('brightwell', 4, 'NutriLoaf™', 'Contains every nutrient a human needs, plus three that nobody needs. Its flavour is officially listed as "yes".'),
   e('brightwell', 5, 'Sold Twice', 'An internal audit found that 14% of Brightwell planets had been sold more than once. The board called it "a clerical miracle" and gave the sales team a bonus.'),
   e('brightwell', 6, 'The Terraforming Division', 'Promises "Earth-like conditions in under a decade". So far it has produced one lawn, painted on.'),
-  e('brightwell', 7, 'Retention Program', "The Colonist Retention Program counts colonists who are still alive when their contract ends. The figure appears in the brochure's footer, in a typeface designed to be unreadable."),
+  e('brightwell', 7, 'Retention Program', "The Surveyor Retention Program counts surveyors who are still alive when their contract ends. The figure appears in the brochure's footer, in a typeface designed to be unreadable."),
   e('brightwell', 8, 'Data Masts', 'Every Brightwell world has a data mast that records the colonist\'s heartbeat every hour for a year. Brightwell says this is "for your safety". The data goes to someone other than Brightwell.'),
   e('brightwell', 9, 'The Board', 'Nobody has met the Brightwell board in person. Board meetings take place in an empty room with the lights off, and the minutes are always signed in the same unfamiliar alphabet.'),
   e('brightwell', 10, 'Quarterly Report (Redacted)', 'Revenue: [REDACTED]. Colonists placed: 41,200. Colony-years delivered: 18,950. Client satisfaction: "adequate". Client: [REDACTED].'),
@@ -64,6 +66,6 @@ export const CODEX = [
   e('mystery', 3, 'Shared Dreams', 'Colonists on different planets report the same dream: a huge, quiet house where every room is a planet, and someone walking from room to room, checking that the lights are on.'),
   e('mystery', 4, 'The Watcher', 'The eye that opens in the sky each night is not looking at the planet. It is checking whether anyone is on it.'),
   e('mystery', 5, 'Occupancy', 'A Former Tenant world goes quiet while someone lives on it for a full year. When nobody does, it begins to wake up.'),
-  e('mystery', 6, 'The Lease', "Brightwell does not sell planets. It sells occupancy. Each colonist who lasts a year keeps one sleeping world asleep a little longer, and someone pays Brightwell very well for it."),
+  e('mystery', 6, 'The Lease', "The survey was never the point. Brightwell sells occupancy. Each surveyor who lasts a year keeps one sleeping world asleep a little longer, and someone pays Brightwell very well for it."),
   e('mystery', 7, 'Lease Renewal', 'The lease is nearly up. The Former Tenants are coming home to see who has been living in their house, and whether they kept the lights on.'),
 ];
