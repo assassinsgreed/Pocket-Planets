@@ -212,7 +212,7 @@ function renderReveal(animate, newLore = []) {
       h('button', { type: 'button', onclick: () => goEndless() }, 'Play endless →'),
       countdownEl());
   } else {
-    after.append(h('button', { type: 'button', class: 'gold', onclick: () => { nextEndlessRound(current); renderPick(); } }, 'Next planets →'),
+    after.append(h('button', { type: 'button', class: 'gold', onclick: () => { nextEndlessRound(current, store); renderPick(); } }, 'Next planets →'),
       h('button', { type: 'button', onclick: () => goDaily() }, 'Back to daily'));
   }
   if (newLore.length) {
@@ -339,13 +339,16 @@ $('#btn-help').addEventListener('click', openWelcome);
 // ── modes ──────────────────────────────────────────────────────────────────
 function goEndless() {
   // Seeded by the date, so everyone playing endless today gets the same sequence.
+  // Today's run is saved as it goes, so this picks up where it was left (even after a reload).
   endlessRun = startEndless(today, store);
   current = endlessRun;
-  renderPick();
+  store.setSetting('mode', 'endless');
+  if (current.picked != null) renderReveal(false); else renderPick();
   scrollTo({ top: 0 });
 }
 function goDaily() {
   current = daily;
+  store.setSetting('mode', 'daily');
   if (daily.picked != null) renderReveal(false); else renderPick();
   scrollTo({ top: 0 });
 }
@@ -355,6 +358,7 @@ $('#btn-endless').addEventListener('click', () => (current.mode === 'daily' ? go
 startStarfield($('#stars'), { motion: () => fx });
 applyFx();
 if (isLocal && /^[0-3]$/.test(params.get('debugPick') || '') && daily.picked == null) doPick(+params.get('debugPick'));
+else if (store.getSetting('mode', 'daily') === 'endless' && store.endless()?.runId === today && !(isLocal && params.has('debugEndless'))) goEndless();
 else if (daily.picked != null) renderReveal(false);
 else renderPick();
 if (isLocal && params.get('debugCodex')) openCodex();

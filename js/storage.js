@@ -1,6 +1,6 @@
 // Browser persistence with graceful fallback: private mode, quota errors or corrupt
 // JSON must never stop the game from being played.
-const KEYS = { history: 'pp.history', codex: 'pp.codex', settings: 'pp.settings' };
+const KEYS = { history: 'pp.history', codex: 'pp.codex', settings: 'pp.settings', endless: 'pp.endless' };
 
 function memoryBackend() {
   const m = new Map();
@@ -51,6 +51,16 @@ export function createStore(backend = defaultBackend()) {
       for (const id of ids) if (!have.includes(id) && !fresh.includes(id)) fresh.push(id);
       if (fresh.length) write(KEYS.codex, [...have, ...fresh]);
       return fresh;
+    },
+    /** The endless run in progress, or null. Only its position is kept: planets regenerate from the seed. */
+    endless() {
+      const ok = v => isObj(v) && typeof v.runId === 'string' && Number.isInteger(v.round) && v.round >= 0
+        && isObj(v.tally) && Number.isInteger(v.tally.played) && Number.isInteger(v.tally.survived)
+        && (v.picked === null || (Number.isInteger(v.picked) && v.picked >= 0 && v.picked <= 3));
+      return read(KEYS.endless, ok, () => null);
+    },
+    saveEndless(run) {
+      write(KEYS.endless, { runId: run.runId, round: run.round, tally: { ...run.tally }, picked: run.picked });
     },
     getSetting(name, dflt) {
       const s = read(KEYS.settings, isObj, () => ({}));

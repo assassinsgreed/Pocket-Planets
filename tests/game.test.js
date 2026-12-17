@@ -84,3 +84,38 @@ test('daily: a pick made in another tab wins over a stale round', () => {
   assertEq(out.fate, tabB.planets[0].fate);
   assertEq(store.history()['2026-12-21'].slot, 0);
 });
+test('endless: a reload resumes the same day\'s run where it left off', () => {
+  const backend = mem();
+  const run = startEndless('2026-12-16', createStore(backend));
+  const store = createStore(backend);
+  for (let i = 0; i < 3; i++) { commitPick(run, i % 4, store); nextEndlessRound(run, store); }
+  commitPick(run, 1, store);
+  const back = startEndless('2026-12-16', createStore(backend));   // fresh store = a page reload
+  assertEq(back.round, 3);
+  assertEq(back.seedKey, run.seedKey);
+  assertEq(back.picked, 1);
+  assertEq(JSON.stringify(back.tally), JSON.stringify(run.tally));
+  assertEq(JSON.stringify(back.planets.map(p => p.name)), JSON.stringify(run.planets.map(p => p.name)));
+});
+test('endless: a resumed round that was already picked cannot be picked again', () => {
+  const backend = mem();
+  const store = createStore(backend);
+  commitPick(startEndless('2026-12-16', store), 2, store);
+  const back = startEndless('2026-12-16', createStore(backend));
+  commitPick(back, 0, store);
+  assertEq(back.picked, 2); assertEq(back.tally.played, 1);
+});
+test('endless: a saved run from another day is not resumed', () => {
+  const backend = mem();
+  const store = createStore(backend);
+  const old = startEndless('2026-12-16', store);
+  commitPick(old, 0, store); nextEndlessRound(old, store);
+  const fresh = startEndless('2026-12-17', createStore(backend));
+  assertEq(fresh.round, 0); assertEq(fresh.tally.played, 0); assertEq(fresh.picked, null);
+});
+test('endless: a corrupt saved run starts a new one', () => {
+  const backend = mem();
+  backend.setItem('pp.endless', '{"runId":"2026-12-16","round":"x"}');
+  const run = startEndless('2026-12-16', createStore(backend));
+  assertEq(run.round, 0); assertEq(run.tally.played, 0);
+});

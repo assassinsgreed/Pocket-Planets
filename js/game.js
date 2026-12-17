@@ -9,10 +9,20 @@ export function startDaily(todayKey, store) {
   return { mode: 'daily', seedKey: todayKey, planets: generateDay(todayKey), picked: prior ? prior.slot : null };
 }
 
-/** Starts an endless run. runId is the date key, so a day's sequence of rounds is shared by all players. */
+/**
+ * Starts an endless run, or resumes the one saved today. runId is the date key, so a
+ * day's sequence of rounds is shared by all players; a run saved on another day is dropped.
+ */
 export function startEndless(runId, store) {
+  const saved = store.endless();
+  if (saved && saved.runId === runId) {
+    const run = { mode: 'endless', runId, round: saved.round, tally: { ...saved.tally } };
+    return Object.assign(run, endlessRound(run), { picked: saved.picked });
+  }
   const run = { mode: 'endless', runId, round: 0, tally: { played: 0, survived: 0 } };
-  return Object.assign(run, endlessRound(run));
+  Object.assign(run, endlessRound(run));
+  store.saveEndless(run);
+  return run;
 }
 
 function endlessRound(run) {
@@ -21,14 +31,17 @@ function endlessRound(run) {
 }
 
 /** Advances an endless run in place to its next round and returns it. */
-export function nextEndlessRound(run) {
+export function nextEndlessRound(run, store) {
   run.round++;
-  return Object.assign(run, endlessRound(run));
+  Object.assign(run, endlessRound(run));
+  store?.saveEndless(run);
+  return run;
 }
 
 /**
  * Commits a pick. Daily picks are written to history exactly once; endless picks
- * only update the run tally. Lore from all four revealed planets unlocks either way.
+ * update the run tally, which is saved so a reload resumes the run. Lore from all
+ * four revealed planets unlocks either way.
  * Returns { fate, newLore }.
  */
 export function commitPick(round, slot, store, content = CONTENT) {
@@ -44,6 +57,7 @@ export function commitPick(round, slot, store, content = CONTENT) {
   } else {
     round.tally.played++;
     if (fate.survived) round.tally.survived++;
+    store.saveEndless(round);
   }
   const newLore = store.unlock(resolveLoreUnlocks(round.planets, store.codex(), content.codex));
   return { fate, newLore };

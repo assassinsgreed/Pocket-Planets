@@ -299,11 +299,14 @@ makes strange worlds feel stranger.
 - An "Endless" button in the header, and on the done screen, starts a run.
   Each round works like the daily: pick screen, confirm, your fate, then
   browse the other three. A "Next planets →" button deals the next group.
-- A small counter shows "Run: survived 4 of 6". Nothing about the run is
-  saved, and leaving or reloading ends it. Runs are seeded by the date, so
-  a new run on the same day starts again from round 1 of that day's
-  sequence, the same sequence every other player sees. *(My call: no streaks, as asked,
-  and no saved runs.)*
+- A small counter shows "Run: survived 4 of 6". Today's run is saved as
+  you play (round, tally, and the pick on the current round), so reloading,
+  or going back to the daily and returning, picks up where you left off. If
+  you were in endless mode when you reloaded, the page opens there. Runs are
+  seeded by the date, so every player sees the same sequence of rounds that
+  day. At midnight the saved run lapses and the next run starts from round 1
+  of the new day's sequence. *(No streaks, as asked. Runs were originally
+  not saved; that changed after a refresh lost a player's run.)*
 - Lore pieces seen in endless mode still unlock Codex entries. *(My call: it
   rewards exploring. Easy to turn off.)*
 - "Back to daily" returns to today's planets or today's reveal.
@@ -311,8 +314,9 @@ makes strange worlds feel stranger.
 ### Stats and storage
 
 - `localStorage` holds `{ "YYYY-MM-DD": { slot, survived, deathDay } }` for
-  every day played, plus the list of unlocked Codex entry ids. Nothing else
-  is stored, and planets are regenerated from the date whenever they're
+  every day played, plus the list of unlocked Codex entry ids, settings
+  (including which mode you were last in), and today's endless run position
+  (`{ runId, round, tally, picked }`). Nothing else is stored, and planets are regenerated from the date whenever they're
   needed.
 - Shown: games played, survival rate, current streak (consecutive survived
   days played), best streak, and a strip of the last 14 days (✅ / ❌ / blank
