@@ -60,7 +60,15 @@ function pipStars(chosen, life, twist, rng) {
   return good ? rng.int(4, 5) : rng.int(2, 3);
 }
 
-export function generatePlanet(seedKey, slot, { reroll = 0, excludeWorlds = [] } = {}, content = CONTENT) {
+// How much more often a rare world draws a quirk that provides one of its `favour` tags,
+// so whether its danger is countered really varies from one visit to the next.
+const FAVOUR = 8;
+
+/**
+ * One planet. `opts.rare` (a record from content.rares) fixes its world, sky, twist and
+ * name; its quirks and lifeform are drawn as usual.
+ */
+export function generatePlanet(seedKey, slot, { reroll = 0, excludeWorlds = [], rare = null } = {}, content = CONTENT) {
   const key = `${seedKey}#${slot}.${reroll}`;
   const rng = createRng(key);
   const pickRng = rng.fork('pick');
@@ -70,25 +78,31 @@ export function generatePlanet(seedKey, slot, { reroll = 0, excludeWorlds = [] }
   const pick = (pool, filter = () => true) => choose(pickRng, pool, tags, chosen, filter, opts);
   const add = f => { chosen.push(f); for (const t of f.tags || []) if (!has(tags, t)) tags.push(t); return f; };
 
-  const world = add(pick(content.worlds, f => !excludeWorlds.includes(f.id)));
-  const sky = add(pick(content.skies));
+  // A rare world's core goes in first, so everything drawn after it fits.
+  const world = add(rare ? rare.world : pick(content.worlds, f => !excludeWorlds.includes(f.id)));
+  const sky = add(rare ? rare.sky : pick(content.skies));
+  if (rare) add(rare.twist);
+  const favoured = f => rare && (rare.favour || []).some(t => (f.tags || []).includes(t));
+  const quirkPool = rare ? content.quirks.map(f => (favoured(f) ? { ...f, weight: (f.weight ?? 1) * FAVOUR } : f)) : content.quirks;
   const quirkCount = pickRng.int(2, 3);
   // One wildcard: after one quirk that doesn't belong to the planet's theme, the rest
   // must belong, as long as any that fit are left.
   const quirks = [];
   let wild = false;
   for (let i = 0; i < quirkCount; i++) {
-    const q = (wild && pick(content.quirks, f => belongs(f, tags))) || pick(content.quirks);
+    const q = (wild && pick(quirkPool, f => belongs(f, tags))) || pick(quirkPool);
     if (!q) continue;
     quirks.push(add(q));
     if (!belongs(q, tags)) wild = true;
   }
   let life = null;
   if (pickRng.chance(content.lifeChance ?? 0.6)) { const l = pick(content.life); if (l) life = add(l); }
-  let twist = null;
-  if (pickRng.chance(content.twistChance ?? 0.35)) { const t = pick(content.twists); if (t) twist = add(t); }
+  let twist = rare ? rare.twist : null;
+  if (!rare && pickRng.chance(content.twistChance ?? 0.35)) { const t = pick(content.twists); if (t) twist = add(t); }
+  // The core went in first; the rest of the code expects the usual order (world, sky, quirks, life, twist).
+  if (rare) { chosen.splice(chosen.indexOf(twist), 1); chosen.push(twist); }
 
-  const name = makeName(rng.fork('name'), tags, content.names);
+  const name = rare ? rare.name : makeName(rng.fork('name'), tags, content.names);
   // PIP's star rating is fixed first, so a fragment that quotes it ({stars}) agrees with the card.
   const ctx = { name, stars: pipStars(chosen, life, twist, rng.fork('stars')) };
   const textRng = rng.fork('text');
@@ -157,6 +171,7 @@ export function generatePlanet(seedKey, slot, { reroll = 0, excludeWorlds = [] }
     key, slot, name, world: world.id, sky: sky.id, quirks: quirks.map(q => q.id),
     life: life && life.id, twist: twist && twist.id, fragments: chosen.map(f => f.id),
     tags, lines, stats: { tempC, gravity, dayHours }, visual, pip, brochure, fate, loreIds, modifier: null,
+    rare: rare ? { id: rare.id, title: rare.title } : null,
   };
 }
 
@@ -193,22 +208,41 @@ export function applyModifier(content, mod) {
   return out;
 }
 
+// Rare worlds: about one round in fifty (4 planets × 1 in 200) has one, in a seeded slot.
+function rareFor(seedKey, content, forced) {
+  const rares = content.rares || [];
+  if (forced) {
+    const rare = rares.find(r => r.id === forced.id);
+    return rare ? { rare, slot: forced.slot ?? 0 } : null;
+  }
+  // Not before launch: a day already played must not change under a player's feet.
+  const date = /\d{4}-\d\d-\d\d/.exec(seedKey);
+  if (date && content.rareFrom && date[0] < content.rareFrom) return null;
+  const rng = createRng(`${seedKey}#rare`);
+  if (!rares.length || !rng.chance(content.rareChance ?? 0)) return null;
+  return { slot: rng.int(0, 3), rare: rng.pick(rares) };
+}
+
 /**
  * The four planets of a round. `opts.modifier` (an id) forces a modifier, or `null`
- * forces none; by default the seed key decides.
+ * forces none; by default the seed key decides. `opts.rare` ({ id, slot }) forces a rare world.
  */
 export function generateDay(seedKey, base = CONTENT, opts = {}) {
   const mod = opts.modifier !== undefined
     ? (base.modifiers || []).find(m => m.id === opts.modifier) || null
     : modifierFor(seedKey, base);
   const content = applyModifier(base, mod);
+  const r = rareFor(seedKey, content, opts.rare);
   const planets = [];
   for (let slot = 0; slot < 4; slot++) {
-    planets.push(generatePlanet(seedKey, slot, { excludeWorlds: planets.map(p => p.world) }, content));
+    const rare = r && r.slot === slot ? r.rare : null;
+    planets.push(generatePlanet(seedKey, slot, { excludeWorlds: planets.map(p => p.world), rare }, content));
   }
   const survivors = () => planets.filter(p => p.fate.survived).length;
   const fix = wantSurvive => {
-    const slot = hashString(seedKey) % 4;
+    // Never the rare world's slot: it is the round's event, not a dial to turn.
+    let slot = hashString(seedKey) % 4;
+    if (r && slot === r.slot) slot = (slot + 1) % 4;
     const others = planets.filter((_, i) => i !== slot).map(p => p.world);
     for (let reroll = 1; reroll < 200; reroll++) {
       const p = generatePlanet(seedKey, slot, { reroll, excludeWorlds: others }, content);

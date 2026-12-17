@@ -12,6 +12,8 @@ const seedKeys = Array.from({ length: SEEDS }, (_, i) => i % 2 ? addDays('2026-1
 const days = seedKeys.map(k => generateDay(k));
 const fragById = new Map();
 for (const cat of ['worlds', 'skies', 'quirks', 'life', 'twists']) for (const f of CONTENT[cat]) fragById.set(f.id, f);
+// Rare worlds' fixed cores live outside the pools.
+for (const r of CONTENT.rares) for (const f of [r.world, r.sky, r.twist]) fragById.set(f.id, f);
 
 test('generateDay is deterministic for a date', () => {
   assertEq(JSON.stringify(generateDay('2026-12-16')), JSON.stringify(generateDay('2026-12-16')));
@@ -460,6 +462,7 @@ test('PIP beacon and drone star counts match the card', () => {
 test('alien names are pronounceable and rarely numbered', () => {
   let numbered = 0, n = 0;
   for (const d of days) for (const p of d) {
+    if (p.rare) continue;   // rare worlds' names are written by hand
     n++;
     if (/-\d+$/.test(p.name)) numbered++;
     if (CONTENT.names.brand.some(b => p.name.startsWith(b))) continue;
@@ -710,4 +713,69 @@ test('forest content stays off gas giants unless it flies or is weather', () => 
   const aloft = f => (f.tags || []).some(t => t === 'airborne' || t === 'weather');
   for (const d of days) for (const p of d) if (p.tags.includes('gas'))
     for (const id of p.fragments) { const f = fragById.get(id); assert(!forest(f) || aloft(f), `${p.key}: ${id} on a gas world`); }
+});
+
+// ── rare worlds ──────────────────────────────────────────────────────────
+test('rares: twelve records, each with a fixed core kept out of the normal pools', () => {
+  const R = CONTENT.rares;
+  assertEq(R.length, 12);
+  assertEq(new Set(R.map(r => r.id)).size, 12);
+  const normal = new Set(['worlds', 'skies', 'quirks', 'life', 'twists'].flatMap(c => CONTENT[c].map(f => f.id)));
+  for (const r of R) {
+    assert(r.title && r.name && r.world && r.sky && r.twist, r.id);
+    for (const f of [r.world, r.sky, r.twist]) {
+      assert(f.id.startsWith('r-'), f.id);
+      assert(!normal.has(f.id), `${f.id} is in a normal pool`);
+    }
+    assert(r.twist.clue, `${r.id} twist has a clue`);
+  }
+});
+test('rares: about 2% of rounds have one, never more than one', () => {
+  const rareDays = days.filter(d => d.some(p => p.rare));
+  const rate = rareDays.length / days.length;
+  assert(rate > 0.01 && rate < 0.035, `rare rounds ${(100 * rate).toFixed(1)}%`);
+  for (const d of rareDays) assertEq(d.filter(p => p.rare).length, 1);
+});
+test('rares: a rare planet carries its core, name and title', () => {
+  const p = days.flat().find(x => x.rare);
+  assert(p, 'some rare in 3000 rounds');
+  const r = CONTENT.rares.find(x => x.id === p.rare.id);
+  assertEq(p.rare.title, r.title);
+  assertEq(p.name, r.name);
+  assertEq([p.world, p.sky, p.twist], [r.world.id, r.sky.id, r.twist.id]);
+});
+test('rares: forcing one with opts.rare puts it in that slot, and the day rule holds', () => {
+  for (const r of CONTENT.rares) {
+    for (const k of ['2027-03-01', '2027-03-02', 'endless:x:4']) {
+      const d = generateDay(k, CONTENT, { rare: { id: r.id, slot: 2 } });
+      assertEq(d[2].rare && d[2].rare.id, r.id);
+      assertEq(d.filter(p => p.rare).length, 1);
+      const alive = d.filter(p => p.fate.survived).length;
+      assert(alive >= 1 && alive <= 3, `${r.id} ${k}: ${alive} survivors`);
+    }
+  }
+});
+test('rares: every rare world can end either way (15–85% survived)', () => {
+  for (const r of CONTENT.rares) {
+    let lived = 0;
+    const N = 200;
+    for (let i = 0; i < N; i++) if (generatePlanet(`rare-test:${i}`, 0, { rare: r }).fate.survived) lived++;
+    assert(lived >= 0.15 * N && lived <= 0.85 * N, `${r.id} survived ${lived}/${N}`);
+  }
+});
+test('rares: rare text fills every placeholder', () => {
+  for (const r of CONTENT.rares) {
+    for (let i = 0; i < 20; i++) {
+      const p = generatePlanet(`rare-text:${i}`, 0, { rare: r });
+      const all = [...p.lines.map(l => l.text), ...p.fate.log.map(e => e.text), p.fate.line, p.brochure];
+      for (const t of all) assert(!/[{}]/.test(t), `${r.id}: ${t}`);
+    }
+  }
+});
+test('rares: none on dates before rareFrom, daily or endless', () => {
+  const before = { ...CONTENT, rareChance: 1 };
+  const d = addDays(CONTENT.rareFrom, -1);
+  assert(!generateDay(d, before).some(p => p.rare), 'daily before launch');
+  assert(!generateDay(`endless:${d}:3`, before).some(p => p.rare), 'endless before launch');
+  assert(generateDay(CONTENT.rareFrom, before).some(p => p.rare), 'launch day can have one');
 });

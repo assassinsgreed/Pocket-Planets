@@ -8,6 +8,7 @@ import { THREADS, CODEX } from './lore.js';
 import { BROCHURE, NAMES } from './brochure.js';
 import { RULES } from './rules.js';
 import { MODIFIERS } from './modifiers.js';
+import { RARES } from './rares.js';
 import { HOT } from './packs/hot.js';
 import { WET } from './packs/wet.js';
 import { STRANGE } from './packs/strange.js';
@@ -40,4 +41,9 @@ export const CONTENT = {
   names: { ...NAMES, byTag: Object.assign({}, NAMES.byTag, ...PACKS.map(p => p.names || {})) },
   brochure: BROCHURE,
   modifiers: MODIFIERS,
+  // Rare worlds: the chance a round has one (4 planets × 1 in 200), and the first date
+  // (daily or endless) they can turn up on, so days already played never change.
+  rares: RARES,
+  rareChance: 0.02,
+  rareFrom: '2026-12-21',
 };

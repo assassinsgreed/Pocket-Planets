@@ -15,8 +15,11 @@ const kills = f => f.danger === 'harsh' || f.danger === 'lethal' || !!f.dooms ||
 /** Every fragment that can kill you: { id, kind, num }, num being its incident number from 1. */
 export function killers(content = CONTENT) {
   const out = [];
+  // Rare worlds' fixed world, sky and twist sit outside the pools, filed under their kind.
+  const rare = { worlds: 'world', skies: 'sky', twists: 'twist' };
   for (const [kind, , key] of KINDS) {
-    for (const f of content[key] || []) if (kills(f)) out.push({ id: f.id, kind, num: out.length + 1 });
+    const core = rare[key] ? (content.rares || []).map(r => r[rare[key]]) : [];
+    for (const f of [...(content[key] || []), ...core]) if (kills(f)) out.push({ id: f.id, kind, num: out.length + 1 });
   }
   return out;
 }
