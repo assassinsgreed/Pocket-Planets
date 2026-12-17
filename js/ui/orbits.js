@@ -7,7 +7,7 @@ import { hashString } from '../rng.js';
 export const LAP_SECONDS = 180;
 const TILT = 0.5;          // ring height / width: how far the plane leans toward you
 const PAD = 4;             // space between the outermost planet and the map's edge
-const LABEL = 16;          // room under the lowest planet for its numeral
+const LABEL = 24;          // room under the lowest planet for its numeral (below the selection ring)
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
@@ -18,7 +18,7 @@ export function orbitOrder(planets) {
 
 /** The map's size and rings for a container this many CSS px wide. */
 export function orbitLayout(width) {
-  const planetR = clamp(Math.round(width * 0.045), 22, 30);
+  const planetR = clamp(Math.round(width * 0.055), 24, 36);
   const sunR = clamp(Math.round(width * 0.05), 16, 34);
   const inner = (sunR + planetR + 8) / TILT;
   const outer = Math.max(inner, Math.min(width / 2 - planetR - PAD, 340));

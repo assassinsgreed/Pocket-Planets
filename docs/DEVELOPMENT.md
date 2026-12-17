@@ -51,9 +51,19 @@ summaries from `fate.explain`), `help.js` (the Help pages), `album.js` (the
 album view). Outside it: `js/album.js` (album snapshots), `js/codex.js` (Codex
 hints), `js/sharecard.js` (the share PNG), `js/audio.js` (sound).
 
-- **Pick:** on screens up to 720px the cards are a scroll-snap carousel with
-  I–IV tabs; wider, a 2×2 grid. Keys `1`–`4` (and arrows) move between planets
-  and focus the Live here button.
+- **Pick** has two views, Map (the default) and List, toggled above them and
+  remembered in the `pickView` setting.
+  - **Map** (`js/ui/solar.js`): the four planets circle a sun, hottest nearest,
+    with a panel beside them showing the chosen planet's card (on phones, a sheet
+    from the bottom, with room made under the map so it scrolls clear). Hover
+    previews, click or tap chooses, Live here in the panel picks. The geometry is
+    in `js/ui/orbits.js`: the planets go round together a quarter-turn apart and
+    the innermost ring clears the sun, so all four are always in view; a test
+    checks a full lap at several widths. FX off or reduced motion stops them.
+  - **List:** on screens up to 720px the cards are a scroll-snap carousel with
+    I–IV tabs; wider, a 2×2 grid.
+  - In both, keys `1`–`4` (and arrows) move between planets and focus the Live
+    here button; on the map, Esc closes the phone sheet.
 - **Diary:** Space/Enter anywhere, or a tap on the diary panel, reads on.
 - **Facts** are coloured by `lines[i].danger` like the diary's tones; `clue`
   lines show as SIGN. After the verdict each fact gets chips from

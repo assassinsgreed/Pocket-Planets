@@ -18,6 +18,7 @@ import { albumEntry } from '../album.js';
 import { generateDay } from '../generator.js';
 import { codexGoals } from '../codex.js';
 import { shareCardBlob } from '../sharecard.js';
+import { mountSolarMap } from './solar.js';
 
 const $ = sel => document.querySelector(sel);
 const screen = $('#screen');
@@ -162,18 +163,61 @@ function renderPick() {
     // Only marked heard if it played: on a fresh load, audio can't start before the first tap.
     if (store.getSetting('modifierHeard', null) !== today && play('modifier')) store.setSetting('modifierHeard', today);
   }
+  const view = store.getSetting('pickView', 'map') === 'list' ? 'list' : 'map';
+  const setView = v => { if (v !== view) { store.setSetting('pickView', v); renderPick(); } };
+  screen.append(h('div', { class: 'view-toggle', role: 'group', 'aria-label': 'View' },
+    ...[['map', 'Map'], ['list', 'List']].map(([v, label]) =>
+      h('button', { type: 'button', 'aria-pressed': String(view === v), onclick: () => setView(v) }, label))));
+  if (view === 'map') renderPickMap(); else renderPickList();
+  renderStats();
+}
+
+// The card's contents: picture, name, PIP, stats, Live here, and the facts.
+function cardBody(p, i, onfocus) {
+  return [
+    h('div', { class: 'top' },
+      planetCanvas(p, `Planet ${ROMAN[i]}: ${p.name}`),
+      h('div', { class: 'head' },
+        h('div', { class: 'label' }, h('span', {}, `${ROMAN[i]} · ${p.name}`), h('span', { class: 'stars', 'aria-label': `PIP rating ${p.pip.stars} of 5` }, stars(p))),
+        h('div', { class: 'pip' }, `PIP: "${p.pip.comment}"`),
+        h('div', { class: 'statsline' }, fmtStats(p)),
+        h('button', { type: 'button', class: 'gold', onclick: () => doPick(i), onfocus }, 'Live here'))),
+    facts(p, { twist: false }),
+  ];
+}
+
+// The map: the planets circle a sun; choosing one shows its card in the panel.
+function renderPickMap() {
+  const box = h('div', { class: 'solar-box' });
+  screen.append(box);
+  const map = mountSolarMap(box, current.planets, {
+    details: i => h('div', { class: 'details' }, ...cardBody(current.planets[i], i)),
+    mount: (canvas, planet) => mountPlanet(canvas, planet),
+    seed: current.seedKey,
+    moving: () => fx && !reducedMotion,
+    onSelect: () => {
+      // On phones the panel is a sheet over the page's lower half: bring the map to the top.
+      if (narrow.matches) box.scrollIntoView({ block: 'start', behavior: fx && !reducedMotion ? 'smooth' : 'auto' });
+    },
+  });
+  unmounts.push(map.destroy);
+  // 1–4 and the arrows choose a planet and focus its Live here, so Enter picks it. Esc closes the sheet.
+  screenKeys = e => {
+    if (e.key === 'Escape') { map.closeSheet(); return; }
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: 3, ArrowUp: 3 }[e.key];
+    const i = step ? ((map.selected ?? (step === 1 ? 3 : 0)) + step) % 4 : slotForKey(e);
+    if (i == null) return;
+    e.preventDefault();
+    if (i !== map.selected) play('select');
+    map.select(i, { focus: true });
+  };
+}
+
+function renderPickList() {
   const grid = h('div', { class: 'grid', role: 'group', 'aria-label': 'Choose a planet' });
   let cursor = 0;
   const cards = current.planets.map((p, i) => {
-    const card = h('div', { class: 'planet-card panel', 'aria-label': `Planet ${ROMAN[i]}` },
-      h('div', { class: 'top' },
-        planetCanvas(p, `Planet ${ROMAN[i]}: ${p.name}`),
-        h('div', { class: 'head' },
-          h('div', { class: 'label' }, h('span', {}, `${ROMAN[i]} · ${p.name}`), h('span', { class: 'stars', 'aria-label': `PIP rating ${p.pip.stars} of 5` }, stars(p))),
-          h('div', { class: 'pip' }, `PIP: "${p.pip.comment}"`),
-          h('div', { class: 'statsline' }, fmtStats(p)),
-          h('button', { type: 'button', class: 'gold', onclick: () => doPick(i), onfocus: () => setCursor(i) }, 'Live here'))),
-      facts(p, { twist: false }));
+    const card = h('div', { class: 'planet-card panel', 'aria-label': `Planet ${ROMAN[i]}` }, ...cardBody(p, i, () => setCursor(i)));
     // Mouse only: on touch screens a tap would move the cursor before the button's click.
     card.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') setCursor(i); });
     return card;
@@ -221,7 +265,6 @@ function renderPick() {
     focusCard(i);
     (carousel() ? grid : cards[i]).scrollIntoView({ block: 'nearest' });
   };
-  renderStats();
 }
 
 function doPick(i) {

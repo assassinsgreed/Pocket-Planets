@@ -56,8 +56,8 @@ turns the pick into a considered decision instead of a single tap.
   planet is chosen the panel shows a short hint ("Tap a planet to see it").
   Hover shows a planet; a click selects it and the panel stays on it.
 - **Phones (720px and under):** map full width; the panel is a sheet that comes
-  up from the bottom when a planet is tapped, with a close control. The I–IV
-  tabs still work and select a planet.
+  up from the bottom when a planet is tapped, with a close control. Each planet
+  carries its numeral on the map, so the list's I–IV tabs aren't needed there.
 - **Keys:** `1`–`4` and the arrows select a planet and focus the panel's Live
   here, as they do with cards today.
 - The chosen planet is ringed on the map.

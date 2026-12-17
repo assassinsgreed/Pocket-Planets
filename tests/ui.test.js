@@ -174,3 +174,33 @@ test('orbits: every planet stays in view, clear of the sun and each other, all l
     }
   }
 });
+
+import { mountSolarMap } from '../js/ui/solar.js';
+test('solar map: four planet buttons; choosing one fills the panel; destroy cleans up', () => {
+  const box = document.createElement('div');
+  box.style.width = '600px';
+  document.body.append(box);
+  const planets = [10, 60, -30, 20].map((tempC, i) => ({ name: `P${i}`, stats: { tempC } }));
+  let unmounted = 0, chosen = null;
+  const map = mountSolarMap(box, planets, {
+    details: i => { const d = document.createElement('div'); d.className = 'd'; d.textContent = `details ${i}`; d.append(document.createElement('button')); d.lastChild.className = 'gold'; return d; },
+    mount: () => () => unmounted++, seed: 'x', onSelect: i => { chosen = i; },
+  });
+  const btns = box.querySelectorAll('.orbit-planet');
+  assertEq(btns.length, 4);
+  assertEq(btns[0].getAttribute('aria-label'), 'Planet I: P0');
+  assert(box.querySelector('.solar-panel .hint'), 'hint before any choice');
+  btns[2].click();
+  assertEq(chosen, 2);
+  assertEq(box.querySelector('.solar-panel .d').textContent, 'details 2');
+  assertEq(btns[2].getAttribute('aria-pressed'), 'true');
+  assertEq(btns[0].getAttribute('aria-pressed'), 'false');
+  assert(box.querySelector('.ring.chosen'), 'its ring is marked');
+  map.select(1, { focus: true });
+  assertEq(document.activeElement, box.querySelector('.solar-panel button.gold'));
+  assert(box.querySelector('.solar-map').style.width, 'laid out');
+  map.destroy();
+  assertEq(unmounted, 4);
+  assertEq(box.childNodes.length, 0);
+  box.remove();
+});
