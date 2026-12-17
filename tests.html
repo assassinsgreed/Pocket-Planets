@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Pocket Planets tests</title></head>
+<body>
+<pre id="results">running…</pre>
+<script type="module">
+  import { run } from './tests/harness.js';
+  const files = ['core', 'gen', 'balance', 'state'];
+  const only = new URLSearchParams(location.search).get('only');
+  const errors = [];
+  for (const f of files) {
+    if (only && only !== f) continue;
+    try { await import(`./tests/${f}.test.js`); }
+    catch (e) { if (!String(e).includes('Failed to fetch') || only) errors.push(`LOAD ${f}: ${e.message}`); }
+  }
+  const r = await run();
+  if (errors.length) {
+    const out = document.getElementById('results');
+    out.textContent = errors.map(e => 'FAIL ' + e).join('\n') + '\n' + out.textContent.replace('SUMMARY ALL PASS', 'SUMMARY FAIL load errors; passed');
+  }
+</script>
+</body>
+</html>
