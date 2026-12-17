@@ -28,15 +28,26 @@ test('daily: reloading after a pick restores the pick and cannot change it', () 
   assertEq(again.picked, 1); assertEq(out.fate, again.planets[1].fate);
   assertEq(store.history()['2026-12-20'].slot, 1);
 });
-test('daily: lore from all four revealed planets unlocks', () => {
+test('daily: only the picked planet\'s lore unlocks', () => {
+  let others = 0;
   for (let d = 10; d < 40; d++) {
     const store = createStore(mem());
     const key = `2027-01-${d < 32 ? String(d).padStart(2, '0') : '01'}`;
     const r = startDaily(key, store);
-    const links = r.planets.flatMap(p => p.loreIds).length;
-    const out = commitPick(r, 0, store);
-    assertEq(out.newLore.length, links, key);
+    const slot = d % 4;
+    others += r.planets.filter((_, i) => i !== slot).flatMap(p => p.loreIds).length;
+    const out = commitPick(r, slot, store);
+    assertEq(out.newLore.length, r.planets[slot].loreIds.length, key);
   }
+  assert(others > 0, 'some unpicked planet carried lore, so the test means something');
+});
+test('codex: entries already unlocked stay unlocked', () => {
+  const b = mem();
+  b.setItem('pp.codex', '["pip-1","tenants-1"]');
+  const store = createStore(b);
+  commitPick(startDaily('2027-01-12', store), 2, store);
+  const have = store.codex();
+  assert(have.includes('pip-1') && have.includes('tenants-1'));
 });
 test('endless: never writes history, does unlock codex, rounds differ', () => {
   const store = createStore(mem());

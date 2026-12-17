@@ -40,8 +40,8 @@ export function nextEndlessRound(run, store) {
 
 /**
  * Commits a pick. Daily picks are written to history exactly once; endless picks
- * update the run tally, which is saved so a reload resumes the run. Lore from all
- * four revealed planets unlocks either way.
+ * update the run tally, which is saved so a reload resumes the run. Lore from the
+ * picked planet unlocks, whether you lived or died; the other three unlock nothing.
  * Returns { fate, newLore, fresh }: fresh is true only when this call recorded a new pick.
  */
 export function commitPick(round, slot, store, content = CONTENT) {
@@ -59,6 +59,6 @@ export function commitPick(round, slot, store, content = CONTENT) {
     if (fate.survived) round.tally.survived++;
     store.saveEndless(round);
   }
-  const newLore = store.unlock(resolveLoreUnlocks(round.planets, store.codex(), content.codex));
+  const newLore = store.unlock(resolveLoreUnlocks([round.planets[slot]], store.codex(), content.codex));
   return { fate, newLore, fresh: true };
 }
