@@ -4,5 +4,5 @@
 export const POLL_CONFIG = {
   projectId: 'pocket-planets-518019',
   databaseId: 'pocket-planets-colonists-choice',
-  apiKey: '',
+  apiKey: 'AIzaSyCbJqCMjbmFk17FtnxDZGAQcEJ_nFcetio',
 };
