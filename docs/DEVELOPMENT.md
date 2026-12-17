@@ -16,19 +16,64 @@ Debug switches, which only work on `localhost` or `127.0.0.1`:
 | `?date=2027-01-05` | pretend today is that date |
 | `?debugPick=0..3` | auto-pick that planet for today |
 | `?debugCodex=1` | open the Codex on load |
-| `?debugWelcome=1` | show the first-visit welcome on load |
+| `?debugWelcome=1..6` | show the first-visit welcome on load, at that Help page |
 | `?debugEndless=1` / `=0..3` | start endless mode (and auto-pick) |
+| `?debugModifier=m-solar-maximum` / `=none` | give today's rounds that modifier (ids in `js/content/modifiers.js`), or none |
+| `?debugAlbum=1` | open the album (an empty one is filled with past days) |
+| `?debugShare=1` | open the share card after the pick (use with `debugPick`) |
+| `?sw=1` | register the service worker (it is off on local servers) |
 
 `dev.html?seed=2026-12-16&days=3` shows days of planets with every detail and
 fate visible, which helps when writing content: the day's modifier, danger
 colours, twist clues, PIP's stars and why each planet's year went the way it
 did. Add `&soft=1` to see the non-WebGL fallback renderer.
 
+### Phones
+
+The mobile baseline is a Pixel 10 Pro: **412 × 915** CSS px, with no sideways
+scrolling anywhere. Headless browsers won't size a window that small, so
+`phone.html` (dev only) shows the game in a 412 × 915 frame and reports any
+horizontal overflow. Everything in its query goes to the game, plus `w`/`h`
+(frame size), `click` (CSS selectors, `|` between, clicked once loaded),
+`wait` (ms before that) and `scroll` (px, or `end`):
+
+```sh
+bash scripts/shot.sh "phone.html?debugPick=1&click=.journey%20.actions%20button|.journey%20.next" out.png 560,940
+```
+
+Keep Press Start text at 10px or more, and tap targets at 44px.
+
+## The UI
+
+`js/ui/app.js` runs the screens (pick, diary, reveal) and the modals; the rest
+of `js/ui/` holds its parts: `keys.js` (keyboard rules), `explain.js` (chips and
+summaries from `fate.explain`), `help.js` (the Help pages), `album.js` (the
+album view). Outside it: `js/album.js` (album snapshots), `js/codex.js` (Codex
+hints), `js/sharecard.js` (the share PNG), `js/audio.js` (sound).
+
+- **Pick:** on screens up to 720px the cards are a scroll-snap carousel with
+  I–IV tabs; wider, a 2×2 grid. Keys `1`–`4` (and arrows) move between planets
+  and focus the Live here button.
+- **Diary:** Space/Enter anywhere, or a tap on the diary panel, reads on.
+- **Facts** are coloured by `lines[i].danger` like the diary's tones; `clue`
+  lines show as SIGN. After the verdict each fact gets chips from
+  `fate.explain`, and your pick a summary and luck line.
+- **Album:** each pick stores a snapshot in `pp.album` (newest first, at most
+  300). Snapshots are never regenerated. The grid draws still thumbnails with
+  the software renderer, so it opens no WebGL contexts.
+- **Codex goals** come from the content: the themes (world tags, or a
+  fragment's `requires`) and kinds of the fragments linked to a thread. A new
+  theme tag needs a phrase in `THEMES` in `js/codex.js` to be named.
+- **Sound** is synthesised at 11 kHz and crushed to 4 bits. It plays only with
+  FX on, and only after the first press or key.
+- Storage errors must never stop the game: `js/storage.js` falls back to
+  memory, and the album, the largest key, trims itself rather than fail.
+
 ## Tests
 
 ```sh
 bash scripts/test.sh          # all tests, in headless Edge/Chrome
-bash scripts/test.sh gen      # one file: core | gen | balance | state | render | game
+bash scripts/test.sh gen      # one file: core | gen | balance | state | render | game | themes | ui
 ```
 
 Or open `tests.html` in a browser. `scripts/shot.sh <page> <out.png> [W,H]`
@@ -171,6 +216,10 @@ drift.
 ## Deploying
 
 Every push to `main` runs `.github/workflows/pages.yml`. It runs the tests,
-then publishes `index.html`, `css/`, `js/` and `fonts/` to GitHub Pages.
+then publishes `index.html`, `site.webmanifest`, `sw.js`, `icons/`, `css/`,
+`js/` and `fonts/` to GitHub Pages. `scripts/stamp.sh` stamps the version into
+the page, the module URLs and the service worker, whose cache is named for the
+release and lists every game file, so the installed app works offline and a
+new release replaces the old cache.
 This needs a one-time setting on GitHub: **Settings → Pages → Build and
 deployment → Source: GitHub Actions**.

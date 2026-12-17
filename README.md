@@ -7,6 +7,10 @@ Each day, you must pick from one of four planets to survive a year on. After cho
 - Over a billion different planet variations. Planets are generated based on an algorithm.
 - 1 in 3 planets are tied to underlying interplanetary lore. After you choose, the lore from all four of the day's planets is added to the Codex, so you don't need to pick a lore planet to collect it.
 - Endless mode, for those that just want to pick planet choices without survival streaks. Everyone gets the same sequence of planets each day, so you can play it together.
+- Daily modifiers on about a third of days, which shake up what turns up.
+- A planet album of every world you've lived on, with its diary, and Codex hints for what to look for next.
+- A pixel-art share card, crunchy synthesised sound, and offline play once installed as an app.
+- Plays on phones (swipe between planets) and with a keyboard (1–4, Enter, Space).
 - Designed with a cozy PS1 style aesthetic.
 
 ## Running locally
