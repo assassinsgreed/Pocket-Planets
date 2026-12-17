@@ -1,7 +1,7 @@
 // Fallback renderer when WebGL is unavailable: per-pixel sphere with the same
 // texture, lighting and ordered dithering (no mesh wobble).
 import { buildTextures, bodyScale, hex, TEX_W, TEX_H } from './texture.js';
-import { propParts, propColor, hasProps } from './features.js';
+import { propModels, propColor, propOutline, hasProps } from './features.js';
 
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => v / 16 - 0.5);
 const L = (() => { const v = [-0.62, 0.38, 0.68]; const l = Math.hypot(...v); return v.map(x => x / l); })();
@@ -9,6 +9,8 @@ const L = (() => { const v = [-0.62, 0.38, 0.68]; const l = Math.hypot(...v); re
 const SIDE_L = (() => { const v = [-0.95, 0.15, 0.3]; const l = Math.hypot(...v); return v.map(x => x / l); })();
 const LOCKED_FACE = -Math.atan2(SIDE_L[2], SIDE_L[0]);
 const cache = new Map();
+const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const norm3 = a => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 
 export function renderSoft(planet, t, ctx, revealed = false) {
   const size = ctx.canvas.width;
@@ -55,25 +57,38 @@ export function renderSoft(planet, t, ctx, revealed = false) {
     img.data[i + 2] = Math.floor((col[2] / 255) * levels + 0.5 + dth) / levels * 255;
     img.data[i + 3] = a;
   }
-  // Story props as dots along each segment, hidden where the planet is in front.
+  // Story props: their triangles, flat shaded and drawn back to front, over an
+  // outline; a triangle the planet stands in front of is left out.
   // (The fallback does not draw a split planet apart; the painted fissure shows.)
   if (props) {
-    const pc = propColor(v).map(c => c * 255), cs = Math.cos(spin), sn = Math.sin(spin);
-    for (const { a, b, w } of propParts(v, t, revealed, { split: false })) {
-      const steps = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) * R) + 1;
-      const half = Math.max(0, Math.round(w * R - 0.5));
-      for (let k = 0; k <= steps; k++) {
-        const f = k / steps, p = [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
-        const sx = p[0] * cs + p[2] * sn, sz = p[2] * cs - p[0] * sn, sy = p[1];
-        if (sz < 0 && sx * sx + sy * sy < 1) continue;
-        const X = Math.round(cx + sx * R), Y = Math.round(cy - sy * R);
-        for (let dy = -half; dy <= half; dy++) for (let dx = -half; dx <= half; dx++) {
-          const x = X + dx, y = Y + dy;
-          if (x < 0 || y < 0 || x >= size || y >= size) continue;
-          const i = (y * size + x) * 4;
-          img.data[i] = pc[0]; img.data[i + 1] = pc[1]; img.data[i + 2] = pc[2]; img.data[i + 3] = 255;
-        }
+    const cs = Math.cos(spin), sn = Math.sin(spin);
+    const view = p => [p[0] * cs + p[2] * sn, p[1], p[2] * cs - p[0] * sn];
+    const fill = (A, B, C, rgb) => {
+      const P = [A, B, C].map(q => [cx + q[0] * R, cy - q[1] * R]);
+      const area = (P[1][0] - P[0][0]) * (P[2][1] - P[0][1]) - (P[2][0] - P[0][0]) * (P[1][1] - P[0][1]);
+      if (Math.abs(area) < 1e-6) return;
+      const x0 = Math.max(0, Math.floor(Math.min(P[0][0], P[1][0], P[2][0]))), x1 = Math.min(size - 1, Math.ceil(Math.max(P[0][0], P[1][0], P[2][0])));
+      const y0 = Math.max(0, Math.floor(Math.min(P[0][1], P[1][1], P[2][1]))), y1 = Math.min(size - 1, Math.ceil(Math.max(P[0][1], P[1][1], P[2][1])));
+      const edge = (a, b, x, y) => ((b[0] - a[0]) * (y - a[1]) - (x - a[0]) * (b[1] - a[1])) / area;
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+        const px = x + 0.5, py = y + 0.5;
+        if (edge(P[1], P[2], px, py) < 0 || edge(P[2], P[0], px, py) < 0 || edge(P[0], P[1], px, py) < 0) continue;
+        const i = (y * size + x) * 4;
+        img.data[i] = rgb[0]; img.data[i + 1] = rgb[1]; img.data[i + 2] = rgb[2]; img.data[i + 3] = 255;
       }
+    };
+    const visible = tris => tris.map(tr => ({ ...tr, A: view(tr.a), B: view(tr.b), C: view(tr.c) }))
+      .map(tr => ({ ...tr, z: (tr.A[2] + tr.B[2] + tr.C[2]) / 3, mx: (tr.A[0] + tr.B[0] + tr.C[0]) / 3, my: (tr.A[1] + tr.B[1] + tr.C[1]) / 3 }))
+      .filter(tr => !(tr.z < 0 && tr.mx * tr.mx + tr.my * tr.my < 1))
+      .sort((a, b) => a.z - b.z);
+    const models = propModels(v, t, revealed, { split: false });
+    const oc = propOutline(v).map(c => c * 255), pc = propColor(v).map(c => c * 255);
+    for (const tr of visible(models.flatMap(m => m.outline))) fill(tr.A, tr.B, tr.C, oc);
+    for (const tr of visible(models.flatMap(m => m.tris))) {
+      const c = norm3(tr.a.map((q, j) => q + tr.b[j] + tr.c[j])), n = view(tr.n);
+      const day = Math.min(1, Math.max(0, (dot3(view(c), light) + 0.08) / 0.3) * 0.92 + 0.08);
+      const face = 0.45 + 0.55 * Math.min(1, Math.max(0, dot3(n, light) * 0.5 + 0.5));
+      fill(tr.A, tr.B, tr.C, pc.map(q => q * day * face));
     }
   }
   ctx.putImageData(img, 0, 0);

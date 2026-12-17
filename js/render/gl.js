@@ -2,11 +2,12 @@
 // Low-poly sphere, vertex snapping (wobble), affine texture mapping (warp), Gouraud
 // lighting with a hard-ish terminator, and ordered dithering to a reduced palette.
 import { bodyScale, buildTextures, hex } from './texture.js';
-import { propParts, propColor, propOutline, OUTLINE, hasProps, isSplit, crackNormal, SPLIT_GAP, norm, cross } from './features.js';
+import { propModels, propColor, propOutline, hasProps, isSplit, crackNormal, SPLIT_GAP } from './features.js';
 
 const VS = `
 attribute vec3 aPos;
 attribute vec2 aUv;
+attribute vec3 aNrm;
 uniform mat4 uMVP;
 uniform mat3 uRot;
 uniform float uSnap;
@@ -14,6 +15,7 @@ uniform vec3 uLight;
 varying vec3 vUvW;
 varying float vLight;
 varying float vRim;
+varying float vFace;
 varying vec3 vObj;
 void main() {
   vObj = aPos;
@@ -24,6 +26,7 @@ void main() {
   vec3 n = normalize(uRot * aPos);
   vLight = dot(n, uLight);
   vRim = 1.0 - abs(n.z);
+  vFace = dot(normalize(uRot * aNrm), uLight);     // a prop face's own normal
   vUvW = vec3(aUv * clip.w, clip.w);                // affine texture mapping trick
   gl_Position = clip;
 }`;
@@ -40,6 +43,7 @@ varying vec3 vObj;
 varying vec3 vUvW;
 varying float vLight;
 varying float vRim;
+varying float vFace;
 float b2(vec2 a) { a = floor(a); return fract(dot(a, vec2(0.5, a.y * 0.75))); }
 float bayer4(vec2 a) { return b2(0.5 * a) * 0.25 + b2(a); }
 void main() {
@@ -60,10 +64,12 @@ void main() {
     float r = uv.x;
     float band = step(0.35, fract(r * 6.0 + sin(r * 31.0) * 0.25)) * (0.55 + 0.45 * fract(sin(floor(r * 6.0) * 12.9898) * 43758.5));
     col = uColor * (0.55 + 0.45 * lit); a = band * 0.85 * uAlpha;
-  } else if (uMode < 4.5) {              // moons and props: flat colour
+  } else if (uMode < 4.5) {              // moons: flat colour
     col = uColor * lit;
-  } else {                               // prop outlines: unlit
+  } else if (uMode < 5.5) {              // prop outlines: unlit
     col = uColor;
+  } else {                               // props: day side by position, facets by face normal
+    col = uColor * lit * (0.45 + 0.55 * clamp(vFace * 0.5 + 0.5, 0.0, 1.0));
   }
   // ordered dither + colour quantisation
   float d = bayer4(gl_FragCoord.xy) - 0.5;
@@ -122,22 +128,6 @@ function ringMesh(seg, inner, outer) {
   return { pos: new Float32Array(pos), uv: new Float32Array(uv), idx: new Uint16Array(idx) };
 }
 
-function cubeMesh() {
-  const pos = [], uv = [], idx = [];
-  for (let i = 0; i < 8; i++) { pos.push(i & 1 ? 0.5 : -0.5, i & 2 ? 0.5 : -0.5, i & 4 ? 0.5 : -0.5); uv.push(0, 0); }
-  const quads = [[0, 1, 3, 2], [4, 6, 7, 5], [0, 4, 5, 1], [2, 3, 7, 6], [0, 2, 6, 4], [1, 5, 7, 3]];
-  for (const [a, b, c, d] of quads) idx.push(a, b, c, a, c, d);
-  return { pos: new Float32Array(pos), uv: new Float32Array(uv), idx: new Uint16Array(idx) };
-}
-
-// A box covering segment a→b with a square cross-section of half-width w.
-function segMatrix({ a, b, w }) {
-  const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], len = Math.hypot(...d) || 1e-6;
-  const z = d.map(v => v / len);
-  const x = norm(cross(Math.abs(z[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0], z)), y = cross(z, x);
-  return m4.cols(x.map(v => v * 2 * w), y.map(v => v * 2 * w), d, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2]);
-}
-
 const LIGHT = (() => { const v = [-0.62, 0.38, 0.68]; const l = Math.hypot(...v); return v.map(x => x / l); })();
 // Tidally locked worlds are lit from the side, like a half moon, with their day side (u = 0)
 // turned to the light and no spin: day, twilight band and night are all in view.
@@ -159,7 +149,7 @@ export function createGLRenderer(size = 128) {
   gl.useProgram(prog);
   const loc = n => gl.getUniformLocation(prog, n);
   const U = { mvp: loc('uMVP'), rot: loc('uRot'), snap: loc('uSnap'), light: loc('uLight'), tex: loc('uTex'), mode: loc('uMode'), color: loc('uColor'), levels: loc('uLevels'), alpha: loc('uAlpha'), clip: loc('uClip') };
-  const aPos = gl.getAttribLocation(prog, 'aPos'), aUv = gl.getAttribLocation(prog, 'aUv');
+  const aPos = gl.getAttribLocation(prog, 'aPos'), aUv = gl.getAttribLocation(prog, 'aUv'), aNrm = gl.getAttribLocation(prog, 'aNrm');
 
   const upload = m => {
     const b = { n: m.idx.length };
@@ -171,12 +161,28 @@ export function createGLRenderer(size = 128) {
   const SPHERE = upload(sphereMesh(14, 9));
   const MOON = upload(sphereMesh(7, 5));
   const RING = upload(ringMesh(28, 1.35, 2.05));
-  const CUBE = upload(cubeMesh());
+  // Prop triangles change every frame: positions and face normals, refilled per draw.
+  const PROP = { pos: gl.createBuffer(), nrm: gl.createBuffer() };
 
   const bind = b => {
     gl.bindBuffer(gl.ARRAY_BUFFER, b.pos); gl.enableVertexAttribArray(aPos); gl.vertexAttribPointer(aPos, 3, gl.FLOAT, false, 0, 0);
+    gl.enableVertexAttribArray(aNrm); gl.vertexAttribPointer(aNrm, 3, gl.FLOAT, false, 0, 0);   // a sphere's normal is its position
     gl.bindBuffer(gl.ARRAY_BUFFER, b.uv); gl.enableVertexAttribArray(aUv); gl.vertexAttribPointer(aUv, 2, gl.FLOAT, false, 0, 0);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, b.idx);
+  };
+  // Draws a list of { a, b, c, n } triangles.
+  const drawTris = tris => {
+    const pos = new Float32Array(tris.length * 9), nrm = new Float32Array(tris.length * 9);
+    tris.forEach(({ a, b, c, n }, i) => {
+      pos.set(a, i * 9); pos.set(b, i * 9 + 3); pos.set(c, i * 9 + 6);
+      nrm.set(n, i * 9); nrm.set(n, i * 9 + 3); nrm.set(n, i * 9 + 6);
+    });
+    gl.bindBuffer(gl.ARRAY_BUFFER, PROP.pos); gl.bufferData(gl.ARRAY_BUFFER, pos, gl.DYNAMIC_DRAW);
+    gl.enableVertexAttribArray(aPos); gl.vertexAttribPointer(aPos, 3, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, PROP.nrm); gl.bufferData(gl.ARRAY_BUFFER, nrm, gl.DYNAMIC_DRAW);
+    gl.enableVertexAttribArray(aNrm); gl.vertexAttribPointer(aNrm, 3, gl.FLOAT, false, 0, 0);
+    gl.disableVertexAttribArray(aUv);
+    gl.drawArrays(gl.TRIANGLES, 0, tris.length * 3);
   };
   const makeTex = img => {
     const t = gl.createTexture();
@@ -268,29 +274,21 @@ export function createGLRenderer(size = 128) {
     eachHalf(shift => { setModel(model(1, 0, shift)); gl.drawElements(gl.TRIANGLES, SPHERE.n, gl.UNSIGNED_SHORT, 0); });
     gl.enable(gl.CULL_FACE);
 
-    // story props: boxes standing on the surface, snapped more finely so thin legs survive
+    // story props: low-poly models standing on the surface, snapped more finely so thin legs survive
     if (p.props) {
-      bind(CUBE);
       gl.disable(gl.CULL_FACE);
       gl.uniform1f(U.snap, size / 2);
-      const L = m4.mul(local(), m4.scale(p.body));
-      const parts = propParts(planet.visual, t, revealed);
+      setModel(m4.mul(local(), m4.scale(p.body)));
+      const models = propModels(planet.visual, t, revealed);
       // Outlines first, without writing depth, so every body then draws over them.
       gl.depthMask(false);
       gl.uniform1f(U.mode, 5);
       gl.uniform3fv(U.color, p.propOutline);
-      for (const part of parts) {
-        const d = part.b.map((v, j) => v - part.a[j]), len = Math.hypot(...d) || 1, e = d.map(v => v / len * OUTLINE);
-        setModel(m4.mul(L, segMatrix({ a: part.a.map((v, j) => v - e[j]), b: part.b.map((v, j) => v + e[j]), w: part.w + OUTLINE })));
-        gl.drawElements(gl.TRIANGLES, CUBE.n, gl.UNSIGNED_SHORT, 0);
-      }
+      drawTris(models.flatMap(m => m.outline));
       gl.depthMask(true);
-      gl.uniform1f(U.mode, 4);
+      gl.uniform1f(U.mode, 6);
       gl.uniform3fv(U.color, p.propColor);
-      for (const part of parts) {
-        setModel(m4.mul(L, segMatrix(part)));
-        gl.drawElements(gl.TRIANGLES, CUBE.n, gl.UNSIGNED_SHORT, 0);
-      }
+      drawTris(models.flatMap(m => m.tris));
       gl.uniform1f(U.snap, size / 5);
       gl.enable(gl.CULL_FACE);
     }

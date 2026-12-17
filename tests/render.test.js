@@ -2,7 +2,7 @@ import { test, assert, assertEq } from './harness.js';
 import { bodyScale, buildTextures, PATTERNS } from '../js/render/texture.js';
 import { hashString } from '../js/rng.js';
 import { CONTENT } from '../js/content/index.js';
-import { FEATURES, PAINTED, PROPS, propParts, featureLevels } from '../js/render/features.js';
+import { FEATURES, PAINTED, PROPS, MAX_TRIS, propModels, featureLevels } from '../js/render/features.js';
 
 const vis = (o = {}) => ({ seed: 1234, palette: ['#102030', '#405060', '#a0b0c0'], pattern: 'continents', ...o });
 
@@ -72,13 +72,27 @@ test('features: painted features change the texture, and hint differs from full'
 test('features: props stay near the surface and inside the frame, and moving ones move', () => {
   for (let seed = 1; seed < 60; seed++) for (const name of PROPS) {
     const v = vis({ seed, features: [feat(name), feat('crack')] });
-    const parts = propParts(v, 3, true);
-    assert(parts.length > 0, `${name}: no parts`);
-    for (const { a, b } of parts) for (const p of [a, b]) {
+    const models = propModels(v, 3, true);
+    assertEq(models.map(m => m.name), [name]);
+    for (const { a, b, c } of [...models[0].tris, ...models[0].outline]) for (const p of [a, b, c]) {
       const r = Math.hypot(...p);
       // Drawn at 0.85 x up to 1.15 body scale; the view is 1.6 tall from the centre.
-      assert(r > 0.85 && r * 0.85 * 1.15 < 1.5, `${name}: part at radius ${r.toFixed(2)}`);
+      assert(r > 0.85 && r * 0.85 * 1.15 < 1.5, `${name}: vertex at radius ${r.toFixed(2)}`);
     }
-    if (name !== 'towers') assert(JSON.stringify(propParts(v, 0)) !== JSON.stringify(propParts(v, 5)), `${name} is still`);
+    if (name !== 'towers') assert(JSON.stringify(propModels(v, 0)) !== JSON.stringify(propModels(v, 5)), `${name} is still`);
+  }
+});
+test('features: every prop is a low-poly model of at most MAX_TRIS triangles, with unit face normals', () => {
+  for (let seed = 1; seed < 20; seed++) for (const name of PROPS) for (const t of [0, 2.5]) {
+    const [m] = propModels(vis({ seed, features: [feat(name)] }), t, true);
+    assert(m.tris.length > 8 && m.tris.length <= MAX_TRIS, `${name}: ${m.tris.length} triangles`);
+    assert(m.outline.length > 0, `${name}: no outline`);
+    for (const { n } of m.tris) assert(Math.abs(Math.hypot(...n) - 1) < 1e-6, `${name}: bad normal`);
+  }
+});
+test('features: prop face normals are perpendicular to their faces', () => {
+  const d = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], sub = (a, b) => a.map((v, j) => v - b[j]);
+  for (const name of PROPS) for (const { a, b, c, n } of propModels(vis({ features: [feat(name)] }), 1, true)[0].tris) {
+    assert(Math.abs(d(n, sub(b, a))) < 1e-9 && Math.abs(d(n, sub(c, a))) < 1e-9, `${name}: normal not perpendicular`);
   }
 });
