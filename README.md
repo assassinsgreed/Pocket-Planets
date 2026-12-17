@@ -5,7 +5,7 @@ Each day, you must pick from one of four planets to survive a year on. After cho
 
 ## Features
 - Over a billion different planet variations. Planets are generated based on an algorithm.
-- 1 in 3 planets are tied to underlying interplanetary lore. When choosing these planets, their lore is added to the Codex.
+- 1 in 3 planets are tied to underlying interplanetary lore. After you choose, the lore from all four of the day's planets is added to the Codex, so you don't need to pick a lore planet to collect it.
 - Endless mode, for those that just want to pick planet choices without survival streaks.
 - Designed with a cozy PS1 style aesthetic.
 
@@ -19,12 +19,10 @@ python -m http.server 8000
 Then open http://localhost:8000. Run the tests with `scripts/test.sh` (or open http://localhost:8000/tests.html).
 
 ## Releasing
-Pushing a tag that starts with `v` runs the tests and deploys the site to GitHub Pages:
+Every push to `main` runs the tests and, if they pass, deploys the site to GitHub Pages:
+https://assassinsgreed.github.io/Pocket-Planets/
 
-```
-git tag v1.0.0
-git push origin v1.0.0
-```
+More detail on content, tuning and testing is in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
 ## AI Disclosure
 This site was made entirely with Claude. It's just a fun time-waster app.

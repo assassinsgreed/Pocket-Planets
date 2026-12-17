@@ -102,7 +102,7 @@ export const SKIES = [
     pitch: ['Naturally fragrant!'], visual: { atmo: '#d0a0ff' },
   },
   {
-    id: 's-lightning', tags: ['breathable', 'storms'],
+    id: 's-lightning', tags: ['breathable', 'storms', 'dry'], excludes: ['rain'],
     text: 'Constant dry lightning crawls across the sky like veins.',
     danger: 'harsh', window: [30, 210], counters: ['caves', 'canyons', 'forest'],
     death: 'the lightning finally found the tallest thing around: you.',

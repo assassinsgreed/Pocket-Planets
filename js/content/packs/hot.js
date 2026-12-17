@@ -88,7 +88,7 @@ export const HOT = {
     { id: 'tv-forges', requiresAny: V, lore: '#tenants', weight: 0.6, text: 'The volcanoes are Former Tenant forges, and they are still making something.' },
     { id: 'tv-evacuated', requiresAny: V, tags: ['outpost', 'food', 'brightwell'], lore: '#brightwell', weight: 0.6,
       text: 'A Brightwell geology team evacuated in a hurry and left everything behind, including their breakfast.' },
-    { id: 'td-century-rain', requiresAny: D, tags: ['water', 'food'], text: 'It rains once every hundred years. This is the year, and the whole desert blooms.' },
+    { id: 'td-century-rain', requiresAny: D, tags: ['water', 'food', 'rain'], text: 'It rains once every hundred years. This is the year, and the whole desert blooms.' },
     { id: 'td-sea-returns', requiresAny: D, dooms: true, window: [200, 300],
       text: 'This desert used to be the floor of a sea, and the sea is coming back.', death: 'the sea came back.' },
     { id: 'td-pyramid', requiresAny: D, lore: '#tenants', weight: 0.6, text: 'One dune is not a dune. It is a pyramid, and its door is slightly open.' },

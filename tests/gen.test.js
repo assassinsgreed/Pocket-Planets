@@ -147,3 +147,21 @@ test('fate: harshRisk never applies to a countered harsh fragment', () => {
   const h = [{ id: 'a', danger: 'harsh', counters: ['caves'], window: [50, 60], death: 'a.' }];
   assert(evaluateFate(h, ['caves'], createRng(1), {}, { harshRisk: 1 }).survived);
 });
+
+test('dry-lightning skies never get rain', () => {
+  let seen = 0;
+  for (const d of days) for (const p of d) if (p.sky === 's-lightning') {
+    seen++;
+    assert(!p.tags.includes('rain'), `${p.key} ${p.name}: dry lightning with rain (${p.fragments.join(',')})`);
+  }
+  assert(seen > 20, `only ${seen} lightning planets sampled`);
+});
+test('glass lakes only appear on hard, mineral worlds', () => {
+  const hard = ['rock', 'frozen', 'desert', 'sand', 'salt', 'crystal', 'mirror', 'metal', 'volcanic', 'lava'];
+  let seen = 0;
+  for (const d of days) for (const p of d) if (p.quirks.includes('q-glass-lakes')) {
+    seen++;
+    assert(hard.some(t => p.tags.includes(t)), `${p.key} ${p.name}: glass lakes on ${p.world}`);
+  }
+  assert(seen > 20, `only ${seen} glass-lake planets sampled`);
+});
