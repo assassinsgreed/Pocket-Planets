@@ -270,10 +270,10 @@ export const WORLDS = [
     visual: { palette: ['#5a5040', '#b0a890', '#f0e8d8'], pattern: 'bands' },
   },
   {
-    id: 'w-drowned-city', tags: ['ocean', 'aquatic', 'tenants', 'temperate'], temp: [6, 24], lore: '#tenants', weight: 0.6,
-    text: 'A shallow sea over a sunken city. At low tide, the streetlights are still on.',
-    log: 'At low tide you walk along a rooftop. Below you, through the water, a streetlight flickers on.',
-    pitch: ['Waterfront living with heritage features!', 'Charming old town (mostly submerged)!'],
+    id: 'w-ankle-sea', tags: ['ocean', 'aquatic', 'tenants', 'temperate'], temp: [6, 24], lore: '#tenants', weight: 0.6,
+    text: 'An ankle-deep sea covers the whole planet. Road markings are painted on the bottom.',
+    log: 'You follow a painted line along the sea floor for an hour. It ends at a give-way sign.',
+    pitch: ['Paddling distance from everywhere!', 'Well-signposted coastline!'],
     visual: { palette: ['#0a2a3a', '#1a5a6a', '#70b0b0'], pattern: 'ocean', clouds: 0.25 },
   },
   {
