@@ -13,7 +13,7 @@ fun is in the surreal, alien details that nothing on Earth has. It's built to
 share with friends: everyone who visits on the same date gets the same four
 planets, so they can compare picks and argue about them.
 
-The player is a colonist on a one-year contract with a cheerful, cost-cutting
+The player is a surveyor on a one-year contract with a cheerful, cost-cutting
 relocation company that sends them to a new world each day. Many planets connect to that
 company and to a few other recurring threads, so the lore builds up over days
 of play.
@@ -188,7 +188,7 @@ call)*, open to change:
   cheap survey drones, generous liability waivers, branded gear that half
   works (the SunnyDome™ habitat, NutriLoaf™ rations). Brightwell is in a lot
   of the content: abandoned Brightwell outposts, its terraforming accidents,
-  recalled products, other colonists' logs, and planets it sold twice.
+  recalled products, other surveyors' logs, and planets it sold twice.
 - **PIP, Brightwell's survey AI.** It rates planets with a cheerful
   confidence that is often wrong. Its notes show up on reveal cards ("PIP
   rated this world ★★★★☆: 'cozy!'").
@@ -200,7 +200,7 @@ call)*, open to change:
   Brightwell. Sometimes they help, sometimes they're a hazard. They have
   their own opinions of Brightwell.
 - **A slow-burn mystery** whose pieces are spread across fragments. For
-  example: why Brightwell needs so many colonists, and what it does with the
+  example: why Brightwell needs so many surveyors, and what it does with the
   data from the ones who don't come back. Single fragments hint at it. The
   Codex is where the hints add up.
 

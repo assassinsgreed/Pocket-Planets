@@ -3,7 +3,7 @@ export const BROCHURE = {
   openers: [
     'Welcome to {name}!',
     'Introducing {name}: your new forever(ish) home!',
-    '{name}, now accepting colonists!',
+    '{name}, now accepting surveyors!',
     'Brightwell is proud to present {name}.',
     'Tired of Earth? Try {name}!',
     'Only a few lots left on {name}!',
@@ -27,7 +27,7 @@ export const BROCHURE = {
     'Brightwell. Every world is home.',
   ],
   pip: [
-    'cozy!', 'very scenic!! :)', 'would colonise again!', 'great for families',
+    'cozy!', 'very scenic!! :)', 'would survey again!', 'great for families',
     'atmosphere: present (probably)', 'survey drone did not return, assuming it liked it here',
     '10/10 sunsets', 'no hazards detected (sensors offline)', 'mostly harmless!', 'ideal starter world',
     "PIP's personal favourite!", 'lively wildlife!', 'quiet neighbourhood', 'smells nice (unverified)',

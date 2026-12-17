@@ -53,7 +53,7 @@ export const QUIRKS = [
     text: 'A buried Driftfolk cache: food, water, and a note saying "Not the jam."',
     log: 'You open the Driftfolk cache. You take what you need. You do not take the jam.' },
   { id: 'q-other-colonist', tags: ['allies'], weight: 0.6,
-    text: 'One other colonist: a cheerful botanist, alone {n} years, talks very fast.',
+    text: 'One other surveyor: a cheerful botanist, alone {n} years, talks very fast.',
     log: 'The botanist comes over for dinner and talks for six hours straight. You loved every minute.', n: [3, 14] },
 
   // ── Lethal ───────────────────────────────────────────────────────────────
@@ -235,7 +235,7 @@ export const QUIRKS = [
     text: 'Driftfolk warning signs in eleven languages, painted over with smiley faces.',
     log: 'You scrape the paint off one sign. Underneath it says LEAVE, in big letters.' },
   { id: 'q-colonist-log', lore: '#mystery', weight: 0.5,
-    text: 'Another colonist\'s log. Last entry: "The noises have names now."',
+    text: 'Another surveyor\'s log. Last entry: "The noises have names now."',
     log: 'You hear a noise at night. You do not give it a name. You are very careful about that.' },
   { id: 'q-billboard', tags: ['brightwell'], lore: '#brightwell', weight: 0.5,
     text: 'A billboard says "YOU MADE THE RIGHT CHOICE!" A tally underneath stops at 211.',
@@ -253,7 +253,7 @@ export const QUIRKS = [
     text: 'The heat mirage shows the same city each time. Its lights come on at night.',
     log: "The mirage city's lights come on tonight. One window stays lit very late." },
   { id: 'q-cul-de-sac-mail', lore: '#brightwell', weight: 0.7, requires: ['outpost'],
-    text: 'Letters still arrive for colonists who left years ago.',
+    text: 'Letters still arrive for surveyors who left years ago.',
     log: 'A letter arrives for someone called Dev. You read it. It is very sweet.' },
   { id: 'q-terrace-crops', tags: ['food'], lore: '#tenants', requires: ['tenants'],
     text: 'Former Tenant crops on the terraces taste like nostalgia.',
@@ -431,11 +431,11 @@ export const QUIRKS = [
 
   // ── Stories: helpful ─────────────────────────────────────────────────────
   { id: 'q-lost-luggage', tags: ['outpost', 'food', 'brightwell'], lore: '#brightwell', weight: 0.5,
-    text: "A Brightwell lost-property depot, full of colonists' luggage. Nobody came back for it.",
+    text: "A Brightwell lost-property depot, full of surveyors' luggage. Nobody came back for it.",
     log: 'You open a suitcase and find a jumper that fits perfectly. You decide not to wonder why.',
     story: [
       "You read the luggage tags. Every one is dated exactly a year after its owner's landing day.",
-      'You find a suitcase tagged for a colonist on this planet. The landing date is the same as yours.',
+      'You find a suitcase tagged for a surveyor on this planet. The landing date is the same as yours.',
       'A Brightwell drone collects that suitcase. It leaves a blank tag on the shelf, and a pen.',
     ] },
   { id: 'q-hermit', tags: ['allies'],
@@ -534,7 +534,7 @@ export const QUIRKS = [
     ] },
   { id: 'q-crashed-drone', lore: '#pip', weight: 0.6,
     text: 'A PIP drone crashed here long ago. It is still filing reports, to nobody.',
-    log: 'The drone files a report about you: "Colonist seems nice. Four stars." You feel oddly moved.' },
+    log: 'The drone files a report about you: "Surveyor seems nice. Four stars." You feel oddly moved.' },
 
   // ── Stories: safe & strange ──────────────────────────────────────────────
   { id: 'q-one-way-prints', excludes: ['gas', 'ocean'],

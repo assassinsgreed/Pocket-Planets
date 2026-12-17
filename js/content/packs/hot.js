@@ -23,7 +23,7 @@ export const HOT = {
     omens: ['You find a dead bird in the valley, without a mark on it.', 'You wake up in the night with a pounding headache, feeling very sleepy.'], death: 'you camped in a valley.', survive: 'you always slept on high ground.' },
     { id: 'qv-cello', requiresAny: V, text: 'Cooling magma lakes hum a low note, like a giant cello.',
     log: 'The magma lakes hum all evening. You hum along. The harmony is not bad.' },
-    { id: 'qv-named', requiresAny: V, text: 'Old colonists named every volcano: Big Gary, Old Grumpy, Gary Two.',
+    { id: 'qv-named', requiresAny: V, text: 'Old surveyors named every volcano: Big Gary, Old Grumpy, Gary Two.',
     log: 'You name a volcano Gary Three. It seems to fit.' },
     { id: 'qv-black-snow', requiresAny: V, text: 'In winter, cooled lava drifts down like black, crunchy snow.',
     log: 'The black snow falls. You build a black snowman. He looks very serious.' },

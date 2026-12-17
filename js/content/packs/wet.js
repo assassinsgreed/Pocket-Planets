@@ -156,7 +156,7 @@ export const WET = {
   ],
   life: [
     { id: 'lo-lanterns', requiresAny: O, tags: ['aquatic'], danger: 'harsh', window: [100, 300], counters: ['allies'],
-      text: 'Fish dangle lanterns above the waves to lure moths. It works on colonists too.',
+      text: 'Fish dangle lanterns above the waves to lure moths. It works on surveyors too.',
     omens: ['A little light bobs on the waves at night. You find yourself walking toward it.', 'You wake up knee-deep in the sea, with the lantern light just a few steps away.'], death: 'you followed a lantern.', survive: 'someone always called you back from the water.' },
     { id: 'lo-climbing-kelp', requiresAny: O, tags: ['aquatic', 'plants'], text: 'Kelp grows so tall it breaks the surface and keeps climbing.',
     log: 'You climb a kelp stalk out of the sea. It is slippery but the view is great.' },
@@ -289,8 +289,8 @@ export const WET = {
       text: "You breathed in a seed on day one, and it's been growing ever since.",
     omens: ['You cough up a little green leaf. Funny.', 'There is a flower bud poking out of your ear. It smells lovely.'], death: 'you blossomed.' },
     { id: 'tj-lost-colony', requiresAny: F, tags: ['allies'], lore: '#brightwell', weight: 0.6,
-      text: "A lost Brightwell colony lives in the canopy. They're thrilled to see you.",
-    log: 'A rope ladder drops from the canopy. Lost colonists wave you up and throw you a party.' },
+      text: "A lost Brightwell survey team lives in the canopy. They're thrilled to see you.",
+    log: 'A rope ladder drops from the canopy. Lost surveyors wave you up and throw you a party.' },
     { id: 'tj-tree-door', requiresAny: F, lore: '#tenants', weight: 0.6, text: 'The biggest tree has a Former Tenant door in its trunk.',
     log: 'You knock on the door in the big tree. It does not open, but it feels warm.' },
 

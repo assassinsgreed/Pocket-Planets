@@ -55,7 +55,7 @@ export const LIFE = [
     text: 'The moss sings when it is happy, and it is always happy.',
     log: 'The moss sings a song that sounds like it is about you. It is very complimentary.' },
   { id: 'l-content-figures', danger: 'harsh', window: [250, 355], counters: ['allies'], requires: ['fungal'], lore: '#brightwell', weight: 0.7,
-    text: 'Tall fungal figures stand still in the forest. They were colonists. They seem content.',
+    text: 'Tall fungal figures stand still in the forest. They were surveyors. They seem content.',
     omens: ['You stand still for an hour without noticing. Your boots have grown a soft white fuzz.', 'You feel very calm today. You would like to stand in the forest for a while, with the others.'],
     death: 'you joined them, contentedly.', survive: 'friends pulled you out every time you started to stand still.' },
   { id: 'l-ghost-herds', tags: ['ground'],
