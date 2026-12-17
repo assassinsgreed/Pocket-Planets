@@ -5,13 +5,16 @@ import { startDaily, startEndless, nextEndlessRound, commitPick } from '../game.
 import { createStore } from '../storage.js';
 import { computeStats } from '../stats.js';
 import { shareText, ROMAN } from '../share.js';
-import { localDateKey, dayNumber, msUntilLocalMidnight } from '../date.js';
+import { localDateKey, dayNumber, msUntilLocalMidnight, addDays } from '../date.js';
 import { mountPlanet, setMotion } from '../render/views.js';
 import { startStarfield } from '../render/starfield.js';
 import { CONTENT } from '../content/index.js';
 import { slotForKey, isAdvanceKey, ownsKeys, isTyping } from './keys.js';
 import { explainChips, explainSummary, luckLine } from './explain.js';
 import { helpPages } from './help.js';
+import { openAlbum } from './album.js';
+import { albumEntry } from '../album.js';
+import { generateDay } from '../generator.js';
 
 const $ = sel => document.querySelector(sel);
 const screen = $('#screen');
@@ -187,6 +190,8 @@ function renderPick() {
 
 function doPick(i) {
   const { newLore } = commitPick(current, i, store);
+  // Into the album it goes (once: a reload that re-picks finds it already there).
+  try { store.addToAlbum(albumEntry(current, today)); } catch (e) { console.warn('album: not saved', e); }
   newLore.forEach(id => sessionNewLore.add(id));
   renderJourney(newLore);
 }
@@ -409,6 +414,7 @@ function openCodex() {
   modal.showModal();
 }
 $('#btn-codex').addEventListener('click', openCodex);
+$('#btn-album').addEventListener('click', () => openAlbum(modal, store.album()));
 
 // ── how to play: paged, shown on the first visit and from Help ─────────────
 // The install button appears once the browser offers to install the app.
@@ -478,7 +484,15 @@ if (isLocal && /^[0-3]$/.test(params.get('debugPick') || '') && daily.picked == 
 else if (store.getSetting('mode', 'daily') === 'endless' && store.endless()?.runId === today && !(isLocal && params.has('debugEndless'))) goEndless();
 else if (daily.picked != null) renderReveal(false);
 else renderPick();
-if (isLocal && params.get('debugCodex')) openCodex();
+if (isLocal && params.get('debugAlbum')) {
+  // An empty album gets a dozen past days' planets, so there's something to look at.
+  if (!store.album().length) for (let d = 12; d >= 1; d--) {
+    const key = addDays(today, -d);
+    const round = { mode: d % 3 ? 'daily' : 'endless', round: d % 5, planets: generateDay(key), picked: d % 4 };
+    store.addToAlbum(albumEntry(round, key));
+  }
+  openAlbum(modal, store.album());
+} else if (isLocal && params.get('debugCodex')) openCodex();
 else if (isLocal && (params.has('debugPick') || params.has('debugEndless'))) { /* dev shortcuts skip the welcome */ }
 else if (isLocal && params.get('debugWelcome')) openHelp(+params.get('debugWelcome') - 1 || 0, { first: true });
 else if (!store.getSetting('welcomed', false)) openHelp(0, { first: true });

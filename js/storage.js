@@ -1,6 +1,13 @@
 // Browser persistence with graceful fallback: private mode, quota errors or corrupt
 // JSON must never stop the game from being played.
-const KEYS = { history: 'pp.history', codex: 'pp.codex', settings: 'pp.settings', endless: 'pp.endless' };
+const KEYS = { history: 'pp.history', codex: 'pp.codex', settings: 'pp.settings', endless: 'pp.endless', album: 'pp.album' };
+/** The most planets the album keeps; the oldest go first. */
+export const ALBUM_CAP = 300;
+
+// An album entry is a snapshot of a planet you lived on (see js/album.js). Only the fields
+// the album draws with are checked; anything else malformed is dropped on read.
+const isEntry = e => e && typeof e === 'object' && typeof e.key === 'string' && typeof e.name === 'string'
+  && e.visual && typeof e.visual === 'object' && typeof e.survived === 'boolean' && Array.isArray(e.log) && Array.isArray(e.facts);
 
 function memoryBackend() {
   const m = new Map();
@@ -34,6 +41,17 @@ export function createStore(backend = defaultBackend()) {
     try { store.setItem(key, raw); } catch { fallback(); store.setItem(key, raw); }
   };
   const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
+  // The album is big and optional: a write it can't fit (quota) must not switch the whole
+  // store over to memory, so it gets its own attempt and, failing that, lives in memory.
+  let albumMemory = null;
+  const writeAlbum = list => {
+    for (let keep = list.length; ; keep = Math.floor(keep / 2)) {
+      try { store.setItem(KEYS.album, JSON.stringify(list.slice(0, keep))); albumMemory = null; return keep; }
+      catch { if (keep <= 1) break; }
+    }
+    albumMemory = list;
+    return 0;
+  };
 
   return {
     history: () => read(KEYS.history, isObj, () => ({})),
@@ -61,6 +79,20 @@ export function createStore(backend = defaultBackend()) {
     },
     saveEndless(run) {
       write(KEYS.endless, { runId: run.runId, round: run.round, tally: { ...run.tally }, picked: run.picked });
+    },
+    /** Planets you lived on, newest first. */
+    album() {
+      if (albumMemory) return albumMemory.slice();
+      const list = read(KEYS.album, Array.isArray, () => []);
+      return list.filter(isEntry);
+    },
+    /** Adds a snapshot (once per planet key) at the front, keeping at most `cap`. */
+    addToAlbum(entry, cap = ALBUM_CAP) {
+      if (!isEntry(entry)) return false;
+      const list = this.album();
+      if (list.some(e => e.key === entry.key)) return false;
+      writeAlbum([entry, ...list].slice(0, cap));
+      return true;
     },
     getSetting(name, dflt) {
       const s = read(KEYS.settings, isObj, () => ({}));

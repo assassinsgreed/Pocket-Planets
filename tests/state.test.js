@@ -93,3 +93,65 @@ test('share: loss text', () => {
   assertEq(shareText({ dayNo: 7, slot: 3, survived: false, deathDay: 147, streak: 0, rate: 50, url: 'u' }),
     'Pocket Planets #7 🪐\nPicked IV → ❌ died on day 147\nStreak 0 · 50% overall\nu');
 });
+
+import { ALBUM_CAP } from '../js/storage.js';
+import { albumEntry, fmtDate, entryWhen } from '../js/album.js';
+import { generateDay } from '../js/generator.js';
+
+const entry = (key, extra = {}) => ({ key, name: `P ${key}`, visual: { seed: 1 }, survived: true, log: [], facts: [], ...extra });
+test('album: newest first, once per planet', () => {
+  const s = createStore(memBackend());
+  assert(s.addToAlbum(entry('a')));
+  assert(s.addToAlbum(entry('b')));
+  assertEq(s.addToAlbum(entry('a')), false);
+  assertEq(s.album().map(e => e.key), ['b', 'a']);
+});
+test('album: capped, dropping the oldest', () => {
+  const s = createStore(memBackend());
+  for (let i = 0; i < 7; i++) s.addToAlbum(entry(`k${i}`), 5);
+  assertEq(s.album().map(e => e.key), ['k6', 'k5', 'k4', 'k3', 'k2']);
+  assert(ALBUM_CAP >= 100);
+});
+test('album: corrupt storage reads as empty, bad entries are dropped', () => {
+  assertEq(createStore(memBackend({ 'pp.album': '{nope' })).album(), []);
+  assertEq(createStore(memBackend({ 'pp.album': '{"a":1}' })).album(), []);
+  const mixed = JSON.stringify([entry('ok'), { key: 'x' }, null, 7, entry('bad', { log: 'no' })]);
+  const s = createStore(memBackend({ 'pp.album': mixed }));
+  assertEq(s.album().map(e => e.key), ['ok']);
+  assert(s.addToAlbum(entry('new')));
+  assertEq(s.album().map(e => e.key), ['new', 'ok']);
+});
+test('album: a full backend never breaks the history', () => {
+  const b = memBackend();
+  const set = b.setItem;
+  b.setItem = (k, v) => { if (k === 'pp.album' && String(v).length > 200) throw new Error('QuotaExceeded'); set(k, v); };
+  const s = createStore(b);
+  s.recordPlay('2026-12-16', { slot: 1, survived: true, deathDay: null });
+  for (let i = 0; i < 6; i++) assert(s.addToAlbum(entry(`k${i}`)));
+  assertEq(s.history()['2026-12-16'].slot, 1);
+  assertEq(s.album()[0].key, 'k5');
+  assert(s.recordPlay('2026-12-17', { slot: 2, survived: false, deathDay: 9 }));
+  assertEq(createStore(b).history()['2026-12-17'].slot, 2, 'history still persisted');
+});
+test('album: a throwing backend still keeps the album in memory', () => {
+  const s = createStore(throwingBackend);
+  assert(s.addToAlbum(entry('a')));
+  assertEq(s.album().map(e => e.key), ['a']);
+});
+test('album: a snapshot holds what the album shows, and stores', () => {
+  const planets = generateDay('2026-12-16');
+  const e = albumEntry({ mode: 'endless', round: 2, planets, picked: 3 }, '2026-12-16');
+  const p = planets[3];
+  assertEq([e.key, e.name, e.slot, e.survived, e.day, e.mode, e.round], [p.key, p.name, 3, p.fate.survived, p.fate.day, 'endless', 2]);
+  assertEq(e.log.length, p.fate.log.length);
+  assertEq(e.facts.length, p.lines.length);
+  assertEq(e.visual, p.visual);
+  const s = createStore(memBackend());
+  assert(s.addToAlbum(e));
+  assertEq(JSON.stringify(s.album()[0]), JSON.stringify(e));
+});
+test('album: dates read like the game', () => {
+  assertEq(fmtDate('2026-12-07'), '7 DEC 2026');
+  assertEq(entryWhen({ mode: 'daily', date: '2027-01-02' }), '2 JAN 2027');
+  assertEq(entryWhen({ mode: 'endless', date: '2027-01-02', round: 0 }), 'ENDLESS · 2 JAN 2027 · ROUND 1');
+});

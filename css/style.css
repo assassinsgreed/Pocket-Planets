@@ -225,6 +225,28 @@ dialog .actions { display: flex; gap: 10px; justify-content: flex-end; margin-to
 .help-dots button[aria-selected="true"] { background: var(--gold); border-color: #ffdf80 #2a1a00 #2a1a00 #ffdf80; }
 .help-extra { margin-top: 10px; }
 button.linkish { background: none; border: none; color: var(--dim); padding: 6px 4px; text-decoration: underline; text-underline-offset: 3px; }
+/* album */
+.album-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.album-tile { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 6px; text-transform: none; font-family: 'VT323', monospace; font-size: 19px; min-width: 0; }
+.album-tile canvas { width: 64px; height: 64px; image-rendering: pixelated; }
+.album-tile .n { font-family: 'PressStart', monospace; font-size: 10px; color: var(--gold); line-height: 1.4; text-align: center; overflow-wrap: anywhere; }
+.album-tile .w { color: var(--dim); font-size: 17px; text-align: center; }
+.album-tile .v { font-family: 'PressStart', monospace; font-size: 10px; }
+.album-tile.alive .v { color: var(--good); }
+.album-tile.dead .v { color: var(--bad); }
+.album-entry { display: grid; grid-template-columns: 128px 1fr; gap: 14px; align-items: center; margin-bottom: 12px; }
+.album-entry canvas { width: 128px; height: 128px; image-rendering: pixelated; display: block; }
+.album-entry .name { font-family: 'PressStart', monospace; font-size: 14px; color: var(--gold); line-height: 1.4; margin-bottom: 4px; }
+.album-entry .when { font-family: 'PressStart', monospace; font-size: 10px; color: var(--dim); line-height: 1.5; }
+.album-entry .mod { color: #ff8ad8; margin-top: 4px; }
+.album-entry .verdict-small { font-family: 'PressStart', monospace; font-size: 12px; margin: 8px 0 4px; }
+.album-entry .verdict-small.alive { color: var(--good); }
+.album-entry .verdict-small.dead { color: var(--bad); }
+.album .facts { margin-bottom: 8px; }
+.album .log-head { margin: 14px 0 8px; font-size: 10px; }
+.album .log-head.alive { color: var(--good); }
+.album .log-head.dead { color: var(--bad); }
+.album .log li { grid-template-columns: 92px 1fr; }
 .codex-thread { margin-bottom: 18px; }
 .codex-thread h3 { display: flex; justify-content: space-between; color: var(--gold); }
 .codex-entry { margin: 0 0 10px; padding: 8px 10px; background: #0d0a24; border-left: 3px solid var(--hi); }
@@ -293,6 +315,10 @@ body.fx canvas.planet { filter: blur(0.35px) saturate(1.1); }
   .verdict .big { font-size: 18px; }
   .verdict .line { font-size: 22px; }
   .help .help-page { min-height: 360px; }
+  .album-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .album-entry { grid-template-columns: 96px 1fr; }
+  .album-entry canvas { width: 96px; height: 96px; }
+  .album .log li { grid-template-columns: 1fr; }
   .help-nav button:not(.help-dots button) { padding: 8px 8px; }
   /* the dots stay tappable: each is a 24px target with a small square drawn in it */
   .help-nav { flex-wrap: wrap; }
