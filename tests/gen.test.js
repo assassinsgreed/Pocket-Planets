@@ -617,3 +617,10 @@ test('fate.explain: an aggravated danger names what made it worse', () => {
   assertEq(f.explain.killedBy, 'h');
   assertEq(f.explain.worsened, [{ danger: 'h', by: 'w' }]);
 });
+test('forest content stays off gas giants unless it flies or is weather', () => {
+  const F = ['forest', 'swamp', 'garden', 'plants'];
+  const forest = f => [...(f.requiresAny || []), ...(f.requires || [])].some(t => F.includes(t));
+  const aloft = f => (f.tags || []).some(t => t === 'airborne' || t === 'weather');
+  for (const d of days) for (const p of d) if (p.tags.includes('gas'))
+    for (const id of p.fragments) { const f = fragById.get(id); assert(!forest(f) || aloft(f), `${p.key}: ${id} on a gas world`); }
+});

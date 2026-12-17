@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs tests.html in headless Edge/Chrome against a local static server.
-# Usage: scripts/test.sh [only]   (only = core|gen|balance|state|render|game|ui)
+# Usage: scripts/test.sh [only]   (only = core|gen|balance|state|render|game|themes|ui)
 cd "$(dirname "$0")/.." || exit 2
 # A free port by default, so a server left running elsewhere (another checkout, say)
 # can never answer in place of this one.

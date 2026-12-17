@@ -2,7 +2,7 @@ import { test, assert, assertEq } from './harness.js';
 import { bodyScale, buildTextures, PATTERNS } from '../js/render/texture.js';
 import { hashString } from '../js/rng.js';
 import { CONTENT } from '../js/content/index.js';
-import { FEATURES, PAINTED, PROPS, MAX_TRIS, propModels, featureLevels } from '../js/render/features.js';
+import { FEATURES, PAINTED, PROPS, STILL, MAX_TRIS, propModels, featureLevels } from '../js/render/features.js';
 
 const vis = (o = {}) => ({ seed: 1234, palette: ['#102030', '#405060', '#a0b0c0'], pattern: 'continents', ...o });
 
@@ -79,7 +79,7 @@ test('features: props stay near the surface and inside the frame, and moving one
       // Drawn at 0.85 x up to 1.15 body scale; the view is 1.6 tall from the centre.
       assert(r > 0.85 && r * 0.85 * 1.15 < 1.5, `${name}: vertex at radius ${r.toFixed(2)}`);
     }
-    if (name !== 'towers') assert(JSON.stringify(propModels(v, 0)) !== JSON.stringify(propModels(v, 5)), `${name} is still`);
+    if (!STILL.includes(name)) assert(JSON.stringify(propModels(v, 0)) !== JSON.stringify(propModels(v, 5)), `${name} is still`);
   }
 });
 test('features: every prop is a low-poly model of at most MAX_TRIS triangles, with unit face normals', () => {

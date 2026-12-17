@@ -142,3 +142,8 @@ test('audio: every sound is short, bounded and bit-crushed', () => {
   assertEq(synth('nope'), null);
   assertEq([...synth('death')].join(), [...synth('death')].join(), 'deterministic');
 });
+test('codex goals: the frontier thread points at its new worlds', () => {
+  const g = codexGoals(CONTENT, []).find(x => x.thread === 'before');
+  assert(g, 'thread present');
+  assert(/Look on /.test(g.hint), g.hint);
+});

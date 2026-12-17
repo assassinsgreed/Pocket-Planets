@@ -15,10 +15,10 @@ const THEMES = [
   ['tenants', ['tenants'], 'terraced Tenant worlds'],
   ['outpost', ['outpost'], 'Brightwell outposts'],
   ['ink', ['ink'], 'ink seas'],
-  ['tech', ['tech'], 'machine worlds'],
+  ['tech', ['tech', 'machine'], 'machine worlds'],
   ['ruins', ['ruins'], 'ruined worlds'],
   ['wreck', ['wreck'], 'wreck fields'],
-  ['time', ['time'], 'worlds where time slips'],
+  ['time', ['time', 'temporal'], 'worlds where time slips'],
 ];
 const KINDS = { worlds: 'world', skies: 'sky', quirks: 'quirk', life: 'life', twists: 'twist' };
 const KIND_HINT = {

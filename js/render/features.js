@@ -9,7 +9,9 @@
 import { hashString } from '../rng.js';
 
 export const PAINTED = ['crack', 'sinkhole', 'lights', 'webs'];
-export const PROPS = ['towers', 'spider', 'walker', 'flyer'];
+export const PROPS = ['towers', 'spider', 'walker', 'flyer', 'wreck'];
+// Props that stand still: everything else moves along its path.
+export const STILL = ['towers', 'wreck'];
 export const FEATURES = [...PAINTED, ...PROPS];
 
 // name -> 'hint' | 'full'. Any non-secret source makes it full.
@@ -220,6 +222,27 @@ function towers(visual, level) {
   return m;
 }
 
+// A crashed ship, nose down in the ground. The hint is its tail fin and a stub of hull
+// sticking out of the dust. Full: about 50 triangles; hint: about 14.
+function wreck(visual, level) {
+  const r = featureRng(visual, 'wreck');
+  const centre = randomDir(r, 0.55), side = perp(centre), a = r() * Math.PI * 2;
+  const m = frame(centre, add(mul(side, Math.cos(a)), mul(cross(centre, side), Math.sin(a))), 1.6);
+  if (level === 'hint') {
+    m.lathe([0, -0.01, 0.03], [0, 0.07, -0.05], [[0, 0.035], [1, 0.028]], 4, { open: 'a', roll: Math.PI / 4 });
+    m.fin([[0, 0.05, -0.03], [0, 0.13, -0.08], [0, 0.07, -0.075]], [1, 0, 0]);
+    return m;
+  }
+  // Hull: tail up off the ground, nose buried.
+  m.lathe([0, 0.13, -0.17], [0, -0.02, 0.13], [[0, 0.035], [0.2, 0.055], [0.7, 0.05], [1, 0]], 5);
+  m.fin([[0, 0.15, -0.13], [0, 0.24, -0.2], [0, 0.16, -0.19]], [1, 0, 0]);                 // tail fin
+  m.fin([[0.04, 0.09, -0.06], [0.2, 0.05, -0.13], [0.05, 0.1, -0.14]], [0, 1, 0]);        // wing
+  m.fin([[-0.04, 0.09, -0.06], [-0.09, 0.08, -0.09], [-0.05, 0.1, -0.13]], [0, 1, 0]);    // snapped wing
+  m.lathe([-0.13, -0.005, 0.07], [-0.13, 0.035, 0.08], [[0, 0.022], [1, 0.017]], 4, { open: 'a' }); // debris
+  m.lathe([0.1, -0.005, 0.1], [0.1, 0.025, 0.1], [[0, 0.018], [1, 0.012]], 4, { open: 'a' });       // debris
+  return m;
+}
+
 // Every prop model for this planet at time t, in planet-local space:
 // [{ name, tris, outline }], tris as { a, b, c, n }.
 export function propModels(visual, t, revealed = false, { split = true } = {}) {
@@ -230,6 +253,7 @@ export function propModels(visual, t, revealed = false, { split = true } = {}) {
   if (lv.spider) addModel('spider', spider(visual, t));
   if (lv.walker) addModel('walker', walker(visual, t));
   if (lv.flyer) addModel('flyer', flyer(visual, t));
+  if (lv.wreck) addModel('wreck', wreck(visual, lv.wreck));
   // On a split planet each model moves with the half it stands on.
   if (split && lv.crack === 'full' && out.length) {
     const N = crackNormal(visual);
