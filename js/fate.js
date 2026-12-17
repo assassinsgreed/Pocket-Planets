@@ -131,15 +131,43 @@ const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 // Lowercases a sentence's first letter for "Day N: ...", leaving names alone.
 const uncap = s => /^(Brightwell|PIP|SunnyDome|NutriLoaf|[A-Z]{2})/.test(s) || !/^[A-Z][a-z]/.test(s) ? s : s.charAt(0).toLowerCase() + s.slice(1);
 
+// The dangers that decide a year: a twist that saves or dooms outright, then uncountered
+// lethal (or aggravated harsh) and harsh fragments in the order they strike. No
+// randomness, so PIP can use it too.
+function threats(fragments, tags) {
+  const byStart = (a, b) => windowOf(a)[0] - windowOf(b)[0];
+  // An aggravated harsh danger is as deadly as a lethal one.
+  const worse = f => f.danger === 'harsh' && aggravation(f, fragments);
+  return {
+    saver: fragments.find(f => f.saves) || null,
+    doomer: fragments.find(f => f.dooms) || null,
+    lethal: fragments.filter(f => (f.danger === 'lethal' || worse(f)) && !neutralised(f, tags)).sort(byStart),
+    harsh: fragments.filter(f => f.danger === 'harsh' && !worse(f) && !neutralised(f, tags)).sort(byStart),
+  };
+}
+
+/**
+ * How a year on these fragments looks without rolling any dice: 'safe', 'risky' (one
+ * uncountered harsh danger, survived unless the risk roll goes against you) or 'deadly'.
+ */
+export function assessFate(fragments, tags) {
+  const t = threats(fragments, tags);
+  if (t.saver) return 'safe';
+  if (t.doomer || t.lethal.length || t.harsh.length >= 2) return 'deadly';
+  return t.harsh.length ? 'risky' : 'safe';
+}
+
 /**
  * @param {object[]} fragments fragment records in reveal order
  * @param {string[]} tags all tags on the planet
  * @param {object} rng seeded rng
- * @param {object} [ctx] template context (e.g. { name })
+ * @param {object} [ctx] template context (e.g. { name, stars })
  * @param {{harshRisk?: number, twistId?: string, hiddenIds?: string[]}} [opts] harshRisk: chance that a lone
  *   uncountered harsh fragment still kills; twistId: the planet's twist, whose diary line always appears;
  *   hiddenIds: harmless facts left off the pick card, which the diary reveals first
- * @returns {{survived: boolean, day: number, line: string, causeId: string|null, log: {day: number, text: string, tone: string}[]}}
+ * @returns {{survived: boolean, day: number, line: string, causeId: string|null,
+ *   log: {day: number, text: string, tone: string}[],
+ *   explain: {killedBy: string|null, worsened: {danger: string, by: string}[], saved: {danger: string, by: string|null}[], luck: 'lucky'|'unlucky'|null}}}
  */
 export function evaluateFate(fragments, tags, rng, ctx = {}, opts = {}) {
   const outcome = decide(fragments, tags, rng, ctx, opts);
@@ -149,31 +177,51 @@ export function evaluateFate(fragments, tags, rng, ctx = {}, opts = {}) {
   return outcome;
 }
 
-function decide(fragments, tags, rng, ctx, { harshRisk = 0 } = {}) {
+// The fragment that provides a countered danger's counter tag. One shown on the pick
+// card is preferred to the hidden twist (or a hidden quirk); null when no fragment has the tag.
+function counterSource(f, fragments, hidden) {
+  const gives = fragments.filter(g => g !== f && (g.tags || []).some(t => f.counters.includes(t)));
+  const shown = gives.find(g => !hidden.includes(g.id));
+  return (shown || gives[0] || { id: null }).id;
+}
+
+function decide(fragments, tags, rng, ctx, { harshRisk = 0, twistId = null, hiddenIds = [] } = {}) {
   const fill = (text, f) => fillTemplate(text, rng, ctx, f);
+  // Why the year went the way it did, in fragment ids. Bookkeeping only: it draws no
+  // random numbers, so the outcome is the same with or without it.
+  const { saver, doomer, lethal, harsh } = threats(fragments, tags);
+  const hidden = [twistId, ...hiddenIds];
+  const explain = {
+    killedBy: null,
+    worsened: lethal.filter(f => f.danger === 'harsh').map(f => ({ danger: f.id, by: aggravation(f, fragments).by.id })),
+    saved: fragments.filter(f => f.danger && neutralised(f, tags)).map(f => ({ danger: f.id, by: counterSource(f, fragments, hidden) })),
+    luck: null,
+  };
   const die = f => {
     const [a, b] = windowOf(f);
     const day = rng.int(a, b);
     const text = fill(f.death || 'it did not go well.', f);
-    return { survived: false, day, line: `Day ${day}: ${text}`, causeId: f.id, endText: text };
+    explain.killedBy = f.id;
+    return { survived: false, day, line: `Day ${day}: ${text}`, causeId: f.id, endText: text, explain };
   };
   // endFragment: the fragment whose survive line closes the year, so the diary can set it up.
-  const live = (text, f = null) => ({ survived: true, day: 365, line: `Day 365: ${text}`, causeId: null, endText: text, endFragment: f });
+  const live = (text, f = null) => ({ survived: true, day: 365, line: `Day 365: ${text}`, causeId: null, endText: text, endFragment: f, explain });
 
-  const saver = fragments.find(f => f.saves);
-  if (saver) return live(fill(saver.survive || rng.pick(GENERIC_SURVIVE), saver), saver.survive ? saver : null);
-  const doomer = fragments.find(f => f.dooms);
+  if (saver) {
+    for (const f of [doomer, ...lethal, ...harsh]) if (f && f !== saver) explain.saved.push({ danger: f.id, by: saver.id });
+    return live(fill(saver.survive || rng.pick(GENERIC_SURVIVE), saver), saver.survive ? saver : null);
+  }
   if (doomer) return die(doomer);
 
-  const byStart = (a, b) => windowOf(a)[0] - windowOf(b)[0];
-  // An aggravated harsh danger is as deadly as a lethal one.
-  const worse = f => f.danger === 'harsh' && aggravation(f, fragments);
-  const lethal = fragments.filter(f => (f.danger === 'lethal' || worse(f)) && !neutralised(f, tags)).sort(byStart);
   if (lethal.length) return die(lethal[0]);
-  const harsh = fragments.filter(f => f.danger === 'harsh' && !worse(f) && !neutralised(f, tags)).sort(byStart);
-  if (harsh.length >= 2) return die(harsh[1]);
+  if (harsh.length >= 2) {
+    // Two harsh dangers: the later one kills, and the others wore you down for it.
+    explain.worsened.push(...harsh.filter(f => f !== harsh[1]).map(f => ({ danger: harsh[1].id, by: f.id })));
+    return die(harsh[1]);
+  }
   const riskRoll = rng.next();
-  if (harsh.length === 1 && riskRoll < harshRisk) return die(harsh[0]);
+  if (harsh.length === 1 && riskRoll < harshRisk) { explain.luck = 'unlucky'; return die(harsh[0]); }
+  if (harsh.length === 1 && harshRisk > 0) explain.luck = 'lucky';
 
   const candidates = [
     ...harsh.filter(f => f.survive),
