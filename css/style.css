@@ -306,7 +306,7 @@ body.fx canvas.planet { filter: blur(0.35px) saturate(1.1); }
   header.top { gap: 10px; }
   header.top > div { min-width: 0; }
   header.top nav { width: 100%; gap: 4px; flex-wrap: nowrap; }
-  header.top nav button { flex: 1 1 auto; padding: 8px 4px; }
+  header.top nav button { flex: 1 1 auto; padding: 8px 3px; white-space: nowrap; }
   /* the diary's Next button stays on screen as the log grows */
   .journey .actions {
     position: sticky; bottom: 0; z-index: 2;
@@ -339,3 +339,11 @@ body.fx canvas.planet { filter: blur(0.35px) saturate(1.1); }
 @media (prefers-reduced-motion: reduce) {
   body.fx .fuzz::after, .planet-card.cursor::before, .journey .log li, .journey .verdict .big { animation: none; }
 }
+
+/* the sound toggle: a pixel icon instead of a label */
+header.top nav button.icon { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; }
+header.top nav button.icon svg { display: block; }
+header.top nav button.icon.off-by-fx { opacity: 0.6; }
+@media (max-width: 720px) { header.top nav button.icon { flex: 0 0 44px; padding: 8px 0; } }
+/* phones narrower than the 412px baseline: let the nav take a second row rather than overflow */
+@media (max-width: 400px) { header.top nav { flex-wrap: wrap; } }

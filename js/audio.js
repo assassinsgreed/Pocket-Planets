@@ -70,12 +70,12 @@ export function setSound(on) {
   (enabled ? ctx.resume() : ctx.suspend()).catch(() => {});
 }
 
-/** Plays a sound by name, if sound is on and audio has started. */
+/** Plays a sound by name, if sound is on and audio has started. Returns whether it played. */
 export function play(name) {
-  if (!enabled || !ctx || ctx.state === 'closed' || !SOUNDS[name]) return;
+  if (!enabled || !ctx || ctx.state === 'closed' || !SOUNDS[name]) return false;
   if (name === 'blip') {   // the typewriter's tick: quiet and throttled
     const now = performance.now();
-    if (now - lastBlip < 60) return;
+    if (now - lastBlip < 60) return false;
     lastBlip = now;
   }
   try {
@@ -92,5 +92,6 @@ export function play(name) {
     gain.gain.value = GAIN[name];
     src.connect(gain).connect(ctx.destination);
     src.start();
-  } catch { /* audio is a garnish: never let it break the game */ }
+    return true;
+  } catch { return false; /* audio is a garnish: never let it break the game */ }
 }

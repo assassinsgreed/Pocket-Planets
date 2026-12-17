@@ -72,7 +72,7 @@ export function helpPages() {
         h('p', {}, 'Lore from all four of the day\'s planets fills your ', b('Codex'), ', whichever you picked. Each story unlocks in order, and the Codex hints at where its next entry turns up.'),
         h('p', {}, 'Every planet you live on, daily or endless, goes into your ', b('Album'), ' with its diary.'),
         h('p', {}, 'Want more after your daily pick? Play ', b('Endless'), ': round after round of new planets, the same sequence for everyone that day. ',
-          'Turning ', b('FX'), ' off stops the motion, the CRT fuzz and the sound.'),
+          'Turning ', b('FX'), ' off stops the motion, the CRT fuzz and the sound. The note button mutes just the sound.'),
       ],
     },
   ];

@@ -58,12 +58,35 @@ function applyFx() {
   document.body.classList.toggle('fx', fx);
   setMotion(fx);
   setTypewriter(fx);
-  setSound(fx);
   const b = $('#btn-fx');
   b.textContent = `FX: ${fx ? 'On' : 'Off'}`;
   b.setAttribute('aria-pressed', String(fx));
+  applySound();
 }
 $('#btn-fx').addEventListener('click', () => { fx = !fx; store.setSetting('fx', fx); applyFx(); });
+
+// ── sound toggle: its own mute, but FX off silences everything too ─────────
+let soundOn = store.getSetting('sound', true);
+// 12×12 pixel icons, drawn as crisp rects: two beamed notes, and the same notes struck through.
+const px = rects => rects.map(([x, y, w, hh]) => `<rect x="${x}" y="${y}" width="${w}" height="${hh}"/>`).join('');
+const NOTES = px([[4, 1, 7, 2], [4, 3, 1, 6], [10, 3, 1, 5], [1, 8, 4, 2], [2, 10, 2, 1], [7, 7, 4, 2], [8, 9, 2, 1]]);
+const STRIKE = px([[0, 0, 2, 1], [1, 1, 2, 1], [2, 2, 2, 1], [3, 3, 2, 1], [4, 4, 2, 1], [5, 5, 2, 1], [6, 6, 2, 1], [7, 7, 2, 1], [8, 8, 2, 1], [9, 9, 2, 1], [10, 10, 2, 1], [11, 11, 1, 1]]);
+const icon = muted => `<svg viewBox="0 0 12 12" width="18" height="18" shape-rendering="crispEdges" aria-hidden="true">`
+  + `<g fill="currentColor"${muted ? ' opacity="0.45"' : ''}>${NOTES}</g>${muted ? `<g fill="var(--bad)">${STRIKE}</g>` : ''}</svg>`;
+function applySound() {
+  const on = fx && soundOn;
+  setSound(on);
+  const b = $('#btn-sound');
+  b.innerHTML = icon(!on);
+  b.setAttribute('aria-pressed', String(soundOn));
+  b.classList.toggle('off-by-fx', !fx);
+  b.title = !fx ? 'Sound is off while FX is off' : soundOn ? 'Sound: on' : 'Sound: muted';
+  b.setAttribute('aria-label', b.title);
+}
+$('#btn-sound').addEventListener('click', () => {
+  if (!fx) { toast('Turn FX on to hear sound.'); return; }
+  soundOn = !soundOn; store.setSetting('sound', soundOn); applySound();
+});
 
 // ── helpers ────────────────────────────────────────────────────────────────
 // revealed: draw secret story features in full (only once the year is over).
@@ -133,7 +156,12 @@ function renderPick() {
   screen.append(h('p', { class: 'intro' },
     h('b', {}, 'Brightwell Interstellar thanks you for your service!'), ' Pick a planet. Survive a year. Tell us if it\'s livable.'));
   const banner = modifierBanner(current);
-  if (banner) { screen.append(banner); play('modifier'); }
+  if (banner) {
+    screen.append(banner);
+    // The alert sounds once a day, not on every visit to a pick screen (or every endless round).
+    // Only marked heard if it played: on a fresh load, audio can't start before the first tap.
+    if (store.getSetting('modifierHeard', null) !== today && play('modifier')) store.setSetting('modifierHeard', today);
+  }
   const grid = h('div', { class: 'grid', role: 'group', 'aria-label': 'Choose a planet' });
   let cursor = 0;
   const cards = current.planets.map((p, i) => {

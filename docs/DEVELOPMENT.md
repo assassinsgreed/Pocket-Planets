@@ -65,7 +65,8 @@ hints), `js/sharecard.js` (the share PNG), `js/audio.js` (sound).
   fragment's `requires`) and kinds of the fragments linked to a thread. A new
   theme tag needs a phrase in `THEMES` in `js/codex.js` to be named.
 - **Sound** is synthesised at 11 kHz and crushed to 4 bits. It plays only with
-  FX on, and only after the first press or key.
+  FX on and the note button not muted (setting `sound`), and only after the first
+  press or key. The modifier alert sounds once a day (setting `modifierHeard`).
 - Storage errors must never stop the game: `js/storage.js` falls back to
   memory, and the album, the largest key, trims itself rather than fail.
 
