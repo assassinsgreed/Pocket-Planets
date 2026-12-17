@@ -226,6 +226,41 @@ keep planets coherent. Run the tests after adding content: they catch
 contradictions, unfilled `{placeholders}`, unreachable lore and balance
 drift.
 
+## Crew poll (Firestore)
+
+After the daily pick, the reveal screen shows how everyone picked today
+(`js/poll.js`, `js/ui/poll.js`). Counts live in Firestore: database
+`pocket-planets-colonists-choice`, one document per day at `polls/<YYYY-MM-DD>`
+with fields `p0`–`p3`. A pick sends one `+1`; each reveal-screen view reads once.
+Nothing retries. Endless mode is never counted.
+
+**It stays free because the project has no billing account.** Never link one.
+On the free plan, Firestore allows 20,000 writes and 50,000 reads a day (reset at
+midnight Pacific). Past that, or offline, the panel says
+"Connection to Brightwell Interstellar lost." and the game carries on.
+
+Setup:
+
+1. **Rules.** Google Cloud console → Firestore → the database → **Security**.
+   The active rule set is read-only: click **Clone rule set**, replace its text
+   with `firestore.rules` from this repo, and publish it so it shows as
+   **Active**. (Firebase console: Firestore Database → **Rules** → paste →
+   Publish.) Do this again whenever `firestore.rules` changes.
+2. **Key.** Firebase console → Project settings → General → Your apps → add a
+   Web app (no hosting). Put its `projectId` and `apiKey` in
+   `js/poll-config.js`. The key is meant to be public; the rules protect the
+   data. While either is empty the poll is off and shows the lost-connection line.
+3. Optional: Google Cloud console → APIs & Services → Credentials: restrict the
+   key to `https://assassinsgreed.github.io/*` and the Cloud Firestore API.
+
+If every request is refused from the start, the named database may not get the
+free quota. Create a `(default)` database in the Firebase console (Build →
+Firestore Database → Create database, production mode), publish the same rules
+there, and set `databaseId: '(default)'` in `js/poll-config.js`.
+
+Local runs never contact Firestore: the panel shows made-up counts. Add
+`?debugPoll=fail` or `?debugPoll=loading` to see the other states.
+
 ## Deploying
 
 Every push to `main` runs `.github/workflows/pages.yml`. It runs the tests,
