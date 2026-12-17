@@ -20,8 +20,9 @@ Debug switches, which only work on `localhost` or `127.0.0.1`:
 | `?debugEndless=1` / `=0..3` | start endless mode (and auto-pick) |
 
 `dev.html?seed=2026-12-16&days=3` shows days of planets with every detail and
-fate visible, which helps when writing content. Add `&soft=1` to see the
-non-WebGL fallback renderer.
+fate visible, which helps when writing content: the day's modifier, danger
+colours, twist clues, PIP's stars and why each planet's year went the way it
+did. Add `&soft=1` to see the non-WebGL fallback renderer.
 
 ## Tests
 
@@ -32,7 +33,8 @@ bash scripts/test.sh gen      # one file: core | gen | balance | state | render 
 
 Or open `tests.html` in a browser. `scripts/shot.sh <page> <out.png> [W,H]`
 takes a headless screenshot. The balance tests simulate 3,000 days and print
-the live metrics (survival %, lore %, top causes of death).
+the live metrics (survival %, PIP top-pick %, lore %, top causes of death),
+then the same for modifier days, and each modifier's survival and PIP top-pick %.
 
 ## How a planet is made
 
@@ -46,6 +48,7 @@ the live metrics (survival %, lore %, top causes of death).
   - `lore.js`: Codex threads and entries, with a short lore bible at the top.
   - `rules.js`: planet-wide theme rules (for example, no aquatic life on lava
     worlds).
+  - `modifiers.js`: daily modifiers (see below).
   - `index.js`: merges everything and holds the tuning settings
     (`loreWeight`, `themeBoost`, `lifeChance`, `twistChance`, `harshRisk`).
 - `js/fate.js` decides survival from the danger fields on each fragment, then
@@ -85,8 +88,52 @@ the live metrics (survival %, lore %, top causes of death).
   After the pick they are listed as FOUND.
 - A world's `story` is told ahead of any other fragment's.
 - `{stars}` in a text is PIP's star rating on the card.
+- `fate.explain` says why, in fragment ids (the same as `lines[i].id`):
+  `killedBy` (or null); `worsened: [{ danger, by }]` (a harsh danger
+  aggravated by another fact; or, with two uncountered harsh dangers, the later
+  one kills and the others made it worse); `saved: [{ danger, by }]` (a danger
+  neutralised by a counter, `by` being the fragment that provides the counter
+  tag, preferring one on the card over the hidden twist; or the twist that
+  `saves`); `luck`: `'lucky'` / `'unlucky'` when a lone harsh danger was
+  survived / killed on the `harshRisk` roll, else null. It is bookkeeping only
+  and draws no random numbers.
 - Keep `text` short (90 characters at most): it is shown on the pick cards.
   Twists are hidden until after the pick and come out in the diary.
+- Each line of the card carries `danger: 'harsh' | 'lethal'` when its fragment
+  is dangerous (`dooms` counts as lethal), whether or not it is countered.
+- A twist's `clue` (90 characters at most) is shown on the card as a line of
+  kind `clue` (id `<twist id>:clue`), just before the hidden twist line. It is
+  something odd you could notice before landing that hints at the twist without
+  naming it. Every twist that can kill (`dooms` or `danger`) must have one; give
+  harmless and saving twists clues too where a good one exists, so a clue is not
+  a death sentence. A clue must fit every planet the twist can land on (mind its
+  `requires`/`excludes`), and should not make the outcome obvious.
+
+### PIP
+
+PIP's stars are not random. PIP surveys geology, not biology: it rates the
+planet as if its lifeform (the LIFE line) were not there, using the same rules
+as the fate (aggravation included) but without dice (`assessFate`). Survivable
+(including a lone harsh danger) is 4–5 stars, deadly is 2–3, and `PIP_NOISE` in
+`js/generator.js` (0.3) flips that many planets the wrong way, seeded per
+planet. The balance tests keep "always pick PIP's top-rated planet" at 52–62%
+of days (the base rate is ~43%): useful, never a win button. Stars are settled
+before any text is filled, so `{stars}` quotes PIP's rating everywhere.
+
+### Daily modifiers
+
+`js/content/modifiers.js`. About 35% of rounds (daily and each endless round,
+seeded by the round's seed key) get one modifier, the same on all four planets
+(`planet.modifier = { id, title, text }`, else null; `dayModifier(seedKey)` in
+`js/generator.js` gives it for any key). A modifier is
+`{ id, title (≤ 24), text (≤ 90), tuning?, weigh? }`: `tuning` overrides the
+settings in `index.js` for that round; `weigh: [{ cats?, tags?, lore?, by }]`
+multiplies the weight of fragments with any of `tags` or a `lore` link in the
+list (in `cats`, default all categories). It is applied to a copy of the
+content, never to `CONTENT`. The text tells the player what changed, in the
+game's voice. The balance tests force each modifier on 200 days: every day
+still has 1–3 survivors, and each modifier keeps survival within 25–60%.
+`generateDay(key, content, { modifier: id | null })` forces one, or none.
 
 ### Adding a fragment
 
@@ -94,6 +141,7 @@ the live metrics (survival %, lore %, top causes of death).
 { id: 'q-unique-id', text: 'One or two sentences. {n} is a seeded number.', n: [2, 9],
   tags: ['what-it-provides-or-is'], requires: ['tag'], requiresAny: ['a', 'b'], excludes: ['tag'],
   danger: 'harsh' | 'lethal', window: [fromDay, toDay], counters: ['caves', 'allies'],
+  clue: 'Twists only: an oddity visible before landing.',          // required on deadly twists
   death: 'lowercase line after "Day N: "', survive: 'lowercase line after "Day 365: "',
   aggravates: { 'tag': 'How that fact makes this worse, a full sentence.' },   // dangers only
   escape: 'How you got through it this time, following omens[0].',          // dangers only
