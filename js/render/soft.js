@@ -1,20 +1,23 @@
 // Fallback renderer when WebGL is unavailable: per-pixel sphere with the same
 // texture, lighting and ordered dithering (no mesh wobble).
 import { buildTextures, bodyScale, hex, TEX_W, TEX_H } from './texture.js';
+import { propParts, propColor, hasProps } from './features.js';
 
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => v / 16 - 0.5);
 const L = (() => { const v = [-0.62, 0.38, 0.68]; const l = Math.hypot(...v); return v.map(x => x / l); })();
 const cache = new Map();
 
-export function renderSoft(planet, t, ctx) {
+export function renderSoft(planet, t, ctx, revealed = false) {
   const size = ctx.canvas.width;
-  let tx = cache.get(planet.key);
-  if (!tx) { tx = buildTextures(planet.visual); cache.set(planet.key, tx); if (cache.size > 40) cache.delete(cache.keys().next().value); }
+  const ck = `${planet.key}|${revealed ? 1 : 0}`;
+  let tx = cache.get(ck);
+  if (!tx) { tx = buildTextures(planet.visual, revealed); cache.set(ck, tx); if (cache.size > 40) cache.delete(cache.keys().next().value); }
   const v = planet.visual;
   const atmo = v.atmo ? hex(v.atmo) : null;
   const img = ctx.createImageData(size, size);
   // 0.4 leaves room for the largest body (x1.15) plus its atmosphere halo.
-  const R = size * 0.4 * bodyScale(v), cx = size / 2, cy = size / 2;
+  const props = hasProps(v);
+  const R = size * 0.4 * bodyScale(v) * (props ? 0.85 : 1), cx = size / 2, cy = size / 2;
   const spin = ((v.seed >>> 0) % 6283) / 1000 + t * (v.spin || 0.2);
   const levels = 22;
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
@@ -47,6 +50,27 @@ export function renderSoft(planet, t, ctx) {
     img.data[i + 1] = Math.floor((col[1] / 255) * levels + 0.5 + dth) / levels * 255;
     img.data[i + 2] = Math.floor((col[2] / 255) * levels + 0.5 + dth) / levels * 255;
     img.data[i + 3] = a;
+  }
+  // Story props as dots along each segment, hidden where the planet is in front.
+  // (The fallback does not draw a split planet apart; the painted fissure shows.)
+  if (props) {
+    const pc = propColor(v).map(c => c * 255), cs = Math.cos(spin), sn = Math.sin(spin);
+    for (const { a, b, w } of propParts(v, t, revealed, { split: false })) {
+      const steps = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) * R) + 1;
+      const half = Math.max(0, Math.round(w * R - 0.5));
+      for (let k = 0; k <= steps; k++) {
+        const f = k / steps, p = [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
+        const sx = p[0] * cs + p[2] * sn, sz = p[2] * cs - p[0] * sn, sy = p[1];
+        if (sz < 0 && sx * sx + sy * sy < 1) continue;
+        const X = Math.round(cx + sx * R), Y = Math.round(cy - sy * R);
+        for (let dy = -half; dy <= half; dy++) for (let dx = -half; dx <= half; dx++) {
+          const x = X + dx, y = Y + dy;
+          if (x < 0 || y < 0 || x >= size || y >= size) continue;
+          const i = (y * size + x) * 4;
+          img.data[i] = pc[0]; img.data[i + 1] = pc[1]; img.data[i + 2] = pc[2]; img.data[i + 3] = 255;
+        }
+      }
+    }
   }
   ctx.putImageData(img, 0, 0);
 }

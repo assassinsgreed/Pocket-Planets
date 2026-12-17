@@ -53,6 +53,32 @@ the live metrics (survival %, lore %, top causes of death).
   lines, warning signs from the killer's `omens`, close calls with other
   dangers (`omens[0]` then `survive`), the twist's `log`, and the final line.
   The diary uses its own random stream, so it never changes who survives.
+- On a fatal year the diary runs calm, then dangerous, then dead: the killer's
+  warnings (and what made it worse) run unbroken from its first warning to the
+  death. Another danger's warning appears only with its outcome (a close call or
+  an aftermath), so no thread is left hanging.
+- A survived year with a story and no closing line of its own ends on the
+  story's last beat.
+- **One wildcard.** A planet keeps at most one quirk that doesn't belong to its
+  theme (no `requires`/`requiresAny`, and no matching `suits`), as long as
+  themed quirks are left that fit. `suits: ['tag']` marks what a fragment goes
+  well with without requiring it: it is weighted up where it fits and down
+  where it doesn't. Skies use it to match their world.
+- A `death` line must name what killed you on its own: it is shown as the
+  verdict, often without the diary.
+- **Facts change the odds.** A danger's `aggravates` maps a tag to a diary line.
+  When another fact on the planet carries that tag, a harsh danger becomes as
+  deadly as a lethal one (a counter still beats it), and the line appears between
+  the killer's warnings. `counters` work as before.
+- **Dangers connect.** A danger you survive with a close call can leave an
+  `aftermath`: a lasting cost that the thing that kills you later finds you
+  carrying. It is shown only on fatal years.
+- **Hidden facts.** The pick card shows every danger and one harmless quirk.
+  Other harmless quirks (ones that no danger on the planet counters or worsens)
+  stay off the card and turn up in the diary as discoveries, from their `log`.
+  After the pick they are listed as FOUND.
+- A world's `story` is told ahead of any other fragment's.
+- `{stars}` in a text is PIP's star rating on the card.
 - Keep `text` short (90 characters at most): it is shown on the pick cards.
   Twists are hidden until after the pick and come out in the diary.
 
@@ -63,10 +89,23 @@ the live metrics (survival %, lore %, top causes of death).
   tags: ['what-it-provides-or-is'], requires: ['tag'], requiresAny: ['a', 'b'], excludes: ['tag'],
   danger: 'harsh' | 'lethal', window: [fromDay, toDay], counters: ['caves', 'allies'],
   death: 'lowercase line after "Day N: "', survive: 'lowercase line after "Day 365: "',
+  aggravates: { 'tag': 'How that fact makes this worse, a full sentence.' },   // dangers only
+  aftermath: 'A lasting cost after a close call, a full sentence.',           // dangers only
+  story: ['Beat one.', 'Beat two.', 'Last beat.'],                            // harmless only, 2–3
   omens: ['First warning sign, a full sentence.', 'A worse one.'],   // required on dangers, 1–3
   log: 'A quiet diary day on this planet, a full sentence.',        // required on worlds and skies
   lore: '#brightwell', visual: { glow: '#ff6a00' } }
 ```
+
+`visual.features` draws the story on the planet: `crack`, `sinkhole`,
+`lights` and `webs` are painted on the surface; `towers`, `spider`, `walker`
+and `flyer` are props standing on it (see `js/render/features.js`). A feature
+from the twist or a hidden quirk shows only a faint hint until the year is
+over. Only tag a fragment whose text the picture agrees with. To review them,
+open `dev.html?feat=spider,towers&revealed=1` (add `secret=1` for the hints).
+
+A hidden quirk's `log` is how the player first learns of it, so write it as a
+discovery: something the surveyor notices, not something they already knew.
 
 Trait tags (`aquatic`, `airborne`, `plants`, `ice`, `snow`, `heat`,
 `weather`, `ground`, `desert`, `tropical`, `day-cycle`) let the theme rules

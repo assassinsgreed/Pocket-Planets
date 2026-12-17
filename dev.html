@@ -14,7 +14,7 @@
 </head>
 <body>
 <div id="err"></div>
-<p>?seed=YYYY-MM-DD &amp; days=N &amp; soft=1</p>
+<p>?seed=YYYY-MM-DD &amp; days=N &amp; soft=1 &amp; revealed=1 &amp; feat=spider,towers (force story features) &amp; secret=1 (forced ones as hints)</p>
 <div id="out"></div>
 <script type="module">
   window.addEventListener('error', e => { document.getElementById('err').textContent += 'ERROR ' + e.message + '\n'; });
@@ -32,12 +32,14 @@
     const row = document.createElement('div'); row.className = 'day';
     out.append(Object.assign(document.createElement('h3'), { textContent: key }), row);
     for (const p of generateDay(key)) {
+      if (q.get('feat')) p.visual.features = q.get('feat').split(',').map(name => ({ name, secret: !!q.get('secret') }));
+      const revealed = !!q.get('revealed');
       const card = document.createElement('div'); card.className = 'card';
       const c = document.createElement('canvas'); card.append(c);
-      if (q.get('soft')) { c.width = c.height = 128; renderSoft(p, 0, c.getContext('2d')); } else mountPlanet(c, p);
-      card.insertAdjacentHTML('beforeend', `<b>${p.name}</b> <small>${p.world} · ${p.visual.pattern}</small>
+      if (q.get('soft')) { c.width = c.height = 128; renderSoft(p, 0, c.getContext('2d'), revealed); } else mountPlanet(c, p, { revealed });
+      card.insertAdjacentHTML('beforeend', `<b>${p.name}</b> <small>${p.world} · ${p.visual.pattern}${p.visual.features.length ? ' · ' + p.visual.features.map(f => f.name + (f.secret ? '?' : '')).join(' ') : ''}</small>
         <div class="${p.fate.survived ? 'alive' : 'dead'}">${p.fate.line}</div>
-        <small>${p.brochure}</small><ul>${p.lines.map(l => `<li><small>[${l.kind}]</small> ${l.text}</li>`).join('')}</ul>
+        <small>${p.brochure}</small><ul>${p.lines.map(l => `<li><small>[${l.hidden ? 'hidden ' : ''}${l.kind}]</small> ${l.text}</li>`).join('')}</ul>
         <ol>${p.fate.log.map(e => `<li class="${e.tone}"><small>${e.day} ${e.tone}</small> ${e.text}</li>`).join('')}</ol>
         <small>${p.stats.tempC}°C · ${p.stats.gravity}g · ${p.stats.dayHours ?? '∞'}h · PIP ${'★'.repeat(p.pip.stars)} "${p.pip.comment}" · lore ${p.loreIds.join(',') || '-'}</small>`);
       row.append(card);

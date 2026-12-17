@@ -108,6 +108,7 @@ header.top nav { display: flex; gap: 8px; flex-wrap: wrap; }
 }
 .facts li::before { content: '■'; position: absolute; left: 0; color: var(--hi); font-size: 13px; top: 2px; }
 .facts li.twist::before { content: '!'; color: var(--gold); font-family: 'PressStart', monospace; font-size: 11px; }
+.facts li.found::before { content: '?'; color: var(--pip); font-family: 'PressStart', monospace; font-size: 11px; }
 .facts .kind { font-family: 'PressStart', monospace; font-size: 8px; color: var(--dim); width: 5ch; /* longest label: QUIRK/TWIST/WORLD */ }
 
 /* ── your year ────────────────────────────────────────────────────────── */
@@ -127,6 +128,9 @@ header.top nav { display: flex; gap: 8px; flex-wrap: wrap; }
 .log li.omen .text { color: #ffe9b0; }
 .log li.close { border-left-color: var(--pip); }
 .log li.twist { border-left-color: #ff8ad8; }
+.log li.found { border-left-color: var(--pip); }
+.log li.worse, .log li.scar { border-left-color: #ff9a4a; }
+.log li.worse .text, .log li.scar .text { color: #ffd2b0; }
 .log li.alive { border-left-color: var(--good); color: var(--good); }
 .log li.dead { border-left-color: var(--bad); color: var(--bad); }
 .log li.alive .day, .log li.dead .day { color: inherit; }

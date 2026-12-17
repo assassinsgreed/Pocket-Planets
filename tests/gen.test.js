@@ -1,6 +1,6 @@
 import { test, assert, assertEq } from './harness.js';
 import { generatePlanet, generateDay } from '../js/generator.js';
-import { evaluateFate } from '../js/fate.js';
+import { evaluateFate, GENERIC_LOG, MAX_GENERIC } from '../js/fate.js';
 import { resolveLoreUnlocks } from '../js/lore.js';
 import { createRng } from '../js/rng.js';
 import { CONTENT } from '../js/content/index.js';
@@ -140,33 +140,40 @@ test('fate: a diary never repeats a line', () => {
   }
 });
 test('fate: generic diary lines are few and land on days they make sense', () => {
+  const filler = new Map(GENERIC_LOG.map(g => [g.text, g]));
+  let seen = 0;
   for (const d of days) for (const p of d) {
-    const texts = p.fate.log.map(e => e.text);
-    const at = t => p.fate.log.find(e => e.text === t);
-    const diary = at('You start a diary. This is it.'), dome = at('You finish building the dome. It is slightly crooked, but it is yours.');
-    assert(!diary || diary.day <= 6, `${p.key}: diary started on day ${diary && diary.day}`);
-    assert(!dome || dome.day <= 30, `${p.key}: dome finished on day ${dome && dome.day}`);
-    assert(texts.filter(t => /^(You (start|finish|run out|name|try|grow|catch|realise|find a rock|walk)|A (supply|quiet)|The water|Brightwell sends)/.test(t)).length <= 3, p.key);
+    const found = p.fate.log.filter(e => filler.has(e.text));
+    seen += found.length;
+    assert(found.length <= MAX_GENERIC, `${p.key}: ${found.length} filler lines`);
+    for (const e of found) {
+      const g = filler.get(e.text);
+      assert(e.day >= (g.from || 2) && e.day <= (g.by || 364), `${p.key}: "${e.text}" on day ${e.day}`);
+      assert(!(g.excludes || []).some(t => p.tags.includes(t)), `${p.key}: "${e.text}" on a ${g.excludes} planet`);
+    }
   }
+  assert(seen > 0, 'no filler lines found at all');
 });
 
 // story beats
 const storyFrag = (id, beats = ['B1 {name}', 'B2', 'B3']) => ({ id, log: `L-${id}`, story: beats });
 const storyEntries = f => f.log.filter(e => e.tone === 'story');
 const ascending = es => es.every((e, i) => i === 0 || e.day > es[i - 1].day);
-test('fate: a story\'s beats appear in order before the last day', () => {
+test('fate: a story\'s beats appear in order, and its last beat closes a year with no ending of its own', () => {
   for (let s = 1; s <= 40; s++) {
     const f = evaluateFate([storyFrag('s')], [], createRng(s), { name: 'Zed' });
     const st = storyEntries(f);
-    assertEq(st.map(e => e.text), ['B1 Zed', 'B2', 'B3'], `seed ${s}`);
+    assertEq(st.map(e => e.text), ['B1 Zed', 'B2'], `seed ${s}`);
     assert(ascending(st) && st.every(e => e.day < 365), `seed ${s}: ${JSON.stringify(st)}`);
+    assertEq(f.log[f.log.length - 1].text, 'B3', `seed ${s}`);
+    assertEq(f.line, 'Day 365: B3', `seed ${s}`);
     assert(!f.log.some(e => e.text === 'L-s'), `seed ${s}: log line shown alongside story`);
   }
 });
 test('fate: only one story per diary', () => {
   for (let s = 1; s <= 40; s++) {
     const f = evaluateFate([storyFrag('a', ['A1', 'A2']), storyFrag('b', ['B1', 'B2'])], [], createRng(s));
-    const st = storyEntries(f).map(e => e.text[0]);
+    const st = [...storyEntries(f), f.log[f.log.length - 1]].map(e => e.text[0]);
     assertEq(st.length, 2, `seed ${s}`);
     assertEq(new Set(st).size, 1, `seed ${s}: ${st}`);
   }
@@ -174,7 +181,8 @@ test('fate: only one story per diary', () => {
 test('fate: a twist with a story shows its beats, not its log', () => {
   for (let s = 1; s <= 40; s++) {
     const f = evaluateFate([storyFrag('t')], [], createRng(s), {}, { twistId: 't' });
-    assertEq(storyEntries(f).length, 3, `seed ${s}`);
+    assertEq(storyEntries(f).length, 2, `seed ${s}`);
+    assertEq(f.log[f.log.length - 1].text, 'B3', `seed ${s}`);
     assert(!f.log.some(e => e.text === 'L-t'), `seed ${s}`);
   }
 });
@@ -283,4 +291,155 @@ test('glass lakes only appear on hard, mineral worlds', () => {
     assert(hard.some(t => p.tags.includes(t)), `${p.key} ${p.name}: glass lakes on ${p.world}`);
   }
   assert(seen > 20, `only ${seen} glass-lake planets sampled`);
+});
+
+// Facts that change the odds: aggravation, aftermath, ordering, hidden quirks.
+const harshA = { id: 'a', danger: 'harsh', window: [100, 200], aggravates: { slick: 'The slick ground makes it worse.' }, omens: ['A1.', 'A2.'], death: 'a.', survive: 'sa.' };
+test('fate: a harsh danger kills when another fact aggravates it', () => {
+  for (let s = 1; s <= 30; s++) {
+    const f = evaluateFate([{ id: 'w', log: 'W.' }, harshA, { id: 'q', tags: ['slick'], log: 'Q.' }], ['slick'], createRng(s));
+    assert(!f.survived, `seed ${s}`); assertEq(f.causeId, 'a');
+    const worse = f.log.find(e => e.tone === 'worse');
+    assert(worse && worse.text === 'The slick ground makes it worse.', `seed ${s}: ${JSON.stringify(f.log)}`);
+    const omens = f.log.filter(e => e.tone === 'omen').map(e => e.day);
+    assert(worse.day < Math.max(...omens), `seed ${s}: worse line after the last warning`);
+  }
+});
+test('fate: a danger is not aggravated by its own tags, and a counter still wins', () => {
+  assert(evaluateFate([{ ...harshA, tags: ['slick'] }], ['slick'], createRng(1)).survived);
+  const countered = { ...harshA, counters: ['caves'] };
+  assert(evaluateFate([countered, { id: 'q', tags: ['slick', 'caves'] }], ['slick', 'caves'], createRng(1)).survived);
+});
+test('fate: on a fatal year nothing comes between the last warning and the death', () => {
+  for (const d of days) for (const p of d) {
+    if (p.fate.survived) continue;
+    const log = p.fate.log, cause = fragById.get(p.fate.causeId);
+    const omens = (cause.omens || []).map(o => o.split('{')[0]);
+    const lastOmen = log.map((e, i) => [e, i]).filter(([e]) => e.tone === 'omen' && omens.some(o => e.text.startsWith(o))).pop();
+    if (!lastOmen) continue;
+    assertEq(lastOmen[1], log.length - 2, `${p.key}: ${log.map(e => `${e.day}:${e.tone}`).join(' ')}`);
+  }
+});
+test('fate: on a fatal year an aftermath replaces the close call, after its warning', () => {
+  const h = { id: 'h', danger: 'harsh', window: [20, 60], omens: ['H.'], survive: 'you ducked.', aftermath: 'The cut never heals.' };
+  const killer = { id: 'k', danger: 'lethal', window: [300, 320], omens: ['K1.', 'K2.'], death: 'k.' };
+  let seen = 0;
+  for (let s = 1; s <= 40; s++) {
+    const f = evaluateFate([h, killer], [], createRng(s));
+    const omen = f.log.find(e => e.text === 'H.'), scar = f.log.find(e => e.tone === 'scar');
+    if (scar) { seen++; assert(omen && omen.day < scar.day && !f.log.some(e => e.tone === 'close'), `seed ${s}`); }
+    assert(!evaluateFate([h], [], createRng(s)).log.some(e => e.tone === 'scar'), `seed ${s}: aftermath on a survived year`);
+  }
+  assert(seen > 30, `aftermath shown on only ${seen}/40`);
+});
+test('fate: hidden facts are revealed in the diary before quiet days', () => {
+  for (let s = 1; s <= 30; s++) {
+    const f = evaluateFate([{ id: 'w', log: 'W.' }, { id: 'h1', log: 'H1.' }, { id: 'h2', log: 'H2.' }], [], createRng(s), {}, { hiddenIds: ['h1', 'h2'] });
+    assertEq(f.log.filter(e => e.tone === 'found').map(e => e.text).sort(), ['H1.', 'H2.'], `seed ${s}`);
+  }
+});
+test('fate: a world with a story tells it ahead of other stories', () => {
+  for (let s = 1; s <= 30; s++) {
+    const f = evaluateFate([storyFrag('w', ['W1', 'W2']), storyFrag('q', ['Q1', 'Q2'])], [], createRng(s));
+    assertEq([...storyEntries(f), f.log[f.log.length - 1]].map(e => e.text), ['W1', 'W2'], `seed ${s}`);
+  }
+});
+test('generated cards: at most one harmless quirk shown, and hidden quirks never matter to a danger', () => {
+  let hiddenSeen = 0;
+  for (const d of days) for (const p of d) {
+    const frs = p.fragments.map(id => fragById.get(id));
+    const dangers = frs.filter(f => f.danger || f.dooms);
+    for (const l of p.lines.filter(l => l.hidden)) {
+      hiddenSeen++;
+      const q = fragById.get(l.id);
+      assertEq(l.kind, 'quirk', p.key);
+      assert(!q.danger && !q.dooms, `${p.key}: hid a danger ${q.id}`);
+      for (const t of q.tags || []) for (const dg of dangers)
+        assert(!(dg.counters || []).includes(t) && !(dg.aggravates && t in dg.aggravates), `${p.key}: hid ${q.id}, which matters to ${dg.id}`);
+    }
+    const shownHarmless = p.lines.filter(l => l.kind === 'quirk' && !l.hidden && !fragById.get(l.id).danger);
+    if (p.lines.some(l => l.hidden)) assertEq(shownHarmless.length >= 1, true, p.key);
+    // Every hidden quirk is revealed in the diary from its log line.
+    const found = p.fate.log.filter(e => e.tone === 'found').length;
+    assertEq(found, p.lines.filter(l => l.hidden).length, `${p.key}: hidden quirks not all revealed`);
+  }
+  assert(hiddenSeen > 500, `only ${hiddenSeen} hidden quirks`);
+});
+test('PIP beacon and drone star counts match the card', () => {
+  let seen = 0;
+  for (const d of days) for (const p of d) for (const l of p.lines) {
+    const m = l.text.match(/given this planet (\d) stars|All gave this planet (\d) stars/);
+    if (m) { seen++; assertEq(+(m[1] || m[2]), p.pip.stars, `${p.key} ${l.id}`); }
+  }
+  assert(seen > 10, `only ${seen} star quotes sampled`);
+});
+test('alien names are pronounceable and rarely numbered', () => {
+  let numbered = 0, n = 0;
+  for (const d of days) for (const p of d) {
+    n++;
+    if (/-\d+$/.test(p.name)) numbered++;
+    if (CONTENT.names.brand.some(b => p.name.startsWith(b))) continue;
+    const nick = new Set(['Port', 'Old', ...CONTENT.names.place, ...Object.values(CONTENT.names.byTag).flat()]);
+    if (p.name.split(' ').some(w => nick.has(w)) || /home$/.test(p.name)) continue;
+    for (const word of p.name.replace(/\(Lot \d+\)|-\d+$/g, '').split(' ').filter(w => w && !CONTENT.names.roman.includes(w) && !CONTENT.names.epithet.includes(w))) {
+      assert(!/[^aeiouy\s]{4,}/i.test(word), `${p.name}: consonant pile-up`);
+      assert(!/(qu|ph|w|v|j|c)$/i.test(word), `${p.name}: awkward ending`);
+    }
+  }
+  assert(numbered / n < 0.12, `${(100 * numbered / n).toFixed(1)}% numbered`);
+});
+
+test('story features: collected from every fragment, secret only from the twist or a hidden quirk', () => {
+  let seen = 0, secret = 0;
+  for (const d of days) for (const p of d) {
+    const want = new Map();
+    for (const id of p.fragments) {
+      const f = fragById.get(id);
+      for (const name of (f && f.visual && f.visual.features) || []) {
+        const hidden = id === p.twist || p.lines.some(l => l.id === id && l.hidden);
+        want.set(name, want.has(name) ? want.get(name) && hidden : hidden);
+      }
+    }
+    assertEq(p.visual.features, [...want].map(([name, s]) => ({ name, secret: s })), p.key);
+    seen += want.size; secret += p.visual.features.filter(f => f.secret).length;
+  }
+  assert(seen > 200 && secret > 0, `features: ${seen} seen, ${secret} secret`);
+});
+
+// Round-two review: an unbroken killer arc, no dangling warnings, one wildcard quirk.
+test('fate: on a fatal year the killer\'s arc runs unbroken from its first warning to the end', () => {
+  for (const d of days) for (const p of d) {
+    if (p.fate.survived) continue;
+    const cause = fragById.get(p.fate.causeId), log = p.fate.log;
+    const starts = (cause.omens || []).map(o => o.split('{')[0]);
+    const first = log.findIndex(e => e.tone === 'omen' && starts.some(o => e.text.startsWith(o)));
+    if (first < 0) continue;
+    const tail = log.slice(first, -1);
+    assert(tail.every(e => e.tone === 'worse' || (e.tone === 'omen' && starts.some(o => e.text.startsWith(o)))),
+      `${p.key}: ${log.map(e => `${e.day}:${e.tone}`).join(' ')}`);
+  }
+});
+test('fate: every warning from a danger that does not end the year pays off', () => {
+  for (const d of days) for (const p of d) {
+    const log = p.fate.log;
+    const cause = p.fate.causeId && fragById.get(p.fate.causeId);
+    const causeOmens = cause ? (cause.omens || []).map(o => o.split('{')[0]) : [];
+    const ender = p.fate.survived && p.fragments.map(id => fragById.get(id)).find(f => f.survive && p.fate.line.endsWith(f.survive.split('{')[0].slice(-20)));
+    for (const [i, e] of log.entries()) {
+      if (e.tone !== 'omen' || causeOmens.some(o => e.text.startsWith(o))) continue;
+      const owner = p.fragments.map(id => fragById.get(id)).find(f => (f.omens || []).some(o => e.text.startsWith(o.split('{')[0])));
+      if (!owner || owner === ender) continue;
+      assert(log.slice(i + 1).some(x => x.tone === 'close' || x.tone === 'scar' || x.tone === 'alive'), `${p.key}: "${e.text}" never pays off`);
+    }
+  }
+});
+test('planets carry at most one wildcard quirk when themed ones fit', () => {
+  const themedFrag = f => !!((f.requires && f.requires.length) || (f.requiresAny && f.requiresAny.length));
+  let two = 0, n = 0;
+  for (const d of days) for (const p of d) {
+    n++;
+    const off = p.quirks.map(id => fragById.get(id)).filter(q => !themedFrag(q) && !(q.suits || []).some(t => p.tags.includes(t)));
+    if (off.length >= 2) two++;
+  }
+  assert(two / n < 0.12, `${(100 * two / n).toFixed(1)}% of planets have 2+ wildcard quirks`);
 });

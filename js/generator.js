@@ -29,10 +29,17 @@ function compatible(f, tags, chosen, rules = []) {
 // Fragments written for a specific theme (requires/requiresAny) get a weight boost
 // when they fit, so a volcanic world tends to collect volcanic details.
 const themed = f => !!((f.requires && f.requires.length) || (f.requiresAny && f.requiresAny.length));
+// `suits` lists the planet tags a fragment goes well with, without requiring them.
+const suited = (f, tags) => !!(f.suits && f.suits.some(t => has(tags, t)));
+// A fragment belongs on this planet when it was written for its theme or suits it.
+const belongs = (f, tags) => themed(f) || suited(f, tags);
+// A fragment that names what it suits, on a planet it doesn't suit, is a poor fit.
+const MISFIT = 0.3;
 
 function choose(rng, pool, tags, chosen, extraFilter, { loreWeight = 1, themeBoost = 1, rules = [] } = {}) {
   const ok = pool.filter(f => !chosen.includes(f) && extraFilter(f) && compatible(f, tags, chosen, rules));
-  return rng.weighted(ok, f => (f.weight ?? 1) * (f.lore ? loreWeight : 1) * (themed(f) ? themeBoost : 1));
+  const fit = f => (belongs(f, tags) ? themeBoost : f.suits ? MISFIT : 1);
+  return rng.weighted(ok, f => (f.weight ?? 1) * (f.lore ? loreWeight : 1) * fit(f));
 }
 
 function round1(x) { return Math.round(x * 10) / 10; }
@@ -50,10 +57,15 @@ export function generatePlanet(seedKey, slot, { reroll = 0, excludeWorlds = [] }
   const world = add(pick(content.worlds, f => !excludeWorlds.includes(f.id)));
   const sky = add(pick(content.skies));
   const quirkCount = pickRng.int(2, 3);
+  // One wildcard: after one quirk that doesn't belong to the planet's theme, the rest
+  // must belong, as long as any that fit are left.
   const quirks = [];
+  let wild = false;
   for (let i = 0; i < quirkCount; i++) {
-    const q = pick(content.quirks);
-    if (q) quirks.push(add(q));
+    const q = (wild && pick(content.quirks, f => belongs(f, tags))) || pick(content.quirks);
+    if (!q) continue;
+    quirks.push(add(q));
+    if (!belongs(q, tags)) wild = true;
   }
   let life = null;
   if (pickRng.chance(content.lifeChance ?? 0.6)) { const l = pick(content.life); if (l) life = add(l); }
@@ -61,10 +73,21 @@ export function generatePlanet(seedKey, slot, { reroll = 0, excludeWorlds = [] }
   if (pickRng.chance(content.twistChance ?? 0.35)) { const t = pick(content.twists); if (t) twist = add(t); }
 
   const name = makeName(rng.fork('name'), tags, content.names);
-  const ctx = { name };
+  // PIP's star rating is fixed first, so a fragment that quotes it ({stars}) agrees with the card.
+  const ctx = { name, stars: rng.fork('stars').int(2, 5) };
   const textRng = rng.fork('text');
   const kinds = [[world, 'world'], [sky, 'sky'], ...quirks.map(q => [q, 'quirk']), [life, 'life'], [twist, 'twist']];
-  const lines = kinds.filter(([f]) => f).map(([f, kind]) => ({ id: f.id, kind, text: fillTemplate(f.text, textRng, ctx, f) }));
+  // The card shows every danger and one harmless quirk; other harmless quirks stay off it and
+  // turn up in the diary. A quirk that counters or worsens a danger here always stays on.
+  const dangers = chosen.filter(f => f.danger || f.dooms);
+  const matters = q => (q.tags || []).some(t => dangers.some(d => d !== q && ((d.counters || []).includes(t) || (d.aggravates && t in d.aggravates))));
+  const harmless = quirks.filter(q => !q.danger && !q.dooms && q.log && !matters(q));
+  const hiddenIds = harmless.slice(1).map(q => q.id);
+  const lines = kinds.filter(([f]) => f).map(([f, kind]) => {
+    const line = { id: f.id, kind, text: fillTemplate(f.text, textRng, ctx, f) };
+    if (hiddenIds.includes(f.id)) line.hidden = true;
+    return line;
+  });
 
   const statRng = rng.fork('stats');
   const [tmin, tmax] = world.temp || [-20, 40];
@@ -76,16 +99,29 @@ export function generatePlanet(seedKey, slot, { reroll = 0, excludeWorlds = [] }
     : has(tags, 'slow-spin') ? statRng.int(200, 900) : statRng.int(9, 70);
 
   const visual = { seed: hashString(key) };
-  for (const f of chosen) if (f.visual) Object.assign(visual, f.visual);
+  for (const f of chosen) if (f.visual) { const { features, ...rest } = f.visual; Object.assign(visual, rest); }
   visual.spin = has(tags, 'fast-spin') ? 0.5 : has(tags, 'slow-spin') || has(tags, 'tidally-locked') ? 0.08 : 0.2;
 
   const b = content.brochure;
   const bRng = rng.fork('brochure');
   const pitch = f => (f.pitch && f.pitch.length ? bRng.pick(f.pitch) : '');
   const brochure = fillTemplate([bRng.pick(b.openers), pitch(world), pitch(sky), bRng.pick(b.closers)].filter(Boolean).join(' '), bRng, ctx);
-  const pip = { stars: bRng.int(2, 5), comment: fillTemplate(bRng.pick(b.pip), bRng, ctx) };
+  const pip = { stars: ctx.stars, comment: fillTemplate(bRng.pick(b.pip), bRng, ctx) };
 
-  const fate = evaluateFate(chosen, tags, rng.fork('fate'), ctx, { harshRisk: content.harshRisk ?? 0, twistId: twist && twist.id });
+  const fate = evaluateFate(chosen, tags, rng.fork('fate'), ctx, { harshRisk: content.harshRisk ?? 0, twistId: twist && twist.id, hiddenIds });
+  // A hidden quirk the diary had no room to reveal goes back on the card.
+  const revealed = new Set(fate.log.filter(e => e.tone === 'found').map(e => e.id));
+  for (const l of lines) if (l.hidden && !revealed.has(l.id)) delete l.hidden;
+  for (const e of fate.log) delete e.id;
+  // Story features to draw. One from the twist or a quirk still hidden from the card is
+  // secret: the planet shows only a hint of it until the year is over.
+  const stillHidden = new Set(lines.filter(l => l.hidden).map(l => l.id));
+  const feats = new Map();
+  for (const f of chosen) for (const fname of (f.visual && f.visual.features) || []) {
+    const secret = f === twist || stillHidden.has(f.id);
+    feats.set(fname, feats.has(fname) ? feats.get(fname) && secret : secret);
+  }
+  visual.features = [...feats].map(([fname, secret]) => ({ name: fname, secret }));
   const loreIds = chosen.filter(f => f.lore).map(f => f.lore);
 
   return {

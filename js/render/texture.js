@@ -2,6 +2,8 @@
 // hints. Noise is sampled on the unit sphere, so there is no seam and no pole pinch.
 // Surface alpha channel = emissive strength (glowing lava, sea glow...).
 
+import { featureLevels, featureRng, randomDir, crackNormal, perp, cross, dot } from './features.js';
+
 export const TEX_W = 64, TEX_H = 32;
 export const PATTERNS = ['continents', 'ocean', 'bands', 'cracks', 'craters', 'facets', 'spots', 'swirl', 'veins', 'ice', 'eye', 'dunes', 'terraces', 'storms', 'canyons', 'scales'];
 
@@ -58,13 +60,69 @@ function sphere(u, v) {
   return [Math.cos(lat) * Math.cos(lon), Math.sin(lat), Math.cos(lat) * Math.sin(lon), lat];
 }
 
-export function buildTextures(visual) {
+// Painted story features, applied over the base pattern. Returns [colour, emissive].
+function paintFeatures(visual, revealed, pal) {
+  const lv = featureLevels(visual, revealed);
+  const painters = [];
+  const dark = c => [c[0] * 0.25, c[1] * 0.25, c[2] * 0.25];
+  const tex = (x, y) => { let n = Math.imul(x * 73856093 ^ y * 19349663, 0x5bd1e995); n ^= n >>> 13; return ((Math.imul(n, 0x27d4eb2d) ^ (n >>> 15)) >>> 0) / 4294967296; };
+  if (lv.crack) {
+    const N = crackNormal(visual), A = perp(N), full = lv.crack === 'full';
+    painters.push((p, c, e, n2) => {
+      const d = Math.abs(dot(p, N) + (n2 - 0.5) * 0.12);
+      if (full) {
+        if (d < 0.075) return [[255, 110, 30], 1];
+        if (d < 0.14) return [dark(c), e];
+      } else if (d < 0.055 && dot(p, A) > -0.5) return [dark(c), 0];
+      return null;
+    });
+  }
+  if (lv.sinkhole) {
+    const r = featureRng(visual, 'sinkhole'), full = lv.sinkhole === 'full';
+    const holes = (full ? [0.24, 0.17, 0.13] : [0.14]).map(size => ({ C: randomDir(r, 0.6), size }));
+    painters.push((p, c, e) => {
+      for (const { C, size } of holes) {
+        const ang = Math.acos(Math.max(-1, Math.min(1, dot(p, C))));
+        if (ang < size) return [[8, 6, 10], 0];
+        if (full && ang < size + 0.07) return [pal[2], e];
+      }
+      return null;
+    });
+  }
+  if (lv.lights) {
+    const r = featureRng(visual, 'lights'), full = lv.lights === 'full';
+    const spots = Array.from({ length: full ? 4 : 1 }, () => ({ C: randomDir(r, 0.6), size: full ? 0.3 + r() * 0.2 : 0.24 }));
+    painters.push((p, c, e, n2, x, y) => {
+      for (const { C, size } of spots) {
+        const ang = Math.acos(Math.max(-1, Math.min(1, dot(p, C))));
+        if (ang < size && tex(x, y) < (full ? 0.6 : 0.45) * (1 - ang / size * 0.5)) return [[255, 216, 140], 1];
+      }
+      return null;
+    });
+  }
+  if (lv.webs) {
+    const r = featureRng(visual, 'webs');
+    const C = randomDir(r, 0.5), A = perp(C), B = cross(C, A);
+    painters.push((p, c, e) => {
+      const ang = Math.acos(Math.max(-1, Math.min(1, dot(p, C))));
+      if (ang > 0.75) return null;
+      const th = Math.atan2(dot(p, B), dot(p, A)) / (Math.PI * 2) * 6;
+      const spoke = Math.abs(th - Math.round(th)) < 0.09 / Math.max(ang, 0.15);
+      const ring = Math.abs(ang / 0.22 - Math.round(ang / 0.22)) < 0.16;
+      return spoke || ring ? [[232, 240, 255], e] : null;
+    });
+  }
+  return painters;
+}
+
+export function buildTextures(visual, revealed = false) {
   const seed = (visual.seed >>> 0) || 1;
   const { fbm, cell } = makeNoise(seed % 100000);
   const pal = (visual.palette || ['#303030', '#808080', '#d0d0d0']).map(c => hex(c));
   const glow = visual.glow ? hex(visual.glow) : null;
   const pattern = PATTERNS.includes(visual.pattern) ? visual.pattern : 'continents';
   const off = (seed % 997) * 0.37;
+  const painters = paintFeatures(visual, revealed, pal);
 
   const surface = { width: TEX_W, height: TEX_H, data: new Uint8ClampedArray(TEX_W * TEX_H * 4) };
   for (let y = 0; y < TEX_H; y++) for (let x = 0; x < TEX_W; x++) {
@@ -204,6 +262,7 @@ export function buildTextures(visual) {
         break;
       }
     }
+    for (const paint of painters) { const hit = paint([px, py, pz], c, e, n2, x, y); if (hit) { [c, e] = hit; break; } }
     const i = (y * TEX_W + x) * 4;
     surface.data[i] = c[0]; surface.data[i + 1] = c[1]; surface.data[i + 2] = c[2];
     surface.data[i + 3] = Math.round(e * 255);

@@ -26,10 +26,10 @@ function frame(now) {
     if (!motion && v.drawn) continue;
     if (r) {
       v.ctx.clearRect(0, 0, RENDER_SIZE, RENDER_SIZE);
-      v.ctx.drawImage(r.draw(v.planet, t), 0, 0);
+      v.ctx.drawImage(r.draw(v.planet, t, v.revealed), 0, 0);
     } else {
       if (motion && v.lastSoft && now - v.lastSoft < 90) continue; // fallback runs at ~11fps
-      renderSoft(v.planet, t, v.ctx);
+      renderSoft(v.planet, t, v.ctx, v.revealed);
       v.lastSoft = now;
     }
     v.drawn = true;
@@ -39,14 +39,18 @@ function frame(now) {
 
 function kick() { if (!raf) raf = requestAnimationFrame(frame); }
 
-export function mountPlanet(canvas, planet) {
+// revealed: show secret story features in full (after the year). The returned
+// unmount function also has .reveal() to switch over on a live view.
+export function mountPlanet(canvas, planet, { revealed = false } = {}) {
   canvas.width = canvas.height = RENDER_SIZE;
   const ctx = canvas.getContext('2d');
   ctx.imageSmoothingEnabled = false;
-  const v = { canvas, ctx, planet, drawn: false };
+  const v = { canvas, ctx, planet, revealed, drawn: false };
   views.add(v);
   kick();
-  return () => views.delete(v);
+  const unmount = () => views.delete(v);
+  unmount.reveal = () => { v.revealed = true; v.drawn = false; kick(); };
+  return unmount;
 }
 
 export function setMotion(on) {

@@ -47,9 +47,12 @@ function applyFx() {
 $('#btn-fx').addEventListener('click', () => { fx = !fx; store.setSetting('fx', fx); applyFx(); });
 
 // ── helpers ────────────────────────────────────────────────────────────────
-function planetCanvas(planet, label) {
+// revealed: draw secret story features in full (only once the year is over).
+function planetCanvas(planet, label, { revealed = false } = {}) {
   const c = h('canvas', { class: 'planet', role: 'img', 'aria-label': label });
-  unmounts.push(mountPlanet(c, planet));
+  const un = mountPlanet(c, planet, { revealed });
+  unmounts.push(un);
+  c.reveal = un.reveal;
   return c;
 }
 function resetScreen() { unmounts.forEach(u => u()); unmounts = []; clear(screen); }
@@ -62,12 +65,16 @@ function fmtStats(p) {
   const s = p.stats;
   return `${s.tempC} °C · ${s.gravity} g · DAY ${s.dayHours == null ? 'NEVER ENDS' : s.dayHours + ' H'}`;
 }
-const KIND = { world: 'WORLD', sky: 'SKY', quirk: 'QUIRK', life: 'LIFE', twist: 'TWIST' };
+const KIND = { world: 'WORLD', sky: 'SKY', quirk: 'QUIRK', life: 'LIFE', twist: 'TWIST', found: 'FOUND' };
 const stars = p => `${'★'.repeat(p.pip.stars)}${'☆'.repeat(5 - p.pip.stars)}`;
 const pipText = p => `PIP ${stars(p)} "${p.pip.comment}"`;
-// Before landing, the twist stays a secret: it comes out in the diary.
+// Before landing, the twist and the hidden quirks stay secret: they come out in the diary.
+// Afterwards, a hidden quirk is listed as something you found.
 const facts = (p, { twist = true } = {}) => h('ul', { class: 'facts' },
-  p.lines.filter(l => twist || l.kind !== 'twist').map(l => h('li', { class: l.kind }, h('span', { class: 'kind' }, KIND[l.kind]), l.text)));
+  p.lines.filter(l => twist || (l.kind !== 'twist' && !l.hidden)).map(l => {
+    const kind = l.hidden ? 'found' : l.kind;
+    return h('li', { class: kind }, h('span', { class: 'kind' }, KIND[kind]), l.text);
+  }));
 const logItem = (e, text = e.text) => h('li', { class: e.tone },
   h('span', { class: 'day' }, `DAY ${e.day}`), h('span', { class: 'text' }, text));
 function logList(log) { return h('ol', { class: 'log' }, log.map(e => logItem(e))); }
@@ -128,9 +135,10 @@ function renderJourney(newLore) {
   const next = h('button', { type: 'button', class: 'gold' }, 'Next ▶︎'); // ▶ is in the pixel font (▸ isn't); FE0E stops iOS drawing it as an emoji
   const skip = h('button', { type: 'button' }, 'Skip to the end');
   const verdict = h('div', { class: 'verdict' });
+  const canvas = planetCanvas(p, `Planet ${ROMAN[i]}: ${p.name}`);
   screen.append(h('div', { class: 'journey panel' },
     h('div', { class: 'journey-head' },
-      planetCanvas(p, `Planet ${ROMAN[i]}: ${p.name}`),
+      canvas,
       h('div', {}, h('div', { class: 'name' }, `${ROMAN[i]} · ${p.name}`), h('div', { class: 'sub' }, 'YOUR YEAR ON THE PLANET'))),
     list, verdict,
     h('div', { class: 'actions' }, skip, next)));
@@ -143,6 +151,7 @@ function renderJourney(newLore) {
   const finish = () => {
     if (done) return;
     done = true;
+    canvas.reveal();
     verdict.className = `verdict ${survived ? 'alive' : 'dead'}`;
     verdict.append(h('div', { class: 'big' }, survived ? 'YOU SURVIVED' : 'YOU DIED'));
     skip.remove();
@@ -227,7 +236,7 @@ function detail(p, i, typing) {
   const brochure = h('div', { class: 'brochure' });
   const heading = isPick ? 'YOUR YEAR' : p.fate.survived ? 'IF YOU HAD PICKED THIS: YOU LIVE' : 'IF YOU HAD PICKED THIS: YOU DIE';
   const el = h('div', { class: 'detail' },
-    h('div', {}, planetCanvas(p, `Planet ${ROMAN[i]}: ${p.name}`)),
+    h('div', {}, planetCanvas(p, `Planet ${ROMAN[i]}: ${p.name}`, { revealed: true })),
     h('div', {},
       h('div', { class: 'name' }, `${ROMAN[i]} · ${p.name}`, isPick ? h('span', { class: 'yours-badge' }, 'YOUR PICK') : null),
       h('div', { class: 'pip' }, pipText(p)),

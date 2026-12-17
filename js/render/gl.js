@@ -2,6 +2,7 @@
 // Low-poly sphere, vertex snapping (wobble), affine texture mapping (warp), Gouraud
 // lighting with a hard-ish terminator, and ordered dithering to a reduced palette.
 import { bodyScale, buildTextures, hex } from './texture.js';
+import { propParts, propColor, propOutline, OUTLINE, hasProps, isSplit, crackNormal, SPLIT_GAP, norm, cross } from './features.js';
 
 const VS = `
 attribute vec3 aPos;
@@ -13,7 +14,9 @@ uniform vec3 uLight;
 varying vec3 vUvW;
 varying float vLight;
 varying float vRim;
+varying vec3 vObj;
 void main() {
+  vObj = aPos;
   vec4 clip = uMVP * vec4(aPos, 1.0);
   vec2 ndc = clip.xy / clip.w;
   ndc = floor(ndc * uSnap + 0.5) / uSnap;          // vertex snapping: the PS1 wobble
@@ -32,12 +35,15 @@ uniform float uMode;
 uniform vec3 uColor;
 uniform float uLevels;
 uniform float uAlpha;
+uniform vec4 uClip;
+varying vec3 vObj;
 varying vec3 vUvW;
 varying float vLight;
 varying float vRim;
 float b2(vec2 a) { a = floor(a); return fract(dot(a, vec2(0.5, a.y * 0.75))); }
 float bayer4(vec2 a) { return b2(0.5 * a) * 0.25 + b2(a); }
 void main() {
+  if (uClip.w != 0.0 && dot(vObj, uClip.xyz) * uClip.w < 0.0) discard;   // one half of a split planet
   vec2 uv = vUvW.xy / vUvW.z;
   float lit = clamp(smoothstep(-0.08, 0.22, vLight) * 0.92 + 0.08, 0.0, 1.0);
   vec3 col; float a = 1.0;
@@ -54,8 +60,10 @@ void main() {
     float r = uv.x;
     float band = step(0.35, fract(r * 6.0 + sin(r * 31.0) * 0.25)) * (0.55 + 0.45 * fract(sin(floor(r * 6.0) * 12.9898) * 43758.5));
     col = uColor * (0.55 + 0.45 * lit); a = band * 0.85 * uAlpha;
-  } else {                               // moons: flat colour
+  } else if (uMode < 4.5) {              // moons and props: flat colour
     col = uColor * lit;
+  } else {                               // prop outlines: unlit
+    col = uColor;
   }
   // ordered dither + colour quantisation
   float d = bayer4(gl_FragCoord.xy) - 0.5;
@@ -81,6 +89,8 @@ const m4 = {
   rotY(a) { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, 0, 0, 0, 1]); },
   rotX(a) { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([1, 0, 0, 0, 0, c, s, 0, 0, -s, c, 0, 0, 0, 0, 1]); },
   rotZ(a) { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([c, s, 0, 0, -s, c, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]); },
+  // Columns x, y, z (scaled axes) and translation t.
+  cols(x, y, z, t) { return new Float32Array([...x, 0, ...y, 0, ...z, 0, ...t, 1]); },
   mat3(m) { return new Float32Array([m[0], m[1], m[2], m[4], m[5], m[6], m[8], m[9], m[10]]); },
 };
 
@@ -112,6 +122,22 @@ function ringMesh(seg, inner, outer) {
   return { pos: new Float32Array(pos), uv: new Float32Array(uv), idx: new Uint16Array(idx) };
 }
 
+function cubeMesh() {
+  const pos = [], uv = [], idx = [];
+  for (let i = 0; i < 8; i++) { pos.push(i & 1 ? 0.5 : -0.5, i & 2 ? 0.5 : -0.5, i & 4 ? 0.5 : -0.5); uv.push(0, 0); }
+  const quads = [[0, 1, 3, 2], [4, 6, 7, 5], [0, 4, 5, 1], [2, 3, 7, 6], [0, 2, 6, 4], [1, 5, 7, 3]];
+  for (const [a, b, c, d] of quads) idx.push(a, b, c, a, c, d);
+  return { pos: new Float32Array(pos), uv: new Float32Array(uv), idx: new Uint16Array(idx) };
+}
+
+// A box covering segment a→b with a square cross-section of half-width w.
+function segMatrix({ a, b, w }) {
+  const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], len = Math.hypot(...d) || 1e-6;
+  const z = d.map(v => v / len);
+  const x = norm(cross(Math.abs(z[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0], z)), y = cross(z, x);
+  return m4.cols(x.map(v => v * 2 * w), y.map(v => v * 2 * w), d, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2]);
+}
+
 const LIGHT = (() => { const v = [-0.62, 0.38, 0.68]; const l = Math.hypot(...v); return v.map(x => x / l); })();
 
 export function createGLRenderer(size = 128) {
@@ -128,7 +154,7 @@ export function createGLRenderer(size = 128) {
   if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return null;
   gl.useProgram(prog);
   const loc = n => gl.getUniformLocation(prog, n);
-  const U = { mvp: loc('uMVP'), rot: loc('uRot'), snap: loc('uSnap'), light: loc('uLight'), tex: loc('uTex'), mode: loc('uMode'), color: loc('uColor'), levels: loc('uLevels'), alpha: loc('uAlpha') };
+  const U = { mvp: loc('uMVP'), rot: loc('uRot'), snap: loc('uSnap'), light: loc('uLight'), tex: loc('uTex'), mode: loc('uMode'), color: loc('uColor'), levels: loc('uLevels'), alpha: loc('uAlpha'), clip: loc('uClip') };
   const aPos = gl.getAttribLocation(prog, 'aPos'), aUv = gl.getAttribLocation(prog, 'aUv');
 
   const upload = m => {
@@ -141,6 +167,7 @@ export function createGLRenderer(size = 128) {
   const SPHERE = upload(sphereMesh(14, 9));
   const MOON = upload(sphereMesh(7, 5));
   const RING = upload(ringMesh(28, 1.35, 2.05));
+  const CUBE = upload(cubeMesh());
 
   const bind = b => {
     gl.bindBuffer(gl.ARRAY_BUFFER, b.pos); gl.enableVertexAttribArray(aPos); gl.vertexAttribPointer(aPos, 3, gl.FLOAT, false, 0, 0);
@@ -159,11 +186,12 @@ export function createGLRenderer(size = 128) {
   };
 
   const cache = new Map();
-  const prepare = planet => {
-    let p = cache.get(planet.key);
+  const prepare = (planet, revealed) => {
+    const ck = `${planet.key}|${revealed ? 1 : 0}`;
+    let p = cache.get(ck);
     if (p) return p;
     const v = planet.visual;
-    const tx = buildTextures(v);
+    const tx = buildTextures(v, revealed);
     const h = v.seed >>> 0;
     p = {
       surface: makeTex(tx.surface),
@@ -177,8 +205,12 @@ export function createGLRenderer(size = 128) {
       phase: (h % 6283) / 1000,
       spin: v.spin || 0.2,
       body: bodyScale(v),
+      props: hasProps(v),
+      propColor: propColor(v),
+      propOutline: propOutline(v),
+      split: isSplit(v, revealed) ? crackNormal(v) : null,
     };
-    cache.set(planet.key, p);
+    cache.set(ck, p);
     if (cache.size > 40) { const first = cache.keys().next().value; const old = cache.get(first); gl.deleteTexture(old.surface); if (old.clouds) gl.deleteTexture(old.clouds); cache.delete(first); }
     return p;
   };
@@ -187,8 +219,8 @@ export function createGLRenderer(size = 128) {
   const view = m4.trans(0, 0, -4.4);
   const PV = m4.mul(proj, view);
 
-  function draw(planet, t) {
-    const p = prepare(planet);
+  function draw(planet, t, revealed = false) {
+    const p = prepare(planet, revealed);
     gl.viewport(0, 0, size, size);
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -197,22 +229,66 @@ export function createGLRenderer(size = 128) {
     gl.uniform3fv(U.light, LIGHT);
     gl.uniform1f(U.levels, 22);
     gl.uniform1f(U.alpha, 1);
+    gl.uniform4f(U.clip, 0, 0, 0, 0);
     gl.activeTexture(gl.TEXTURE0);
     gl.uniform1i(U.tex, 0);
 
-    const sysScale = p.rings ? 0.68 : p.moons ? 0.82 : 0.95;
+    const sysScale = Math.min(p.rings ? 0.68 : p.moons ? 0.82 : 0.95, p.props || p.split ? 0.85 : 1);
     const tiltM = m4.mul(m4.rotZ(p.tilt), m4.rotX(0.18));
     const spinA = p.phase + t * p.spin;
-    const model = (s, extraSpin = 0) => m4.mul(m4.scale(sysScale), m4.mul(tiltM, m4.mul(m4.rotY(spinA + extraSpin), m4.scale(s * p.body))));
+    // Planet space: everything that turns with the surface (props, a split's halves).
+    const local = (extraSpin = 0, shift = null) => {
+      let M = m4.mul(m4.scale(sysScale), m4.mul(tiltM, m4.rotY(spinA + extraSpin)));
+      if (shift) M = m4.mul(M, m4.trans(shift[0] * p.body, shift[1] * p.body, shift[2] * p.body));
+      return M;
+    };
+    const model = (s, extraSpin = 0, shift = null) => m4.mul(local(extraSpin, shift), m4.scale(s * p.body));
     const setModel = M => { gl.uniformMatrix4fv(U.mvp, false, m4.mul(PV, M)); gl.uniformMatrix3fv(U.rot, false, m4.mat3(M)); };
+    // A split planet is drawn as two clipped halves pushed apart along the crack.
+    const halves = p.split ? [1, -1].map(side => ({ side, shift: p.split.map(c => c * side * SPLIT_GAP) })) : [{ side: 0, shift: null }];
+    const eachHalf = fn => {
+      for (const { side, shift } of halves) {
+        gl.uniform4f(U.clip, p.split ? p.split[0] : 0, p.split ? p.split[1] : 0, p.split ? p.split[2] : 0, side);
+        fn(shift);
+      }
+      gl.uniform4f(U.clip, 0, 0, 0, 0);
+    };
 
-    // planet
+    // planet (no back-face culling when split, so the inside of each half shows)
     gl.disable(gl.BLEND); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); gl.depthMask(true);
+    if (p.split) gl.disable(gl.CULL_FACE);
     bind(SPHERE);
     gl.bindTexture(gl.TEXTURE_2D, p.surface);
     gl.uniform1f(U.mode, 0);
-    setModel(model(1));
-    gl.drawElements(gl.TRIANGLES, SPHERE.n, gl.UNSIGNED_SHORT, 0);
+    eachHalf(shift => { setModel(model(1, 0, shift)); gl.drawElements(gl.TRIANGLES, SPHERE.n, gl.UNSIGNED_SHORT, 0); });
+    gl.enable(gl.CULL_FACE);
+
+    // story props: boxes standing on the surface, snapped more finely so thin legs survive
+    if (p.props) {
+      bind(CUBE);
+      gl.disable(gl.CULL_FACE);
+      gl.uniform1f(U.snap, size / 2);
+      const L = m4.mul(local(), m4.scale(p.body));
+      const parts = propParts(planet.visual, t, revealed);
+      // Outlines first, without writing depth, so every body then draws over them.
+      gl.depthMask(false);
+      gl.uniform1f(U.mode, 5);
+      gl.uniform3fv(U.color, p.propOutline);
+      for (const part of parts) {
+        const d = part.b.map((v, j) => v - part.a[j]), len = Math.hypot(...d) || 1, e = d.map(v => v / len * OUTLINE);
+        setModel(m4.mul(L, segMatrix({ a: part.a.map((v, j) => v - e[j]), b: part.b.map((v, j) => v + e[j]), w: part.w + OUTLINE })));
+        gl.drawElements(gl.TRIANGLES, CUBE.n, gl.UNSIGNED_SHORT, 0);
+      }
+      gl.depthMask(true);
+      gl.uniform1f(U.mode, 4);
+      gl.uniform3fv(U.color, p.propColor);
+      for (const part of parts) {
+        setModel(m4.mul(L, segMatrix(part)));
+        gl.drawElements(gl.TRIANGLES, CUBE.n, gl.UNSIGNED_SHORT, 0);
+      }
+      gl.uniform1f(U.snap, size / 5);
+      gl.enable(gl.CULL_FACE);
+    }
 
     // moons
     if (p.moons) {
@@ -234,8 +310,8 @@ export function createGLRenderer(size = 128) {
       bind(SPHERE);
       gl.bindTexture(gl.TEXTURE_2D, p.clouds);
       gl.uniform1f(U.mode, 1);
-      setModel(model(1.035, t * p.spin * 0.35));
-      gl.drawElements(gl.TRIANGLES, SPHERE.n, gl.UNSIGNED_SHORT, 0);
+      // Split clouds stop drifting, so each half's clouds stay on its own half.
+      eachHalf(shift => { setModel(model(1.035, p.split ? 0 : t * p.spin * 0.35, shift)); gl.drawElements(gl.TRIANGLES, SPHERE.n, gl.UNSIGNED_SHORT, 0); });
     }
 
     // rings
@@ -251,7 +327,7 @@ export function createGLRenderer(size = 128) {
     }
 
     // atmosphere rim
-    if (p.atmo) {
+    if (p.atmo && !p.split) {
       gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false);
       bind(SPHERE);
       gl.uniform1f(U.mode, 2);

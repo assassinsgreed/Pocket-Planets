@@ -13,7 +13,7 @@ export const SKIES = [
     pitch: ['Gentle, cushioned atmosphere!'], visual: { atmo: '#80e0ff', clouds: 0.3 },
   },
   {
-    id: 's-wrong-noon', tags: ['breathable'],
+    id: 's-wrong-noon', tags: ['breathable', 'disorienting'],
     text: 'Green sky at noon, red at night, and the stars are in the wrong places.',
     log: 'The stars have finally settled into place. You start naming the constellations.',
     pitch: ['Colourful skies day and night!'], visual: { atmo: '#80ff90' },
@@ -26,6 +26,8 @@ export const SKIES = [
     danger: 'harsh', window: [90, 210], counters: ['caves', 'outpost'],
     death: 'a micrometeorite found the one thin spot in your suit.',
     survive: 'you lived sealed in, and learned to love the silence.',
+    aggravates: { fragile: 'Your gear wears thin here, suit fabric included. You can see light through the knees.', luring: 'Something keeps tempting you out of the dome, so you spend far more hours in the suit than you should.' },
+    aftermath: 'Your suit is more patches than suit now. You only go out when you really have to.',
     pitch: ['Peaceful and quiet!'], visual: { atmo: null, clouds: 0 },
   },
   {
@@ -36,6 +38,8 @@ export const SKIES = [
     danger: 'harsh', window: [100, 230], counters: ['outpost', 'allies'],
     death: 'the filters ran out before the year did.',
     survive: 'you rationed filters like they were gold.',
+    aggravates: { fragile: 'Your gear keeps failing, and two spare filters crumble to dust in their packets.', luring: 'You keep finding reasons to go outside, and every trip costs another filter.' },
+    aftermath: 'You are down to your last few filters, and your chest burns on every deep breath.',
     pitch: ['Naturally sanitised air!'], visual: { atmo: '#c0e040', clouds: 0.3, cloudColor: '#d8f080' },
   },
   {
@@ -46,16 +50,18 @@ export const SKIES = [
     danger: 'harsh', window: [150, 260],
     death: 'you laughed at the wrong cliff edge.',
     survive: 'you laughed the whole year through, and it turned out fine.',
+    aggravates: { slippery: 'The footing here is slick, which is not funny. You laugh anyway, and slip, and laugh harder.', disorienting: 'You keep losing track of where you are, and you find this hilarious, which is the problem.' },
+    aftermath: 'You still giggle at odd moments, and you no longer trust your own judgement about edges.',
     pitch: ['A cheerful atmosphere!'], visual: { atmo: '#ffa0e0' },
   },
   {
-    id: 's-choir', tags: ['breathable'],
+    id: 's-choir', tags: ['breathable', 'noisy'],
     text: 'The wind sings in overlapping notes. Some days it harmonises with you.',
     log: 'The wind picks up a song you were humming yesterday and sings it back, better.',
     pitch: ['Free live music!'], visual: { atmo: '#c0b0ff' },
   },
   {
-    id: 's-ash', tags: ['thin'],
+    id: 's-ash', tags: ['thin', 'dark'],
     text: 'A thin sky full of falling grey ash. It is never quite daytime.',
     log: 'You sweep the ash off the dome roof. By evening it is back.',
     pitch: ['Soft, diffused lighting!'], visual: { atmo: '#808080', clouds: 0.6, cloudColor: '#909090' },
@@ -68,6 +74,8 @@ export const SKIES = [
     danger: 'harsh', window: [200, 330], counters: ['caves', 'shade'],
     death: 'one aurora too many. You glowed in the dark, briefly.',
     survive: 'you watched the auroras from a safe distance and they were beautiful.',
+    aggravates: { luring: 'Something keeps drawing you outside at night, right into the path of the auroras.', dark: 'The nights here are long and dim, and the auroras come out for every one of them.' },
+    aftermath: 'Your hair has not grown back, and you tire very quickly now.',
     pitch: ['Nightly light shows!'], visual: { atmo: '#60ff90' },
   },
   {
@@ -78,6 +86,8 @@ export const SKIES = [
     danger: 'harsh', window: [20, 130], counters: ['rain', 'water', 'ocean'],
     death: 'someone lit a match. Probably you.',
     survive: 'everything was too damp to burn, thank goodness.',
+    aggravates: { drowsy: 'You nod off with the stove on, again. The pan is on fire when you wake.', heat: 'Everything here is hot already. It does not take much to turn a spark into a fire.' },
+    aftermath: 'Half the dome is scorched, and the fire took your spare clothes and most of the beans.',
     pitch: ['Energising air!'], visual: { atmo: '#a0e0ff' },
   },
   {
@@ -88,6 +98,8 @@ export const SKIES = [
     danger: 'harsh', window: [40, 170],
     death: 'your bubble drifted off while you were asleep.',
     survive: 'you tied your bubble down every single night.',
+    aggravates: { drowsy: 'You sleep like a log, and never feel the bubble tugging at its tether.', shifting: 'Nothing on the ground stays put, so the tether pegs keep working loose.' },
+    aftermath: 'You barely sleep now. You lie awake listening to the bubble tug at its rope.',
     pitch: ['Breathable pockets available!'], visual: { atmo: null },
   },
   {
@@ -97,7 +109,7 @@ export const SKIES = [
     pitch: ['Twice the sunshine!'], visual: { atmo: '#ffb080' },
   },
   {
-    id: 's-dusk', tags: ['breathable'],
+    id: 's-dusk', tags: ['breathable', 'dark', 'drowsy'],
     text: 'Permanent dusk. Your body never quite believes it is time to wake up.',
     log: 'You sleep for eleven hours. It is still dusk. It is always dusk.',
     pitch: ['Golden hour, all day!'], visual: { atmo: '#ff9060' },
@@ -105,21 +117,23 @@ export const SKIES = [
   {
     id: 's-greenhouse', tags: ['toxic'], tempShift: 40,
     text: 'A thick CO₂ sky that traps heat like a greenhouse with the door welded shut.',
-    omens: ['The cooling unit makes a grinding noise and the dome reaches forty degrees.', 'The cooling unit is hot to the touch. You sleep in a wet towel.'],
+    omens: ['The cooling unit makes a grinding noise and the dome reaches forty degrees.', 'The cooling unit gives up for a whole afternoon. The candles on the shelf droop over like sleepy flowers.'],
     log: 'It is very hot. You lie on the floor, where it is slightly less hot.',
     danger: 'harsh', window: [60, 190], counters: ['caves', 'outpost'],
     death: 'first the cooling unit overheated, then you.',
     survive: 'you lived underground where it was merely hot.',
+    aggravates: { fragile: 'Gear breaks here. The spare fan for the cooling unit snaps the day you need it.' },
+    aftermath: 'The cooling unit never runs right again. You are hot, tired and short-tempered every day.',
     pitch: ['Toasty all year round!'], visual: { atmo: '#ffd080', clouds: 0.7, cloudColor: '#e8c890' },
   },
   {
-    id: 's-glass-rain', tags: ['breathable', 'rain'],
+    id: 's-glass-rain', tags: ['breathable', 'rain', 'slippery'],
     text: 'It rains tiny glass beads that pile up in singing drifts.',
     log: 'You wade through a fresh drift of glass beads. It sings all the way to the door.',
     pitch: ['Sparkling weather!'], visual: { atmo: '#c0e0ff', clouds: 0.4 },
   },
   {
-    id: 's-lilac', tags: ['breathable'],
+    id: 's-lilac', tags: ['breathable', 'disorienting'],
     text: 'The air smells overwhelmingly of lilacs. The pollen gets into your thoughts.',
     log: 'You dream about lilacs. You wake up thinking about lilacs. It is fine.',
     pitch: ['Naturally fragrant!'], visual: { atmo: '#d0a0ff' },
@@ -127,11 +141,13 @@ export const SKIES = [
   {
     id: 's-lightning', tags: ['breathable', 'storms', 'dry'], excludes: ['rain'],
     text: 'Dry lightning crawls across the sky like veins, all day and night.',
-    omens: ['Lightning strikes a rock fifty metres away. Your hair stands up for an hour.', 'The strikes are getting closer. Every time you stand up, your hair stands up with you.'],
+    omens: ['Lightning strikes a rock fifty metres away. Your hair stands up for an hour.', "A strike hits the dome's radio mast and melts it into a little puddle. Your hair has not lain flat in days."],
     log: 'You count the lightning strikes from the doorway. You give up at three hundred.',
     danger: 'harsh', window: [30, 210], counters: ['caves', 'canyons', 'forest'],
     death: 'the lightning finally found the tallest thing around: you.',
     survive: 'you never stood taller than the trees.',
+    aggravates: { luring: 'Something keeps drawing you out onto open ground, where you are the tallest thing for a mile.' },
+    aftermath: 'The radio has not worked since the lightning. Nobody will hear you if things go wrong.',
     pitch: ['Electrifying views!'], visual: { atmo: '#a0a0ff', clouds: 0.5, cloudColor: '#6060a0' },
   },
   {
@@ -142,6 +158,8 @@ export const SKIES = [
     danger: 'lethal', window: [4, 40], counters: ['outpost', 'caves'],
     death: 'the asterisk.',
     survive: 'you never once trusted the asterisk.',
+    aggravates: { drowsy: 'You feel sleepy all the time and put it down to the planet. It is not the planet.', disorienting: 'You keep forgetting things: the date, where you put the kettle, whether you checked the air today.' },
+    aftermath: 'You still get headaches from that first sweet breath, and some days your fingertips are blue.',
     pitch: ['Breathable*!'], visual: { atmo: '#e0e0a0' },
   },
   {
@@ -151,7 +169,7 @@ export const SKIES = [
     pitch: ['Panoramic views (of yourself)!'], visual: { atmo: '#e0f0ff' },
   },
   {
-    id: 's-sleep-gas', tags: ['breathable'], lore: '#mystery', weight: 0.7,
+    id: 's-sleep-gas', tags: ['breathable', 'drowsy'], lore: '#mystery', weight: 0.7,
     text: 'You sleep fourteen hours a night and share dreams with someone. You are alone here.',
     log: 'In your dream, someone hands you a cup of tea. You wake up warm.',
     pitch: ['Restful nights guaranteed!'], visual: { atmo: '#9080ff' },
@@ -163,7 +181,7 @@ export const SKIES = [
     pitch: ['Mountain-fresh air!'], visual: { atmo: '#c0d8ff' },
   },
   {
-    id: 's-pink-fog', tags: ['breathable'],
+    id: 's-pink-fog', tags: ['breathable', 'disorienting'],
     text: 'A permanent pink fog. You can see three metres, and things stand just beyond.',
     log: 'Something tall stands just inside the fog all afternoon. By evening it has gone.',
     pitch: ['Cosy, intimate atmosphere!'], visual: { atmo: '#ffa0c0', clouds: 0.95, cloudColor: '#ffb0d0' },
@@ -176,6 +194,8 @@ export const SKIES = [
     danger: 'harsh', window: [60, 210], counters: ['caves', 'outpost'],
     death: 'a low cloud drifted through camp.',
     survive: 'you kept watch for low clouds every morning.',
+    aggravates: { drowsy: 'You keep sleeping through dawn, which is exactly when the low clouds come down.', dark: 'In the dim light you cannot see the low clouds coming until they are already at the door.' },
+    aftermath: 'The acid ate through the dome paint and half your outdoor gear. Everything leaks a little now.',
     pitch: ['Soft, fluffy clouds!'], visual: { atmo: '#f0f0a0', clouds: 0.6, cloudColor: '#f0f0c0' },
   },
   {
@@ -209,6 +229,8 @@ export const SKIES = [
     log: 'The volcanoes light the smog orange from below. It looks like a city on fire.',
     danger: 'harsh', window: [80, 220], counters: ['outpost', 'caves'],
     death: 'the smog thickened.', survive: 'you kept the airlock shut and the scrubbers humming.',
+    aggravates: { fragile: 'The scrubbers are wearing out like everything else here, and the spares are already used.' },
+    aftermath: 'The scrubbers have never been the same since, and neither have your lungs.',
     pitch: ['Warm, glowing sunsets!'], visual: { atmo: '#ff9040', clouds: 0.6, cloudColor: '#a06040' },
   },
   {
@@ -224,6 +246,8 @@ export const SKIES = [
     log: 'The sunset is a ferocious shade of violet tonight.',
     danger: 'harsh', window: [100, 280], counters: ['shade', 'caves'],
     death: 'the sun was too much.', survive: 'you spent your days in the shade.',
+    aggravates: { luring: 'Something keeps drawing you out into the open at midday.', 'tidally-locked': 'The sun never moves here, so the shade never moves either, and there is very little of it.' },
+    aftermath: "Your eyes never really recovered from the sun. Everything past arm's length is a blur now.",
     pitch: ['Bright, sunny days!'], visual: { atmo: '#b0a0ff' },
   },
   {
@@ -250,7 +274,7 @@ export const SKIES = [
     pitch: ['Long, lazy mornings!'], visual: { atmo: '#e0c080' },
   },
   {
-    id: 's-carrying-wind', tags: ['breathable', 'weather'],
+    id: 's-carrying-wind', tags: ['breathable', 'weather', 'luring'],
     text: 'The wind carries sounds from somewhere else: a dog barking, someone calling a name.',
     log: 'The wind brings the sound of a party, glasses clinking and people laughing, from nowhere at all.',
     story: [
@@ -268,6 +292,8 @@ export const SKIES = [
     danger: 'harsh', window: [90, 260], counters: ['outpost', 'caves'],
     death: 'the haze moved in, and so, in a way, did you.',
     survive: 'you changed your filters every single day.',
+    aggravates: { fragile: 'Your filters are cracking, like all your gear here, and the gold dust gets in round the edges.' },
+    aftermath: 'There are still golden threads in your cough, and you tire much faster than you used to.',
     pitch: ['Golden skies!'], visual: { atmo: '#e0c040', clouds: 0.4, cloudColor: '#f0d860' },
   },
   {
