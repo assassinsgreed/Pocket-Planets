@@ -127,3 +127,18 @@ test('share card: draws a chunky PNG of the result', async () => {
   assertEq(blob.type, 'image/png');
   assert(blob.size > 1000);
 });
+
+import { synth, SOUND_NAMES, RATE } from '../js/audio.js';
+test('audio: every sound is short, bounded and bit-crushed', () => {
+  assert(SOUND_NAMES.length >= 7);
+  for (const name of ['select', 'blip', 'land', 'survive', 'death', 'codex', 'modifier']) {
+    const s = synth(name);
+    assert(s && s.length > 0 && s.length < RATE * 1.2, `${name} length`);
+    const levels = new Set(s);
+    assert(levels.size <= 15, `${name} has ${levels.size} levels`);
+    assert([...s].every(v => Number.isFinite(v) && Math.abs(v) <= 1), `${name} bounded`);
+    assert([...s].some(v => v !== 0), `${name} not silent`);
+  }
+  assertEq(synth('nope'), null);
+  assertEq([...synth('death')].join(), [...synth('death')].join(), 'deterministic');
+});

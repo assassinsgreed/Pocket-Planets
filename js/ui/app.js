@@ -1,6 +1,7 @@
 // Pocket Planets UI: pick → your fate → browse all four → stats & share.
 import { h, clear } from './dom.js';
-import { typeInto, setTypewriter } from './typewriter.js';
+import { typeInto, setTypewriter, setTypeSound } from './typewriter.js';
+import { play, setSound } from '../audio.js';
 import { startDaily, startEndless, nextEndlessRound, commitPick } from '../game.js';
 import { createStore } from '../storage.js';
 import { computeStats } from '../stats.js';
@@ -57,6 +58,7 @@ function applyFx() {
   document.body.classList.toggle('fx', fx);
   setMotion(fx);
   setTypewriter(fx);
+  setSound(fx);
   const b = $('#btn-fx');
   b.textContent = `FX: ${fx ? 'On' : 'Off'}`;
   b.setAttribute('aria-pressed', String(fx));
@@ -131,7 +133,7 @@ function renderPick() {
   screen.append(h('p', { class: 'intro' },
     h('b', {}, 'Brightwell Interstellar thanks you for your service!'), ' Pick a planet. Survive a year. Tell us if it\'s livable.'));
   const banner = modifierBanner(current);
-  if (banner) screen.append(banner);
+  if (banner) { screen.append(banner); play('modifier'); }
   const grid = h('div', { class: 'grid', role: 'group', 'aria-label': 'Choose a planet' });
   let cursor = 0;
   const cards = current.planets.map((p, i) => {
@@ -175,7 +177,7 @@ function renderPick() {
       if (best !== cursor) setCursor(best);
     });
   }, { passive: true });
-  const focusCard = i => { setCursor(i); cards[i].querySelector('button').focus({ preventScroll: true }); scrollToCard(i); };
+  const focusCard = i => { if (i !== cursor) play('select'); setCursor(i); cards[i].querySelector('button').focus({ preventScroll: true }); scrollToCard(i); };
   setCursor(0);
   grid.append(...cards);
   screen.append(dots, grid);
@@ -195,6 +197,7 @@ function renderPick() {
 }
 
 function doPick(i) {
+  play('land');
   const { newLore } = commitPick(current, i, store);
   // Into the album it goes (once: a reload that re-picks finds it already there).
   try { store.addToAlbum(albumEntry(current, today)); } catch (e) { console.warn('album: not saved', e); }
@@ -233,6 +236,7 @@ function renderJourney(newLore) {
     canvas.reveal();
     verdict.className = `verdict ${survived ? 'alive' : 'dead'}`;
     verdict.append(h('div', { class: 'big' }, survived ? 'YOU SURVIVED' : 'YOU DIED'));
+    play(survived ? 'survive' : 'death');
     skip.remove();
     panel.querySelector('.hint')?.remove();
     next.textContent = 'See all four planets →';
@@ -321,6 +325,7 @@ function renderReveal(animate, newLore = []) {
       h('button', { type: 'button', onclick: () => goDaily() }, 'Back to daily'));
   }
   if (newLore.length) {
+    setTimeout(() => play('codex'), 250);
     const titles = newLore.map(id => CONTENT.codex.find(e => e.id === id)).filter(Boolean);
     after.prepend(h('div', { class: 'newlore' }, ...titles.map(e => h('button', { type: 'button', class: 'chip', onclick: openCodex }, `NEW CODEX: ${e.title}`))));
   }
@@ -500,6 +505,13 @@ function goDaily() {
   scrollTo({ top: 0 });
 }
 $('#btn-endless').addEventListener('click', () => (current.mode === 'daily' ? goEndless() : goDaily()));
+
+// Menu blips on every button press (the pick has its own landing sound).
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('button, a.btn');
+  if (b && !b.closest('.planet-card')) play('select');
+});
+setTypeSound(() => play('blip'));
 
 // ── boot ───────────────────────────────────────────────────────────────────
 startStarfield($('#stars'), { motion: () => fx });

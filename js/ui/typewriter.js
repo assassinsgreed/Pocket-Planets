@@ -4,6 +4,9 @@ const running = new Set();
 let enabled = true;
 
 export function setTypewriter(on) { enabled = !!on; if (!on) skipAll(); }
+// Called as each bit of text appears (the typing sound).
+let onTick = null;
+export function setTypeSound(fn) { onTick = fn; }
 export function skipAll() { for (const r of [...running]) r.finish(); }
 
 addEventListener('pointerdown', skipAll);
@@ -20,6 +23,7 @@ export function typeInto(el, text, { cps = 70 } = {}) {
     const step = () => {
       i = Math.min(text.length, i + 2);
       el.textContent = text.slice(0, i);
+      if (onTick && text[i - 1] !== ' ') onTick();
       if (i >= text.length) { running.delete(r); resolve(); return; }
       timer = setTimeout(step, 2000 / cps);
     };
