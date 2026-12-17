@@ -440,7 +440,7 @@ export const WET = {
     aftermath: 'The forest fire passed close enough to singe the dome. You smelt of smoke for months, and your lungs never cleared.',
     death: 'the forest renewed itself by fire, and did not wait for you to leave.', survive: 'you sat by the river and watched the forest renew itself.',
     escape: 'You rake a wide bare ring round the dome and fill every bucket you own. When the fire comes, it goes round.' },
-    { id: 'tj-blossom', requiresAny: F, dooms: true, window: [330, 364], weight: 0.6,
+    { id: 'tj-blossom', requiresAny: F, tags: ['airborne'], dooms: true, window: [330, 364], weight: 0.6,
       text: "You breathed in a seed on day one, and it's been growing ever since.",
       clue: 'The air is thick with tiny drifting seeds. The survey drone came back sprouting.',
     omens: ['You cough up a little green leaf. Funny.', 'There is a flower bud poking out of your ear. It smells lovely.'], death: 'the seed in your lungs blossomed, and left no room to breathe.' },
