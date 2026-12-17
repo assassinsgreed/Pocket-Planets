@@ -266,5 +266,23 @@ export const HOT = {
     { id: 'td-hermit', requiresAny: D, tags: ['allies', 'water'], lore: '#driftfolk', weight: 0.6,
       text: 'A grumpy Driftfolk hermit lives in a nearby canyon. She has lots of water.',
     log: 'The hermit shouts at you for ten minutes, then fills your water tank to the brim.' },
+
+    // stories
+    { id: 'tv-snoring', requiresAny: V,
+      text: 'The volcano is snoring. A Driftfolk sign by the crater says "LET IT SLEEP".',
+      log: 'The volcano snores all night. You get used to it, like living by a railway.',
+      story: [
+        'The snoring stops for an hour. Everything holds its breath. Then it starts again.',
+        'You tiptoe past the crater on the way to the springs. It seems only polite.',
+        'You hum a lullaby near the crater, feeling silly. The snoring settles into a slow, deep rhythm.',
+      ] },
+    { id: 'td-great-dune', requiresAny: D, dooms: true, window: [200, 320],
+      text: 'A dune the size of a mountain range is rolling toward your camp at walking pace.',
+      omens: ['The horizon to the west is taller than it was last month.', 'The great dune is a day away. Sand pours over its crest like a waterfall.'],
+      death: 'the great dune rolled over the camp.' },
+    { id: 'td-free-oasis', requiresAny: D, saves: true, tags: ['water', 'food'], weight: 0.5, n: [30, 120],
+      text: 'An oasis appears on day {n}, with palm trees, a pool, and a sign: "FREE".',
+      log: 'You swim in the oasis pool. It is real. You check twice.',
+      survive: 'the oasis was real, and it stayed.' },
   ],
 };

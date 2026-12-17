@@ -357,5 +357,22 @@ export const STRANGE = {
     log: 'The fungus grows into your suit. You panic, then notice you can breathe better than ever.', survive: 'you and the fungus are best friends now.' },
     { id: 'tu-network', requiresAny: ['fungal'], lore: '#mystery', weight: 0.6, text: 'The fungal network reaches other planets. Someone is talking to you through it.',
     log: 'You press your hand to the fungus and hear a faraway voice say hello.' },
+
+    // stories
+    { id: 'tf-glacier-door', requires: ['frozen'], tags: ['tenants'], lore: '#tenants', weight: 0.5, n: [60, 250],
+      text: 'On day {n}, a door opens in the glacier. Warm air and music come out.',
+      log: 'You stand in the warm air from the glacier door and listen to the music. You do not go in.' },
+    { id: 'tg-storm-face', requires: ['gas'], dooms: true, window: [250, 350],
+      text: 'The great storm on this gas giant has a face. This year, it opens its eyes.',
+      omens: ['The great storm has turned. Its two dark eyes are on your side of the planet now.', 'The storm is speaking: a low roar that rattles your teeth. It is getting closer.'],
+      death: 'the storm looked at you properly.' },
+    { id: 'tc-crystal-voice', requiresAny: C,
+      text: 'The crystals pick up a signal from far away: a single voice, asking for help.',
+      log: 'You fall asleep listening to the voice in the crystals.',
+      story: [
+        'The voice is calm, and repeats the same message in a language you do not know.',
+        'You pick up a few words from the repetition: "here", "cold", "waiting".',
+        'You play a reply into the crystals. Weeks later the message changes to one word, over and over. You think it means "thank you".',
+      ] },
   ],
 };
