@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pocket Planets · dev</title>
+<style>
+  body { background: #07060f; color: #cfc8e8; font: 14px monospace; margin: 16px; }
+  .day { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 28px; }
+  canvas { width: 256px; height: 256px; image-rendering: pixelated; display: block; }
+  .card { background: #120f22; padding: 8px; border: 1px solid #2a2450; }
+  .dead { color: #ff7a7a; } .alive { color: #7aff9a; }
+  small { color: #8a82b0; } #err { color: #f66; white-space: pre; }
+</style>
+</head>
+<body>
+<div id="err"></div>
+<p>?seed=YYYY-MM-DD &amp; days=N &amp; soft=1</p>
+<div id="out"></div>
+<script type="module">
+  window.addEventListener('error', e => { document.getElementById('err').textContent += 'ERROR ' + e.message + '\n'; });
+  window.addEventListener('unhandledrejection', e => { document.getElementById('err').textContent += 'ERROR ' + e.reason + '\n'; });
+  import { generateDay } from './js/generator.js';
+  import { mountPlanet } from './js/render/views.js';
+  import { renderSoft } from './js/render/soft.js';
+  import { addDays, localDateKey } from './js/date.js';
+  const q = new URLSearchParams(location.search);
+  const seed = q.get('seed') || localDateKey();
+  const days = +(q.get('days') || 1);
+  const out = document.getElementById('out');
+  for (let d = 0; d < days; d++) {
+    const key = /^\d{4}-\d\d-\d\d$/.test(seed) ? addDays(seed, d) : `${seed}:${d}`;
+    const row = document.createElement('div'); row.className = 'day';
+    out.append(Object.assign(document.createElement('h3'), { textContent: key }), row);
+    for (const p of generateDay(key)) {
+      const card = document.createElement('div'); card.className = 'card';
+      const c = document.createElement('canvas'); card.append(c);
+      if (q.get('soft')) { c.width = c.height = 128; renderSoft(p, 0, c.getContext('2d')); } else mountPlanet(c, p);
+      card.insertAdjacentHTML('beforeend', `<b>${p.name}</b> <small>${p.world} · ${p.visual.pattern}</small>
+        <div class="${p.fate.survived ? 'alive' : 'dead'}">${p.fate.line}</div>
+        <small>${p.brochure}</small><ul>${p.lines.map(l => `<li><small>[${l.kind}]</small> ${l.text}</li>`).join('')}</ul>
+        <small>${p.stats.tempC}°C · ${p.stats.gravity}g · ${p.stats.dayHours ?? '∞'}h · PIP ${'★'.repeat(p.pip.stars)} "${p.pip.comment}" · lore ${p.loreIds.join(',') || '-'}</small>`);
+      row.append(card);
+    }
+  }
+</script>
+</body>
+</html>

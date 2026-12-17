@@ -5,7 +5,7 @@
 <pre id="results">running…</pre>
 <script type="module">
   import { run } from './tests/harness.js';
-  const files = ['core', 'gen', 'balance', 'state'];
+  const files = ['core', 'gen', 'balance', 'state', 'render'];
   const only = new URLSearchParams(location.search).get('only');
   const errors = [];
   for (const f of files) {

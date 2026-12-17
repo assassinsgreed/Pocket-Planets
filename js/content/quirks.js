@@ -220,7 +220,7 @@ export const QUIRKS = [
     text: 'Crystals grow on anything left standing still, about a centimetre a day. Do not nap.' },
   { id: 'q-floating-boulders', tags: ['ground'], excludes: ['gas', 'ocean'],
     text: 'Boulders float a metre off the ground and drift in the wind like slow balloons.' },
-  { id: 'q-perfect-circles', text: 'Everything grows in perfect circles: trees, rivers, even the cracks in the ground.' },
+  { id: 'q-perfect-circles', tags: ['plants'], text: 'Everything grows in perfect circles: trees, rivers, even the cracks in the ground.' },
   { id: 'q-twin-horizon', text: 'Light bends so strongly that if you look at the horizon, you can see the back of your own head, very far away.' },
   { id: 'q-sticky-sunlight', tags: ['day-cycle'], excludes: ['tidally-locked'],
     text: 'The sunlight is slightly sticky. Anything left in it slowly grows a golden crust.' },
