@@ -1,0 +1,115 @@
+import { test, assert, assertEq } from './harness.js';
+import { generatePlanet, generateDay } from '../js/generator.js';
+import { evaluateFate } from '../js/fate.js';
+import { resolveLoreUnlocks } from '../js/lore.js';
+import { createRng } from '../js/rng.js';
+import { CONTENT } from '../js/content/index.js';
+import { addDays } from '../js/date.js';
+
+const SEEDS = 3000;
+const seedKeys = Array.from({ length: SEEDS }, (_, i) => i % 2 ? addDays('2026-12-16', i) : `endless:test:${i}`);
+const days = seedKeys.map(k => generateDay(k));
+const fragById = new Map();
+for (const cat of ['worlds', 'skies', 'quirks', 'life', 'twists']) for (const f of CONTENT[cat]) fragById.set(f.id, f);
+
+test('generateDay is deterministic for a date', () => {
+  assertEq(JSON.stringify(generateDay('2026-12-16')), JSON.stringify(generateDay('2026-12-16')));
+});
+test('different dates give different planets', () => {
+  assert(JSON.stringify(generateDay('2026-12-16')) !== JSON.stringify(generateDay('2026-12-17')));
+});
+test('every day has 4 planets with 4 distinct worlds', () => {
+  for (const d of days) {
+    assertEq(d.length, 4);
+    assertEq(new Set(d.map(p => p.world)).size, 4, d[0].key);
+  }
+});
+test('every day has 1 to 3 survivors', () => {
+  for (const d of days) {
+    const s = d.filter(p => p.fate.survived).length;
+    assert(s >= 1 && s <= 3, `${d[0].key} had ${s} survivors`);
+  }
+});
+test('no unfilled placeholders in any rendered text', () => {
+  for (const d of days) for (const p of d) {
+    const texts = [p.name, p.brochure, p.fate.line, p.pip.comment, ...p.lines.map(l => l.text)];
+    for (const t of texts) assert(typeof t === 'string' && t.length && !/[{}]/.test(t), `${p.key}: "${t}"`);
+  }
+});
+test('no tag contradictions and requires always satisfied', () => {
+  for (const d of days) for (const p of d) {
+    const frs = p.fragments.map(id => fragById.get(id));
+    for (const f of frs) {
+      for (const r of f.requires || []) assert(p.tags.includes(r), `${p.key} ${f.id} requires ${r}`);
+      for (const g of frs) for (const x of f.excludes || []) assert(!(g.tags || []).includes(x), `${p.key} ${f.id} excludes ${x} from ${g.id}`);
+    }
+  }
+});
+test('reveal lines are ordered world, sky, quirks, life, twist', () => {
+  const order = { world: 0, sky: 1, quirk: 2, life: 3, twist: 4 };
+  for (const p of days[0]) {
+    const ks = p.lines.map(l => order[l.kind]);
+    assertEq(ks, [...ks].sort((a, b) => a - b));
+  }
+});
+test('planet stats are sane', () => {
+  for (const p of days.slice(0, 200).flat()) {
+    assert(Number.isFinite(p.stats.tempC) && Number.isFinite(p.stats.gravity) && p.stats.gravity > 0);
+    assert(p.stats.dayHours === null || p.stats.dayHours > 0);
+    assert(p.pip.stars >= 1 && p.pip.stars <= 5);
+  }
+});
+
+// fate rules on synthetic fragments
+const r = () => createRng(1);
+test('fate: uncountered lethal kills within its window', () => {
+  const f = evaluateFate([{ id: 'x', danger: 'lethal', window: [10, 20], death: 'boom.' }], [], r());
+  assert(!f.survived); assert(f.day >= 10 && f.day <= 20); assertEq(f.causeId, 'x');
+  assert(f.line.startsWith(`Day ${f.day}: `));
+});
+test('fate: countered lethal survives', () => {
+  const f = evaluateFate([{ id: 'x', danger: 'lethal', counters: ['caves'], window: [1, 2], death: 'd', survive: 'the caves saved you.' }], ['caves'], r());
+  assert(f.survived); assertEq(f.day, 365); assertEq(f.line, 'Day 365: the caves saved you.');
+});
+test('fate: two harsh kill, one harsh survives', () => {
+  const h1 = { id: 'a', danger: 'harsh', window: [50, 60], death: 'a.' };
+  const h2 = { id: 'b', danger: 'harsh', window: [100, 120], death: 'b.' };
+  const two = evaluateFate([h1, h2], [], r());
+  assert(!two.survived); assertEq(two.causeId, 'b');
+  assert(evaluateFate([h1], [], r()).survived);
+});
+test('fate: saves twist overrides lethal', () => {
+  const f = evaluateFate([{ id: 'x', danger: 'lethal', window: [1, 2], death: 'd' }, { id: 't', saves: true, survive: 'rescued.' }], [], r());
+  assert(f.survived); assertEq(f.line, 'Day 365: rescued.');
+});
+test('fate: dooms twist kills a safe planet', () => {
+  const f = evaluateFate([{ id: 's' }, { id: 't', dooms: true, window: [300, 310], death: 'surprise.' }], [], r());
+  assert(!f.survived); assertEq(f.causeId, 't');
+});
+test('fate: earliest lethal is the cause', () => {
+  const f = evaluateFate([{ id: 'late', danger: 'lethal', window: [200, 210], death: 'l' }, { id: 'early', danger: 'lethal', window: [3, 5], death: 'e' }], [], r());
+  assertEq(f.causeId, 'early');
+});
+test('fate: same rng seed gives same day', () => {
+  const fr = [{ id: 'x', danger: 'lethal', window: [1, 300], death: 'd' }];
+  assertEq(evaluateFate(fr, [], createRng(9)).day, evaluateFate(fr, [], createRng(9)).day);
+});
+
+// lore
+const codex = [
+  { id: 'mystery-1', thread: 'mystery', order: 1 }, { id: 'mystery-2', thread: 'mystery', order: 2 },
+  { id: 'bw-1', thread: 'brightwell', order: 1 },
+];
+test('lore: thread links unlock in order', () => {
+  const p = [{ loreIds: ['#mystery'] }];
+  assertEq(resolveLoreUnlocks(p, [], codex), ['mystery-1']);
+  assertEq(resolveLoreUnlocks(p, ['mystery-1'], codex), ['mystery-2']);
+  assertEq(resolveLoreUnlocks(p, ['mystery-1', 'mystery-2'], codex), []);
+});
+test('lore: direct ids unlock once, two thread links in a day unlock two', () => {
+  const p = [{ loreIds: ['bw-1', '#mystery'] }, { loreIds: ['bw-1', '#mystery'] }];
+  assertEq(resolveLoreUnlocks(p, [], codex), ['bw-1', 'mystery-1', 'mystery-2']);
+});
+test('lore: unknown ids are ignored', () => {
+  assertEq(resolveLoreUnlocks([{ loreIds: ['nope', '#nothread'] }], [], codex), []);
+});
