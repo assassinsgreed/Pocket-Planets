@@ -1,0 +1,47 @@
+// Daily modifiers: about a third of rounds get one. A modifier changes the odds for all
+// four planets of that round, and the player is told about it before picking.
+//   title ≤ 24 chars, text ≤ 90 chars, both shown on the pick screen.
+//   tuning: overrides CONTENT settings (harshRisk, lifeChance, twistChance, themeBoost, loreWeight).
+//   weigh:  [{ cats?, tags?, lore?, by }] multiplies the weight of matching fragments
+//           (any of `tags`, or a `lore` link in the list) in those categories (default: all).
+export const MODIFIERS = [
+  { id: 'm-volcano-week', title: 'Volcano Week',
+    text: "This week's featured worlds are hot ones. Brightwell recommends sturdy boots.",
+    weigh: [{ cats: ['worlds'], tags: ['volcanic', 'lava'], by: 8 }] },
+  { id: 'm-ocean-week', title: 'Ocean Week',
+    text: 'Brightwell is clearing its stock of wet planets. Swimming lessons not included.',
+    weigh: [{ cats: ['worlds'], tags: ['ocean', 'reef', 'swamp'], by: 6 }] },
+  { id: 'm-big-freeze', title: 'The Big Freeze',
+    text: 'A cold snap across the sector. Expect frozen worlds, and pack a second jumper.',
+    weigh: [{ cats: ['worlds'], tags: ['frozen', 'ice', 'snow'], by: 5 }] },
+  { id: 'm-garden-week', title: 'Garden Week',
+    text: 'Green worlds are on special offer. PIP has been told to stop eating the samples.',
+    weigh: [{ cats: ['worlds'], tags: ['forest', 'garden', 'plants'], by: 4 }] },
+  { id: 'm-budget-cuts', title: 'Budget Cuts',
+    text: 'Brightwell has cut the safety budget. A single harsh hazard is now a coin toss.',
+    tuning: { harshRisk: 0.55 } },
+  { id: 'm-safety-week', title: 'Safety Week',
+    text: "Brightwell Safety Week! A single harsh hazard won't kill you. Lethal ones still will.",
+    tuning: { harshRisk: 0 } },
+  { id: 'm-solar-maximum', title: 'Solar Maximum',
+    text: 'The local sun is in a bad mood. Expect storms, radiation and very good auroras.',
+    weigh: [{ cats: ['skies', 'quirks'], tags: ['storms', 'radiation', 'weather'], by: 6 }] },
+  { id: 'm-quiet-sector', title: 'Quiet Sector',
+    text: 'The survey found no lifeforms in this sector today. None at all. Not even moss.',
+    tuning: { lifeChance: 0 } },
+  { id: 'm-wildlife-census', title: 'Wildlife Census',
+    text: 'Every planet on offer today has something living on it. PIP will not say what.',
+    tuning: { lifeChance: 1 } },
+  { id: 'm-strange-readings', title: 'Strange Readings',
+    text: 'The survey instruments are acting up. Expect surprises, and watch for signs.',
+    tuning: { twistChance: 0.85 } },
+  { id: 'm-driftfolk-fair', title: 'Driftfolk Fair',
+    text: 'The Driftfolk are on the move this week. Friendly faces are easier to find.',
+    weigh: [{ tags: ['allies'], lore: ['#driftfolk'], by: 4 }] },
+  { id: 'm-tenant-activity', title: 'Tenant Activity',
+    text: 'Former Tenant machines are waking up across the sector. Nobody knows why.',
+    weigh: [{ tags: ['tenants'], lore: ['#tenants'], by: 5 }] },
+  { id: 'm-clearance-sale', title: 'Clearance Sale',
+    text: 'Brightwell is clearing old stock. Nothing on these planets quite matches.',
+    tuning: { themeBoost: 0.5 } },
+];

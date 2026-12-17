@@ -1,6 +1,7 @@
 import { test, assert, assertEq } from './harness.js';
-import { generatePlanet, generateDay } from '../js/generator.js';
-import { evaluateFate, GENERIC_LOG, MAX_GENERIC } from '../js/fate.js';
+import { generatePlanet, generateDay, dayModifier } from '../js/generator.js';
+import { evaluateFate, assessFate, GENERIC_LOG, MAX_GENERIC } from '../js/fate.js';
+import { fillTemplate } from '../js/text.js';
 import { resolveLoreUnlocks } from '../js/lore.js';
 import { createRng } from '../js/rng.js';
 import { CONTENT } from '../js/content/index.js';
@@ -70,9 +71,9 @@ test('no tag contradictions and requires always satisfied', () => {
     }
   }
 });
-test('reveal lines are ordered world, sky, quirks, life, twist', () => {
-  const order = { world: 0, sky: 1, quirk: 2, life: 3, twist: 4 };
-  for (const p of days[0]) {
+test('reveal lines are ordered world, sky, quirks, life, clue, twist', () => {
+  const order = { world: 0, sky: 1, quirk: 2, life: 3, clue: 4, twist: 5 };
+  for (const p of days.slice(0, 300).flat()) {
     const ks = p.lines.map(l => order[l.kind]);
     assertEq(ks, [...ks].sort((a, b) => a - b));
   }
@@ -481,4 +482,138 @@ test('alien names carry no numbers or numerals', () => {
 });
 test('tidally locked planets are drawn locked to their sun', () => {
   for (const d of days) for (const p of d) assertEq(!!p.visual.locked, p.tags.includes('tidally-locked'), p.key);
+});
+
+// Danger colours on the pick card
+test('lines carry the danger of their fragment', () => {
+  for (const d of days) for (const p of d) for (const l of p.lines) {
+    if (l.kind === 'clue') { assert(!('danger' in l), `${p.key}: clue line has danger`); continue; }
+    const f = fragById.get(l.id);
+    const want = f.dooms ? 'lethal' : f.danger;
+    assertEq(l.danger, want, `${p.key} ${l.id}`);
+  }
+});
+
+// Twist clues
+const allTwists = CONTENT.twists;
+test('every twist that can kill has a clue', () => {
+  const missing = allTwists.filter(t => (t.dooms || t.danger) && !t.clue).map(t => t.id);
+  assert(!missing.length, `no clue: ${missing.join(', ')}`);
+});
+test('clues are short and fill every placeholder', () => {
+  for (const t of allTwists) if (t.clue !== undefined) {
+    assert(typeof t.clue === 'string' && t.clue.trim(), `${t.id}: empty clue`);
+    assert(t.clue.length <= 90, `${t.id}: clue ${t.clue.length} chars`);
+    const filled = fillTemplate(t.clue, createRng(1), { name: 'Zed', stars: 3 }, t);
+    assert(!/[{}]/.test(filled), `${t.id}: unfilled "${filled}"`);
+  }
+});
+test('a twist with a clue shows it as a line just before the hidden twist', () => {
+  let seen = 0;
+  for (const d of days) for (const p of d) {
+    const clue = p.lines.find(l => l.kind === 'clue');
+    const tw = p.twist && fragById.get(p.twist);
+    if (!tw || !tw.clue) { assert(!clue, `${p.key}: clue without a clued twist`); continue; }
+    seen++;
+    assertEq(clue.id, `${p.twist}:clue`, p.key);
+    const i = p.lines.indexOf(clue);
+    assertEq(p.lines[i + 1].id, p.twist, p.key);
+  }
+  assert(seen > 1000, `only ${seen} clues seen`);
+});
+
+// Why it happened
+const ex = f => f.explain;
+test('fate.explain: killedBy matches the cause and names a fragment on the planet', () => {
+  for (const d of days) for (const p of d) {
+    const e = ex(p.fate), ids = new Set(p.lines.map(l => l.id));
+    assertEq(e.killedBy, p.fate.causeId, p.key);
+    for (const w of e.worsened) assert(ids.has(w.danger) && ids.has(w.by), `${p.key}: worsened ${JSON.stringify(w)}`);
+    for (const s of e.saved) assert(ids.has(s.danger) && ids.has(s.by), `${p.key}: saved ${JSON.stringify(s)}`);
+    assert(e.luck === null || e.luck === 'lucky' || e.luck === 'unlucky', p.key);
+    if (e.luck === 'unlucky') assert(!p.fate.survived, p.key);
+    if (e.luck === 'lucky') assert(p.fate.survived, p.key);
+    for (const s of e.saved) assert(s.danger !== e.killedBy, `${p.key}: saved from what killed you`);
+  }
+});
+test('fate.explain: a saved danger prefers a counter shown on the card', () => {
+  for (const d of days) for (const p of d) for (const s of ex(p.fate).saved) {
+    const f = fragById.get(s.danger), by = fragById.get(s.by);
+    if (by.saves) continue;
+    assert((by.tags || []).some(t => f.counters.includes(t)), `${p.key}: ${s.by} does not counter ${s.danger}`);
+    if (s.by === p.twist) {
+      const shown = p.fragments.filter(id => id !== p.twist && id !== s.danger).map(id => fragById.get(id));
+      assert(!shown.some(g => (g.tags || []).some(t => f.counters.includes(t))), `${p.key}: hidden twist credited over a shown fact`);
+    }
+  }
+});
+test('fate.explain on synthetic years', () => {
+  const h1 = { id: 'a', danger: 'harsh', window: [50, 60], death: 'a.' };
+  const h2 = { id: 'b', danger: 'harsh', window: [100, 120], death: 'b.' };
+  const two = evaluateFate([h1, h2], [], r());
+  assertEq(two.explain, { killedBy: 'b', worsened: [{ danger: 'b', by: 'a' }], saved: [], luck: null });
+  assertEq(evaluateFate([h1], [], r(), {}, { harshRisk: 1 }).explain.luck, 'unlucky');
+  assertEq(evaluateFate([h1], [], r(), {}, { harshRisk: 0.000001 }).explain.luck, 'lucky');
+  assertEq(evaluateFate([h1], [], r(), {}, { harshRisk: 0 }).explain.luck, null);
+  const cave = { id: 'c', tags: ['caves'] }, tw = { id: 't', tags: ['caves'] };
+  const lethal = { id: 'l', danger: 'lethal', counters: ['caves'], window: [1, 2], death: 'd' };
+  assertEq(evaluateFate([lethal, tw, cave], ['caves'], r(), {}, { twistId: 't' }).explain.saved, [{ danger: 'l', by: 'c' }]);
+  assertEq(evaluateFate([lethal, tw], ['caves'], r(), {}, { twistId: 't' }).explain.saved, [{ danger: 'l', by: 't' }]);
+  const saver = { id: 's', saves: true, survive: 'ok.' };
+  assertEq(evaluateFate([{ ...lethal, counters: [] }, saver], [], r()).explain, { killedBy: null, worsened: [], saved: [{ danger: 'l', by: 's' }], luck: null });
+});
+// PIP
+test('PIP: stars are 2–5 and agree with a lifeless survey about seven times in ten', () => {
+  let agree = 0, n = 0;
+  for (const d of days) for (const p of d) {
+    assert(p.pip.stars >= 2 && p.pip.stars <= 5, p.key);
+    const seen = p.fragments.filter(id => id !== p.life).map(id => fragById.get(id));
+    const good = assessFate(seen, [...new Set(seen.flatMap(f => f.tags || []))]) !== 'deadly';
+    if (good === p.pip.stars >= 4) agree++;
+    n++;
+  }
+  const rate = agree / n;
+  assert(rate > 0.65 && rate < 0.75, `PIP agrees ${(100 * rate).toFixed(1)}%`);
+});
+test('fillTemplate fills {stars} from the context', () => {
+  assertEq(fillTemplate('{stars} stars', createRng(1), { stars: 4 }), '4 stars');
+});
+
+// Daily modifiers
+test('modifiers are well formed', () => {
+  const mods = CONTENT.modifiers;
+  assert(mods.length >= 10 && mods.length <= 14, `${mods.length} modifiers`);
+  assertEq(new Set(mods.map(m => m.id)).size, mods.length, 'duplicate ids');
+  for (const m of mods) {
+    assert(m.title && m.title.length <= 24, `${m.id}: title`);
+    assert(m.text && m.text.length <= 90, `${m.id}: text ${m.text.length} chars`);
+    for (const w of m.weigh || []) assert(w.by > 0 && (w.tags || w.lore), `${m.id}: weigh`);
+  }
+});
+test('about 35% of rounds have a modifier, the same on all four planets', () => {
+  let n = 0;
+  for (const d of days) {
+    const m = dayModifier(d[0].key.split('#')[0]);
+    if (m) n++;
+    for (const p of d) assertEq(p.modifier, m, p.key);
+    if (m) assertEq(Object.keys(m).sort(), ['id', 'text', 'title'], d[0].key);
+  }
+  const rate = n / days.length;
+  assert(rate > 0.31 && rate < 0.39, `${(100 * rate).toFixed(1)}% modifier rounds`);
+});
+test('modifiers never change the shared content', () => {
+  const before = JSON.stringify(CONTENT);
+  for (const m of CONTENT.modifiers) generateDay('2026-12-16', CONTENT, { modifier: m.id });
+  assertEq(JSON.stringify(CONTENT), before);
+});
+test('a forced modifier applies, and null forces none', () => {
+  const quiet = Array.from({ length: 40 }, (_, i) => generateDay(addDays('2027-01-01', i), CONTENT, { modifier: 'm-quiet-sector' }));
+  assert(quiet.flat().every(p => p.life === null && p.modifier.id === 'm-quiet-sector'), 'quiet sector had life');
+  assert(generateDay('2026-12-16', CONTENT, { modifier: null }).every(p => p.modifier === null));
+});
+test('fate.explain: an aggravated danger names what made it worse', () => {
+  const h = { id: 'h', danger: 'harsh', window: [50, 60], death: 'h.', aggravates: { rain: 'Wet.' } };
+  const f = evaluateFate([h, { id: 'w', tags: ['rain'] }], ['rain'], r());
+  assertEq(f.explain.killedBy, 'h');
+  assertEq(f.explain.worsened, [{ danger: 'h', by: 'w' }]);
 });

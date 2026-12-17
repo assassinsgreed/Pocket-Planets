@@ -1,6 +1,6 @@
 // Assembles planets from handwritten fragments, seeded by a key (date or endless).
 import { createRng, hashString } from './rng.js';
-import { evaluateFate } from './fate.js';
+import { evaluateFate, assessFate } from './fate.js';
 import { fillTemplate } from './text.js';
 import { CONTENT } from './content/index.js';
 import { makeName } from './names.js';
@@ -44,6 +44,20 @@ function choose(rng, pool, tags, chosen, extraFilter, { loreWeight = 1, themeBoo
 
 function round1(x) { return Math.round(x * 10) / 10; }
 
+// PIP surveys geology, not biology: it rates a planet as if the lifeform were not there,
+// and even then gets about three planets in ten backwards (PIP_NOISE). Tuned so that
+// always trusting PIP wins 52–62% of days (the balance tests check it): better than
+// chance (~43%), but not a win button.
+const PIP_NOISE = 0.3;
+
+function pipStars(chosen, life, rng) {
+  const seen = chosen.filter(f => f !== life);
+  const tags = [...new Set(seen.flatMap(f => f.tags || []))];
+  const verdict = assessFate(seen, tags);
+  const good = (verdict !== 'deadly') !== rng.chance(PIP_NOISE);
+  return good ? rng.int(4, 5) : rng.int(2, 3);
+}
+
 export function generatePlanet(seedKey, slot, { reroll = 0, excludeWorlds = [] } = {}, content = CONTENT) {
   const key = `${seedKey}#${slot}.${reroll}`;
   const rng = createRng(key);
@@ -74,7 +88,7 @@ export function generatePlanet(seedKey, slot, { reroll = 0, excludeWorlds = [] }
 
   const name = makeName(rng.fork('name'), tags, content.names);
   // PIP's star rating is fixed first, so a fragment that quotes it ({stars}) agrees with the card.
-  const ctx = { name, stars: rng.fork('stars').int(2, 5) };
+  const ctx = { name, stars: pipStars(chosen, life, rng.fork('stars')) };
   const textRng = rng.fork('text');
   const kinds = [[world, 'world'], [sky, 'sky'], ...quirks.map(q => [q, 'quirk']), [life, 'life'], [twist, 'twist']];
   // The card shows every danger and one harmless quirk; other harmless quirks stay off it and
@@ -86,8 +100,15 @@ export function generatePlanet(seedKey, slot, { reroll = 0, excludeWorlds = [] }
   const lines = kinds.filter(([f]) => f).map(([f, kind]) => {
     const line = { id: f.id, kind, text: fillTemplate(f.text, textRng, ctx, f) };
     if (hiddenIds.includes(f.id)) line.hidden = true;
+    const danger = f.dooms ? 'lethal' : f.danger;
+    if (danger) line.danger = danger;
     return line;
   });
+  // A twist's clue is visible before the pick; the twist itself is not. Its own rng
+  // keeps the other lines' numbers the same whether or not a clue is written.
+  if (twist && twist.clue) {
+    lines.splice(lines.length - 1, 0, { id: `${twist.id}:clue`, kind: 'clue', text: fillTemplate(twist.clue, rng.fork('clue'), ctx, twist) });
+  }
 
   const statRng = rng.fork('stats');
   const [tmin, tmax] = world.temp || [-20, 40];
@@ -129,11 +150,52 @@ export function generatePlanet(seedKey, slot, { reroll = 0, excludeWorlds = [] }
   return {
     key, slot, name, world: world.id, sky: sky.id, quirks: quirks.map(q => q.id),
     life: life && life.id, twist: twist && twist.id, fragments: chosen.map(f => f.id),
-    tags, lines, stats: { tempC, gravity, dayHours }, visual, pip, brochure, fate, loreIds,
+    tags, lines, stats: { tempC, gravity, dayHours }, visual, pip, brochure, fate, loreIds, modifier: null,
   };
 }
 
-export function generateDay(seedKey, content = CONTENT) {
+// Daily modifiers: about a third of rounds (daily or endless, by seed key) change the odds.
+const MODIFIER_CHANCE = 0.35;
+const CATS = ['worlds', 'skies', 'quirks', 'life', 'twists'];
+
+function modifierFor(seedKey, content) {
+  const mods = content.modifiers || [];
+  const rng = createRng(`${seedKey}#modifier`);
+  if (!mods.length || !rng.chance(MODIFIER_CHANCE)) return null;
+  return rng.pick(mods);
+}
+
+const publicModifier = m => m && { id: m.id, title: m.title, text: m.text };
+
+/** The round's daily modifier, `{ id, title, text }`, or null on an ordinary round. */
+export function dayModifier(seedKey, content = CONTENT) {
+  return publicModifier(modifierFor(seedKey, content));
+}
+
+// A copy of the content with a modifier's tuning and weights applied. CONTENT itself is
+// never touched. `weigh` entries multiply the weight of fragments (in `cats`, default all)
+// carrying any of `tags`, or linked to any of the `lore` threads.
+export function applyModifier(content, mod) {
+  if (!mod) return content;
+  const out = { ...content, ...(mod.tuning || {}) };
+  for (const w of mod.weigh || []) {
+    const hit = f => (w.tags || []).some(t => (f.tags || []).includes(t)) || (w.lore || []).includes(f.lore);
+    for (const cat of w.cats || CATS) {
+      out[cat] = out[cat].map(f => (hit(f) ? { ...f, weight: (f.weight ?? 1) * w.by } : f));
+    }
+  }
+  return out;
+}
+
+/**
+ * The four planets of a round. `opts.modifier` (an id) forces a modifier, or `null`
+ * forces none; by default the seed key decides.
+ */
+export function generateDay(seedKey, base = CONTENT, opts = {}) {
+  const mod = opts.modifier !== undefined
+    ? (base.modifiers || []).find(m => m.id === opts.modifier) || null
+    : modifierFor(seedKey, base);
+  const content = applyModifier(base, mod);
   const planets = [];
   for (let slot = 0; slot < 4; slot++) {
     planets.push(generatePlanet(seedKey, slot, { excludeWorlds: planets.map(p => p.world) }, content));
@@ -149,5 +211,6 @@ export function generateDay(seedKey, content = CONTENT) {
   };
   if (survivors() === 0) fix(true);
   else if (survivors() === 4) fix(false);
+  for (const p of planets) p.modifier = publicModifier(mod);
   return planets;
 }

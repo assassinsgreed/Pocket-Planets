@@ -1,5 +1,5 @@
-import { test, assert } from './harness.js';
-import { generateDay } from '../js/generator.js';
+import { test, assert, assertEq } from './harness.js';
+import { generateDay, dayModifier } from '../js/generator.js';
 import { CONTENT } from '../js/content/index.js';
 import { addDays } from '../js/date.js';
 
@@ -7,10 +7,41 @@ const N = 3000;
 const planets = [];
 for (let i = 0; i < N; i++) planets.push(...generateDay(addDays('2026-12-16', i)));
 const pct = (n) => (100 * n) / planets.length;
+const daysOf = ps => Array.from({ length: ps.length / 4 }, (_, i) => ps.slice(4 * i, 4 * i + 4));
+const survival = ps => (100 * ps.filter(p => p.fate.survived).length) / ps.length;
+// Always trusting PIP: pick its top-rated planet, ties going to the lowest slot.
+const pipPick = day => day.reduce((best, p) => (p.pip.stars > best.pip.stars ? p : best));
+const pipWin = ds => (100 * ds.filter(d => pipPick(d).fate.survived).length) / ds.length;
+const modDays = daysOf(planets).filter(d => d[0].modifier);
+// Every modifier forced on its own run of days, to check each one's balance.
+const MOD_DAYS = 200;
+const byMod = new Map(CONTENT.modifiers.map(m => [m.id,
+  Array.from({ length: MOD_DAYS }, (_, i) => generateDay(addDays('2030-01-01', i), CONTENT, { modifier: m.id }))]));
 
 test(`survival rate per planet is 35–50%`, () => {
   const s = pct(planets.filter(p => p.fate.survived).length);
   assert(s >= 35 && s <= 50, `survival ${s.toFixed(1)}%`);
+});
+test("always picking PIP's top-rated planet survives 52–62% of days", () => {
+  const w = pipWin(daysOf(planets));
+  assert(w >= 52 && w <= 62, `PIP top pick ${w.toFixed(1)}%`);
+});
+test('modifier days are about a third of days', () => {
+  const share = (100 * modDays.length) / (N);
+  assert(share >= 30 && share <= 40, `${share.toFixed(1)}% modifier days`);
+  assertEq(modDays.length, Array.from({ length: N }, (_, i) => dayModifier(addDays('2026-12-16', i))).filter(Boolean).length);
+});
+test('every modifier keeps 1–3 survivors a day and 25–60% survival', () => {
+  const bad = [];
+  for (const [id, ds] of byMod) {
+    for (const d of ds) {
+      const n = d.filter(p => p.fate.survived).length;
+      if (n < 1 || n > 3) bad.push(`${id} ${d[0].key}: ${n} survivors`);
+    }
+    const s = survival(ds.flat());
+    if (s < 25 || s > 60) bad.push(`${id}: survival ${s.toFixed(1)}%`);
+  }
+  assert(!bad.length, bad.slice(0, 8).join('; '));
 });
 test('25–45% of planets carry lore', () => {
   const l = pct(planets.filter(p => p.loreIds.length).length);
@@ -76,5 +107,10 @@ test('dangerous fragments have death text', () => {
   const top = [...causes].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([id, n]) => `${id} ${(100 * n / planets.length).toFixed(1)}%`).join(', ');
   const daysByCount = [0, 0, 0, 0, 0];
   for (let i = 0; i < planets.length; i += 4) daysByCount[planets.slice(i, i + 4).filter(p => p.fate.survived).length]++;
-  test(`metrics: survive ${surv}% · lore ${lore}% · twist ${twist}% · story ${story}% · survivors/day ${daysByCount.join('/')} · top causes: ${top}`, () => {});
+  const pip = pipWin(daysOf(planets)).toFixed(1);
+  const mods = modDays.flat();
+  test(`metrics on modifier days: ${modDays.length}/${N} days · survive ${survival(mods).toFixed(1)}% · PIP top pick ${pipWin(modDays).toFixed(1)}%`, () => {});
+  const perMod = [...byMod].map(([id, ds]) => `${id.replace(/^m-/, '')} ${survival(ds.flat()).toFixed(0)}%/${pipWin(ds).toFixed(0)}%`).join(', ');
+  test(`metrics per modifier (survive/PIP pick): ${perMod}`, () => {});
+  test(`metrics: survive ${surv}% · PIP top pick ${pip}% · lore ${lore}% · twist ${twist}% · story ${story}% · survivors/day ${daysByCount.join('/')} · top causes: ${top}`, () => {});
 }
