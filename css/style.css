@@ -80,6 +80,10 @@ header.top nav { display: flex; gap: 8px; flex-wrap: wrap; }
 .intro { text-align: center; margin: 4px 0 16px; color: var(--dim); }
 .intro b { color: var(--gold); font-weight: normal; }
 .mode-banner { font-family: 'PressStart', monospace; font-size: 10px; color: var(--pip); text-align: center; margin-bottom: 10px; }
+/* the round's daily modifier */
+.modifier { max-width: 760px; margin: 0 auto 16px; padding: 8px 12px; text-align: center; background: #2a0d2a; border: 2px dashed #ff8ad8; color: #f3c9e6; }
+.modifier .mt { font-family: 'PressStart', monospace; font-size: 11px; color: #ff8ad8; margin-bottom: 4px; line-height: 1.5; }
+.modifier .mt::before { content: '★ '; }
 
 /* ── pick grid ────────────────────────────────────────────────────────── */
 .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
@@ -113,6 +117,28 @@ header.top nav { display: flex; gap: 8px; flex-wrap: wrap; }
 .facts li.twist::before { content: '!'; color: var(--gold); font-family: 'PressStart', monospace; font-size: 11px; }
 .facts li.found::before { content: '?'; color: var(--pip); font-family: 'PressStart', monospace; font-size: 11px; }
 .facts .kind { font-family: 'PressStart', monospace; font-size: 10px; color: var(--dim); width: 5ch; /* longest label: QUIRK/TWIST/WORLD */ }
+/* Dangers use the diary's colours: harsh like its warnings, lethal like its deaths. */
+.facts li.danger-harsh::before { color: var(--gold); }
+.facts li.danger-harsh .ft { color: #ffe9b0; }
+.facts li.danger-harsh .kind { color: #c9a640; }
+.facts li.danger-lethal::before { color: var(--bad); }
+.facts li.danger-lethal .ft { color: #ffb3bc; }
+.facts li.danger-lethal .kind { color: #d0606c; }
+/* a sign: something odd you can notice before landing, hinting at a hidden twist */
+.facts li.clue::before { content: '~'; color: #ff8ad8; font-family: 'PressStart', monospace; font-size: 11px; }
+.facts li.clue .kind { color: #c070a8; }
+.facts li.clue .ft { color: #f3c9e6; font-style: italic; }
+/* what each fact did, once the year is over */
+.why { display: inline-block; margin-left: 6px; font-family: 'PressStart', monospace; font-size: 10px; font-style: normal; padding: 2px 5px; vertical-align: 1px; line-height: 1.3; white-space: nowrap; }
+.why-killed { background: #4a0a14; color: #ffc2c8; border: 2px solid var(--bad); }
+.why-worse { background: #3a1e05; color: #ffd2b0; border: 2px solid #ff9a4a; }
+.why-saved { background: #0a3a18; color: var(--good); border: 2px solid var(--good); }
+.why-countered { background: transparent; color: var(--dim); border: 2px dashed #4a4278; }
+.why-sum { margin: 8px auto 0; max-width: 640px; font-size: 20px; color: var(--text); }
+.why-sum div + div { color: var(--pip); }
+.why-sum.small { margin: 0 0 10px; font-size: 19px; color: var(--pip); }
+/* screen readers only */
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* ── your year ────────────────────────────────────────────────────────── */
 .journey { max-width: 760px; margin: 0 auto; }

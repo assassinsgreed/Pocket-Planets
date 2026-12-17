@@ -10,6 +10,7 @@ import { mountPlanet, setMotion } from '../render/views.js';
 import { startStarfield } from '../render/starfield.js';
 import { CONTENT } from '../content/index.js';
 import { slotForKey, isAdvanceKey, ownsKeys, isTyping } from './keys.js';
+import { explainChips, explainSummary, luckLine } from './explain.js';
 
 const $ = sel => document.querySelector(sel);
 const screen = $('#screen');
@@ -30,7 +31,9 @@ const today = isLocal && /^\d{4}-\d\d-\d\d$/.test(params.get('date') || '') ? pa
 
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let fx = store.getSetting('fx', !reducedMotion);
-let daily = startDaily(today, store);
+// ?fake=1 (local only) fills in round 2's engine fields on rounds that lack them, to try the UI.
+const devFake = isLocal && params.get('fake') ? (await import('../../dev/fake-round2.js')).decorate : r => r;
+let daily = devFake(startDaily(today, store));
 let current = daily;           // the round on screen (daily or endless)
 let endlessRun = null;
 let sessionNewLore = new Set();
@@ -76,16 +79,30 @@ function fmtStats(p) {
   const parts = [`${s.tempC} °C`, `${s.gravity} g`, `DAY ${s.dayHours == null ? 'NEVER ENDS' : s.dayHours + ' H'}`];
   return parts.flatMap((t, i) => [i ? ' · ' : null, h('span', { class: 'nowrap' }, t)]).filter(Boolean);
 }
-const KIND = { world: 'WORLD', sky: 'SKY', quirk: 'QUIRK', life: 'LIFE', twist: 'TWIST', found: 'FOUND' };
+const KIND = { world: 'WORLD', sky: 'SKY', quirk: 'QUIRK', life: 'LIFE', twist: 'TWIST', found: 'FOUND', clue: 'SIGN' };
+const DANGER = { harsh: 'dangerous', lethal: 'deadly' };
 const stars = p => `${'★'.repeat(p.pip.stars)}${'☆'.repeat(5 - p.pip.stars)}`;
 const pipText = p => `PIP ${stars(p)} "${p.pip.comment}"`;
 // Before landing, the twist and the hidden quirks stay secret: they come out in the diary.
-// Afterwards, a hidden quirk is listed as something you found.
-const facts = (p, { twist = true } = {}) => h('ul', { class: 'facts' },
+// Afterwards, a hidden quirk is listed as something you found. A dangerous fact is coloured
+// like the diary's warnings (harsh) or its deaths (lethal); chips say what each fact did.
+const facts = (p, { twist = true, chips = new Map() } = {}) => h('ul', { class: 'facts' },
   p.lines.filter(l => twist || (l.kind !== 'twist' && !l.hidden)).map(l => {
     const kind = l.hidden ? 'found' : l.kind;
-    return h('li', { class: kind }, h('span', { class: 'kind' }, KIND[kind]), l.text);
+    const danger = DANGER[l.danger] ? `danger-${l.danger}` : '';
+    return h('li', { class: `${kind} ${danger}`.trim() }, h('span', { class: 'kind' }, KIND[kind] || kind.toUpperCase()),
+      h('span', { class: 'ft' }, l.text,
+        DANGER[l.danger] ? h('span', { class: 'sr' }, ` (${DANGER[l.danger]})`) : null,
+        ...(chips.get(l.id) || []).map(c => h('span', { class: `why why-${c.kind}` }, c.text))));
   }));
+// A round's daily modifier: the same on all four planets, or none.
+const modifierOf = round => (round.planets[0] && round.planets[0].modifier) || null;
+function modifierBanner(round) {
+  const m = modifierOf(round);
+  if (!m) return null;
+  return h('div', { class: 'modifier', role: 'note' },
+    h('div', { class: 'mt' }, `${round.mode === 'daily' ? 'TODAY' : 'THIS ROUND'}: ${m.title}`), h('div', { class: 'mx' }, m.text));
+}
 const logItem = (e, text = e.text) => h('li', { class: e.tone },
   h('span', { class: 'day' }, `DAY ${e.day}`), h('span', { class: 'text' }, text));
 function logList(log) { return h('ol', { class: 'log' }, log.map(e => logItem(e))); }
@@ -103,6 +120,8 @@ function renderPick() {
   if (current.mode === 'endless') screen.append(h('div', { class: 'mode-banner' }, `RUN: SURVIVED ${current.tally.survived} OF ${current.tally.played}`));
   screen.append(h('p', { class: 'intro' },
     h('b', {}, 'Brightwell Interstellar thanks you for your service!'), ' Pick a planet. Survive a year. Tell us if it\'s livable.'));
+  const banner = modifierBanner(current);
+  if (banner) screen.append(banner);
   const grid = h('div', { class: 'grid', role: 'group', 'aria-label': 'Choose a planet' });
   let cursor = 0;
   const cards = current.planets.map((p, i) => {
@@ -258,7 +277,11 @@ function renderReveal(animate, newLore = []) {
 
   const big = h('div', { class: 'big' }, fate.survived ? 'YOU SURVIVED' : 'YOU DIED');
   const line = h('div', { class: 'line' });
-  screen.append(h('div', { class: `verdict ${fate.survived ? 'alive' : 'dead'}` }, big, line));
+  // Why it went that way: what killed or saved you, and whether luck came into it.
+  const pickedPlanet = current.planets[picked];
+  const why = [explainSummary(pickedPlanet), luckLine(pickedPlanet)].filter(Boolean);
+  screen.append(h('div', { class: `verdict ${fate.survived ? 'alive' : 'dead'}` }, big, line,
+    why.length ? h('div', { class: 'why-sum' }, ...why.map(t => h('div', {}, t))) : null));
 
   const tabs = h('div', { class: 'tabs', role: 'tablist' });
   const panel = h('div', { class: 'panel', role: 'tabpanel' });
@@ -282,7 +305,7 @@ function renderReveal(animate, newLore = []) {
       h('button', { type: 'button', onclick: () => goEndless() }, 'Play endless →'),
       countdownEl());
   } else {
-    after.append(h('button', { type: 'button', class: 'gold', onclick: () => { nextEndlessRound(current, store); renderPick(); } }, 'Next planets →'),
+    after.append(h('button', { type: 'button', class: 'gold', onclick: () => { devFake(nextEndlessRound(current, store)); renderPick(); scrollTo({ top: 0 }); } }, 'Next planets →'),
       h('button', { type: 'button', onclick: () => goDaily() }, 'Back to daily'));
   }
   if (newLore.length) {
@@ -290,7 +313,7 @@ function renderReveal(animate, newLore = []) {
     after.prepend(h('div', { class: 'newlore' }, ...titles.map(e => h('button', { type: 'button', class: 'chip', onclick: openCodex }, `NEW CODEX: ${e.title}`))));
   }
   // The actions sit right under the verdict line, above the planet tabs.
-  screen.append(after, tabs, panel);
+  screen.append(after, modifierBanner(current) || '', tabs, panel);
 
   show(picked, animate);
   if (animate) typeInto(line, fate.line, { cps: 45 }); else line.textContent = fate.line;
@@ -308,7 +331,8 @@ function detail(p, i, typing) {
       h('div', { class: 'pip' }, pipText(p)),
       brochure,
       h('div', { class: 'statsline' }, fmtStats(p)),
-      facts(p),
+      !isPick && luckLine(p, false) ? h('div', { class: 'why-sum small' }, luckLine(p, false)) : null,
+      facts(p, { chips: explainChips(p, isPick) }),
       h('h3', { class: `log-head ${p.fate.survived ? 'alive' : 'dead'}` }, heading),
       logList(p.fate.log)));
   if (typing) typeInto(brochure, `BRIGHTWELL SAYS: ${p.brochure}`, { cps: 90 });
@@ -413,7 +437,7 @@ $('#btn-help').addEventListener('click', openWelcome);
 function goEndless() {
   // Seeded by the date, so everyone playing endless today gets the same sequence.
   // Today's run is saved as it goes, so this picks up where it was left (even after a reload).
-  endlessRun = startEndless(today, store);
+  endlessRun = devFake(startEndless(today, store));
   current = endlessRun;
   store.setSetting('mode', 'endless');
   if (current.picked != null) renderReveal(false); else renderPick();
