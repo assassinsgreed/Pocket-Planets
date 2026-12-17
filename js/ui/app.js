@@ -415,7 +415,7 @@ function renderReveal(animate, newLore = []) {
     }, label)));
   }
   // The actions sit right under the verdict line, above the planet tabs.
-  const poll = current.mode === 'daily' ? pollPanel({ yourSlot: picked, load: pollLoader(current.seedKey) }) : '';
+  const poll = current.mode === 'daily' ? pollPanel({ yourSlot: picked, names: current.planets.map(p => p.name), load: pollLoader(current.seedKey) }) : '';
   screen.append(after, poll, modifierBanner(current) || '', tabs, panel);
 
   show(picked, animate);

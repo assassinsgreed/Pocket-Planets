@@ -1,11 +1,12 @@
 // The Brightwell crew poll panel on the daily reveal: how everyone picked today.
 // It appears at once saying it's loading, then fills itself in from load(), or says the
 // connection was lost. A result that lands after the player has moved on is harmless.
+// The counts read as a table: numeral, planet name, bar, share, and a star on your pick.
 import { h, clear } from './dom.js';
 import { ROMAN } from '../share.js';
 import { percentages } from '../poll.js';
 
-export function pollPanel({ yourSlot, load }) {
+export function pollPanel({ yourSlot, names = [], load }) {
   const status = h('p', { class: 'poll-status' }, 'Receiving transmission…');
   const body = h('div', { class: 'poll-body' }, status);
   const el = h('section', { class: 'poll panel', 'aria-live': 'polite' },
@@ -18,20 +19,30 @@ export function pollPanel({ yourSlot, load }) {
     const counts = fetched.every(n => n === 0) ? fetched.map((n, i) => (i === yourSlot ? 1 : 0)) : fetched;
     const pct = percentages(counts);
     const total = counts.reduce((a, b) => a + b, 0);
+    const rows = counts.map((_, i) => {
+      const mine = i === yourSlot;
+      const name = names[i] || '';
+      const fill = h('span', { class: 'poll-fill' });
+      fill.style.width = `${pct[i]}%`;
+      return h('tr', {
+        class: mine ? 'poll-row mine' : 'poll-row',
+        'aria-label': `Planet ${ROMAN[i]}${name ? ` (${name})` : ''}: ${pct[i]} percent${mine ? ', your pick' : ''}`,
+      },
+      h('td', { class: 'poll-label' }, ROMAN[i]),
+      h('td', { class: 'poll-name', title: name }, name),
+      h('td', { class: 'poll-bar-cell', 'aria-hidden': 'true' }, h('span', { class: 'poll-bar' }, fill)),
+      h('td', { class: 'poll-pct' }, `${pct[i]}%`),
+      h('td', { class: 'poll-you' }, mine ? h('span', { title: 'your pick' }, '★') : ''));
+    });
     clear(body).append(
-      ...counts.map((_, i) => {
-        const mine = i === yourSlot;
-        const fill = h('span', { class: 'poll-fill' });
-        fill.style.width = `${pct[i]}%`;
-        return h('div', {
-          class: mine ? 'poll-row mine' : 'poll-row', role: 'img',
-          'aria-label': `Planet ${ROMAN[i]}: ${pct[i]} percent${mine ? ', your pick' : ''}`,
-        },
-        h('span', { class: 'poll-label' }, ROMAN[i]),
-        h('span', { class: 'poll-bar' }, fill),
-        h('span', { class: 'poll-pct' }, `${pct[i]}%`),
-        mine ? h('span', { class: 'poll-you' }, '★ you') : h('span'));
-      }),
+      h('table', { class: 'poll-table' },
+        h('thead', {}, h('tr', {},
+          h('th', { scope: 'col', class: 'poll-label' }, '#'),
+          h('th', { scope: 'col', class: 'poll-name' }, 'Planet'),
+          h('th', { scope: 'col', class: 'poll-bar-cell' }, h('span', { class: 'sr' }, 'Bar')),
+          h('th', { scope: 'col', class: 'poll-pct' }, 'Picks'),
+          h('th', { scope: 'col', class: 'poll-you' }, h('span', { class: 'sr' }, 'Yours')))),
+        h('tbody', {}, ...rows)),
       h('p', { class: 'poll-total' }, `${total.toLocaleString()} ${total === 1 ? 'colonist' : 'colonists'} today`));
   }).catch(e => {
     console.warn('poll: not loaded', e);
