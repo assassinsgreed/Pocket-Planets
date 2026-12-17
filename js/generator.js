@@ -7,17 +7,32 @@ import { makeName } from './names.js';
 
 const has = (tags, t) => tags.includes(t);
 
-function compatible(f, tags, chosen) {
+function breaksRule(f, tags, rules) {
+  const ft = f.tags || [];
+  for (const r of rules) {
+    if (r.when.some(t => has(tags, t)) && r.forbid.some(t => ft.includes(t))) return true;
+    if (r.when.some(t => ft.includes(t)) && r.forbid.some(t => has(tags, t))) return true;
+    if (r.when.some(t => ft.includes(t)) && r.forbid.some(t => ft.includes(t))) return true;
+  }
+  return false;
+}
+
+function compatible(f, tags, chosen, rules = []) {
   if ((f.requires || []).some(t => !has(tags, t))) return false;
+  if (breaksRule(f, tags, rules)) return false;
   if (f.requiresAny && !f.requiresAny.some(t => has(tags, t))) return false;
   if ((f.excludes || []).some(t => has(tags, t))) return false;
   for (const c of chosen) if ((c.excludes || []).some(t => (f.tags || []).includes(t))) return false;
   return true;
 }
 
-function choose(rng, pool, tags, chosen, extraFilter = () => true) {
-  const ok = pool.filter(f => !chosen.includes(f) && extraFilter(f) && compatible(f, tags, chosen));
-  return rng.weighted(ok, f => f.weight ?? 1);
+// Fragments written for a specific theme (requires/requiresAny) get a weight boost
+// when they fit, so a volcanic world tends to collect volcanic details.
+const themed = f => !!((f.requires && f.requires.length) || (f.requiresAny && f.requiresAny.length));
+
+function choose(rng, pool, tags, chosen, extraFilter, { loreWeight = 1, themeBoost = 1, rules = [] } = {}) {
+  const ok = pool.filter(f => !chosen.includes(f) && extraFilter(f) && compatible(f, tags, chosen, rules));
+  return rng.weighted(ok, f => (f.weight ?? 1) * (f.lore ? loreWeight : 1) * (themed(f) ? themeBoost : 1));
 }
 
 function round1(x) { return Math.round(x * 10) / 10; }
@@ -28,20 +43,22 @@ export function generatePlanet(seedKey, slot, { reroll = 0, excludeWorlds = [] }
   const pickRng = rng.fork('pick');
   const tags = [];
   const chosen = [];
+  const opts = { loreWeight: content.loreWeight ?? 1, themeBoost: content.themeBoost ?? 1, rules: content.rules || [] };
+  const pick = (pool, filter = () => true) => choose(pickRng, pool, tags, chosen, filter, opts);
   const add = f => { chosen.push(f); for (const t of f.tags || []) if (!has(tags, t)) tags.push(t); return f; };
 
-  const world = add(choose(pickRng, content.worlds, tags, chosen, f => !excludeWorlds.includes(f.id)));
-  const sky = add(choose(pickRng, content.skies, tags, chosen));
+  const world = add(pick(content.worlds, f => !excludeWorlds.includes(f.id)));
+  const sky = add(pick(content.skies));
   const quirkCount = pickRng.int(2, 3);
   const quirks = [];
   for (let i = 0; i < quirkCount; i++) {
-    const q = choose(pickRng, content.quirks, tags, chosen);
+    const q = pick(content.quirks);
     if (q) quirks.push(add(q));
   }
   let life = null;
-  if (pickRng.chance(0.6)) { const l = choose(pickRng, content.life, tags, chosen); if (l) life = add(l); }
+  if (pickRng.chance(0.6)) { const l = pick(content.life); if (l) life = add(l); }
   let twist = null;
-  if (pickRng.chance(0.35)) { const t = choose(pickRng, content.twists, tags, chosen); if (t) twist = add(t); }
+  if (pickRng.chance(0.35)) { const t = pick(content.twists); if (t) twist = add(t); }
 
   const name = makeName(rng.fork('name'), tags, content.names);
   const ctx = { name };

@@ -55,3 +55,16 @@ test('dangerous fragments have death text', () => {
     if (f.danger === 'lethal' || f.danger === 'harsh' || f.dooms) assert(f.death, `${f.id} has no death line`);
   }
 });
+
+// Informational: prints the live balance numbers in the test name.
+{
+  const surv = pct(planets.filter(p => p.fate.survived).length).toFixed(1);
+  const lore = pct(planets.filter(p => p.loreIds.length).length).toFixed(1);
+  const twist = pct(planets.filter(p => p.twist).length).toFixed(1);
+  const causes = new Map();
+  for (const p of planets) if (!p.fate.survived) causes.set(p.fate.causeId, (causes.get(p.fate.causeId) || 0) + 1);
+  const top = [...causes].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([id, n]) => `${id} ${(100 * n / planets.length).toFixed(1)}%`).join(', ');
+  const daysByCount = [0, 0, 0, 0, 0];
+  for (let i = 0; i < planets.length; i += 4) daysByCount[planets.slice(i, i + 4).filter(p => p.fate.survived).length]++;
+  test(`metrics: survive ${surv}% · lore ${lore}% · twist ${twist}% · survivors/day ${daysByCount.join('/')} · top causes: ${top}`, () => {});
+}

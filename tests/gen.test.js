@@ -113,3 +113,28 @@ test('lore: direct ids unlock once, two thread links in a day unlock two', () =>
 test('lore: unknown ids are ignored', () => {
   assertEq(resolveLoreUnlocks([{ loreIds: ['nope', '#nothread'] }], [], codex), []);
 });
+
+// Theme coherence: planet-wide rules forbid whole classes of combination.
+test('content declares theme rules', () => {
+  assert(Array.isArray(CONTENT.rules) && CONTENT.rules.length >= 6, 'CONTENT.rules missing');
+});
+test('no generated planet breaks a theme rule', () => {
+  for (const d of days) for (const p of d) for (const r of CONTENT.rules || []) {
+    const a = r.when.find(t => p.tags.includes(t)), b = r.forbid.find(t => p.tags.includes(t));
+    assert(!(a && b), `${p.key} ${p.name}: has ${a} and ${b} (${p.fragments.join(',')})`);
+  }
+});
+test('aquatic things only appear where there is open water', () => {
+  for (const d of days) for (const p of d) if (p.tags.includes('aquatic'))
+    assert(p.tags.includes('ocean') || p.tags.includes('water'), `${p.key} aquatic without water`);
+});
+test('theme rule blocks a lava world from taking aquatic life', () => {
+  const content = {
+    ...CONTENT,
+    worlds: [{ id: 'w-l', text: 'lava', tags: ['lava', 'scorching'], temp: [80, 90] }],
+    quirks: [{ id: 'q-x', text: 'x' }, { id: 'q-y', text: 'y' }, { id: 'q-z', text: 'z' }],
+    life: [{ id: 'l-fish', text: 'fish', tags: ['aquatic'] }],
+    twists: [],
+  };
+  for (let i = 0; i < 50; i++) assert(generatePlanet(`lava${i}`, 0, {}, content).life === null);
+});
