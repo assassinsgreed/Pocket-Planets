@@ -147,3 +147,30 @@ test('codex goals: the frontier thread points at its new worlds', () => {
   assert(g, 'thread present');
   assert(/Look on /.test(g.hint), g.hint);
 });
+
+import { orbitOrder, orbitLayout, orbitPositions, LAP_SECONDS, startAngle } from '../js/ui/orbits.js';
+test('orbits: hottest planet nearest the sun, ties by slot', () => {
+  const ps = [10, 60, -30, 60].map(tempC => ({ stats: { tempC } }));
+  assertEq(orbitOrder(ps), [1, 3, 0, 2]);
+});
+test('orbits: every planet stays in view, clear of the sun and each other, all lap', () => {
+  assert(LAP_SECONDS >= 120, 'slow');
+  const a0 = startAngle('2026-12-17');
+  assert(Number.isFinite(a0) && a0 === startAngle('2026-12-17'), 'seeded');
+  for (const width of [300, 360, 412, 560, 720, 1000]) {
+    const L = orbitLayout(width);
+    assert(L.planetR * 2 >= 44, `${width}: tap target`);
+    assert(L.w <= width, `${width}: fits`);
+    for (let s = 0; s < 720; s++) {
+      const ps = orbitPositions(L, a0 + s / 720 * Math.PI * 2);
+      assertEq(ps.length, 4);
+      ps.forEach((p, i) => {
+        const r = L.planetR;
+        assert(p.depth >= 0 && p.depth <= 1, 'depth');
+        assert(p.x - r >= 0 && p.x + r <= L.w && p.y - r >= 0 && p.y + r <= L.h, `${width}: planet ${i} out of the map`);
+        assert(Math.hypot(p.x - L.cx, p.y - L.cy) >= L.sunR + r + 2, `${width}: planet ${i} touches the sun`);
+        for (let j = i + 1; j < 4; j++) assert(Math.hypot(p.x - ps[j].x, p.y - ps[j].y) >= 2 * r + 2, `${width}: planets ${i} and ${j} touch`);
+      });
+    }
+  }
+});
