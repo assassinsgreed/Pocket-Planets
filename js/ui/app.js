@@ -157,6 +157,7 @@ function renderJourney(newLore) {
     skip.remove();
     next.textContent = 'See all four planets →';
     verdict.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    renderStats();
   };
   const step = async () => {
     const e = log[k++];
@@ -180,7 +181,8 @@ function renderJourney(newLore) {
   };
   step();
   next.focus();
-  renderStats();
+  // Today's play is already saved; leave it out until the verdict, so the stats don't spoil it.
+  renderStats({ hideToday: true });
 }
 
 // ── reveal ─────────────────────────────────────────────────────────────────
@@ -284,11 +286,13 @@ async function share() {
 }
 
 // ── stats ──────────────────────────────────────────────────────────────────
-function renderStats() {
+function renderStats({ hideToday = false } = {}) {
   clear(statsEl);
   if (current.mode === 'endless') { statsEl.hidden = true; return; }
   statsEl.hidden = false;
-  const st = computeStats(store.history(), today);
+  const history = store.history();
+  if (hideToday) delete history[today];
+  const st = computeStats(history, today);
   const num = (v, label) => h('div', { class: 'num' }, h('b', {}, String(v)), h('span', {}, label));
   statsEl.append(
     h('div', { class: 'nums' }, num(st.played, 'played'), num(`${st.rate}%`, 'survived'), num(st.streak, 'streak'), num(st.best, 'best')),
