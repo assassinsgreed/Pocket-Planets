@@ -11,6 +11,7 @@ import { startStarfield } from '../render/starfield.js';
 import { CONTENT } from '../content/index.js';
 import { slotForKey, isAdvanceKey, ownsKeys, isTyping } from './keys.js';
 import { explainChips, explainSummary, luckLine } from './explain.js';
+import { helpPages } from './help.js';
 
 const $ = sel => document.querySelector(sel);
 const screen = $('#screen');
@@ -409,29 +410,48 @@ function openCodex() {
 }
 $('#btn-codex').addEventListener('click', openCodex);
 
-// ── how to play (shown once on first visit, reopenable from Help) ──────────
-function openWelcome() {
+// ── how to play: paged, shown on the first visit and from Help ─────────────
+// The install button appears once the browser offers to install the app.
+let installPrompt = null;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installPrompt = e; });
+function openHelp(page = 0, { first = false } = {}) {
+  const pages = helpPages();
+  let at = Math.max(0, Math.min(pages.length - 1, page));
   clear(modal);
-  const go = h('button', { type: 'button', class: 'gold', onclick: () => modal.close() }, 'Sign the contract');
-  modal.append(h('div', { class: 'panel welcome' },
-    h('h2', {}, 'Welcome, surveyor!'),
-    h('p', {}, 'Brightwell Interstellar is surveying planets for future settlers, and it pays people to test them the only way that counts: ',
-      h('b', {}, 'by living on one for a year'), '. Every day you are offered ', h('b', {}, 'four new planets'),
-      '. Everyone who plays that day gets the same four.'),
-    h('ol', {},
-      h('li', {}, h('b', {}, 'Read the brochures. '), 'Each planet lists its temperature, gravity, day length and a few notable facts.'),
-      h('li', {}, h('b', {}, 'Pick one. '), 'You get a single choice per day, and there are no refunds after landing.'),
-      h('li', {}, h('b', {}, 'Live through the year. '), 'Read your diary one entry at a time and find out whether you made it.'),
-      h('li', {}, h('b', {}, 'Compare. '), 'See how the other three planets would have gone, then share your result and build a streak.')),
-    h('p', {}, h('b', {}, 'PIP'), ', our survey AI, rates every planet. PIP is very confident. PIP is not always right.'),
-    h('p', {}, 'Lore from the day\'s planets fills your ', h('b', {}, 'Codex'), '. Want more after your daily pick? Try ',
-      h('b', {}, 'Endless'), ' mode. New planets arrive at midnight.'),
-    h('div', { class: 'actions' }, go)));
+  const title = h('h2', {});
+  const body = h('div', { class: 'help-page' });
+  const prev = h('button', { type: 'button', onclick: () => go(at - 1) }, '◀ Prev');
+  const next = h('button', { type: 'button', class: 'gold', onclick: () => (at === pages.length - 1 ? modal.close() : go(at + 1)) });
+  const dots = h('div', { class: 'help-dots', role: 'tablist', 'aria-label': 'Help pages' },
+    ...pages.map((pg, i) => h('button', { type: 'button', role: 'tab', 'aria-label': pg.title, onclick: () => go(i) })));
+  const install = h('button', { type: 'button', class: 'install', hidden: true, onclick: async () => {
+    const p = installPrompt; installPrompt = null; install.hidden = true;
+    try { await p.prompt(); } catch { /* dismissed or unsupported */ }
+  } }, 'Install app');
+  const panel = h('div', { class: 'panel welcome help' }, title, body,
+    h('div', { class: 'help-nav' }, prev, dots, next), h('div', { class: 'actions help-extra' }, install,
+      h('button', { type: 'button', class: 'linkish', onclick: () => modal.close() }, first ? 'Skip' : 'Close')));
+  const go = i => {
+    at = Math.max(0, Math.min(pages.length - 1, i));
+    title.textContent = pages[at].title;
+    clear(body).append(...pages[at].body);
+    body.scrollTop = 0; panel.scrollTop = 0;
+    prev.disabled = at === 0;
+    next.textContent = at < pages.length - 1 ? 'Next ▶︎' : first ? 'Sign the contract' : 'Done';
+    [...dots.children].forEach((d, j) => d.setAttribute('aria-selected', String(j === at)));
+    install.hidden = !(installPrompt && at === pages.length - 1);
+  };
+  panel.addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight' && !e.target.closest('input, textarea')) { go(at + 1); e.preventDefault(); }
+    if (e.key === 'ArrowLeft' && !e.target.closest('input, textarea')) { go(at - 1); e.preventDefault(); }
+  });
+  modal.append(panel);
+  go(at);
   modal.addEventListener('close', () => store.setSetting('welcomed', true), { once: true });
   modal.showModal();
-  go.focus();
+  next.focus();
 }
-$('#btn-help').addEventListener('click', openWelcome);
+$('#btn-help').addEventListener('click', () => openHelp(0));
 
 // ── modes ──────────────────────────────────────────────────────────────────
 function goEndless() {
@@ -460,5 +480,6 @@ else if (daily.picked != null) renderReveal(false);
 else renderPick();
 if (isLocal && params.get('debugCodex')) openCodex();
 else if (isLocal && (params.has('debugPick') || params.has('debugEndless'))) { /* dev shortcuts skip the welcome */ }
-else if (!store.getSetting('welcomed', false) || (isLocal && params.get('debugWelcome'))) openWelcome();
+else if (isLocal && params.get('debugWelcome')) openHelp(+params.get('debugWelcome') - 1 || 0, { first: true });
+else if (!store.getSetting('welcomed', false)) openHelp(0, { first: true });
 if (isLocal && params.get('debugEndless')) { goEndless(); if (/^[0-3]$/.test(params.get('debugEndless'))) doPick(+params.get('debugEndless')); }

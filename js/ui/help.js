@@ -1,0 +1,79 @@
+// The Help pages, also shown as the first-visit welcome. One page per topic; the
+// modal in app.js pages through them.
+import { h } from './dom.js';
+
+const b = text => h('b', {}, text);
+// A sample fact, marked up like the pick cards' (so it takes the same colours).
+const fact = (cls, kind, text, ...chips) => h('li', { class: cls }, h('span', { class: 'kind' }, kind),
+  h('span', { class: 'ft' }, text, ...chips.map(([c, t]) => h('span', { class: `why why-${c}` }, t))));
+
+/** [{ title, body: Node[] }], in order. */
+export function helpPages() {
+  return [
+    {
+      title: 'Welcome, surveyor!',
+      body: [
+        h('p', {}, 'Brightwell Interstellar is surveying planets for future settlers, and it pays people to test them the only way that counts: ',
+          b('by living on one for a year'), '. Every day you are offered ', b('four new planets'), '. Everyone who plays that day gets the same four.'),
+        h('ol', {},
+          h('li', {}, b('Read the brochures. '), 'Each planet lists its temperature, gravity, day length and a few notable facts.'),
+          h('li', {}, b('Pick one. '), 'You get a single choice per day, and there are no refunds after landing.'),
+          h('li', {}, b('Live through the year. '), 'Read your diary one entry at a time and find out whether you made it.'),
+          h('li', {}, b('Compare. '), 'See how the other three planets would have gone, then share your result and build a streak.')),
+        h('p', { class: 'dim' }, 'The next pages explain how to read a planet. New planets arrive at midnight.'),
+      ],
+    },
+    {
+      title: 'Reading a planet',
+      body: [
+        h('p', {}, 'The card lists what Brightwell knows. ', b('Colours'), ' tell you how bad a fact is:'),
+        h('ul', { class: 'facts sample' },
+          fact('world', 'WORLD', 'Plain facts are white. Most are harmless.'),
+          fact('quirk danger-harsh', 'QUIRK', 'Gold facts are dangerous. You can get through one, with luck.'),
+          fact('life danger-lethal', 'LIFE', 'Red facts are deadly, unless something else on the planet counters them.'),
+          fact('clue', 'SIGN', 'A sign is something odd you can spot before landing. It hints at a hidden twist.')),
+        h('p', {}, 'Two dangers together are worse than one. On phones, swipe the cards sideways or tap ',
+          b('I–IV'), '. On a keyboard, press ', b('1–4'), ' and ', b('Enter'), '.'),
+      ],
+    },
+    {
+      title: 'How the year goes',
+      body: [
+        h('p', {}, 'The card shows every danger, but not every fact. Some harmless quirks only turn up in your diary, and are listed as ',
+          b('FOUND'), ' afterwards. A ', b('twist'), ' stays hidden until you land, but it often leaves a sign.'),
+        h('p', {}, 'Facts work together. Caves can shelter you from storms; friendly locals can keep the beasts off. Other facts make a danger worse. ',
+          'Once the year is over, every planet shows what did what:'),
+        h('ul', { class: 'facts sample' },
+          fact('life danger-lethal', 'LIFE', 'Packs of glass wolves hunt at dusk.', ['countered', 'COUNTERED']),
+          fact('quirk', 'QUIRK', 'The canyon walls are riddled with dry caves.', ['saved', 'SAVED YOU']),
+          fact('sky danger-harsh', 'SKY', 'Thunderstorms roll in every evening.', ['worse', 'MADE IT WORSE'])),
+        h('p', {}, 'Tap the diary, or press ', b('Space'), ', to read the next entry.'),
+      ],
+    },
+    {
+      title: "PIP's blind spot",
+      body: [
+        h('p', {}, b('PIP'), ', the survey AI, rates every planet with stars. PIP is a geology AI: it reads the rock, the sky and the weather, and it is usually right.'),
+        h('p', { class: 'callout' }, 'PIP ignores lifeforms completely. If a planet has a LIFE line, judge that part yourself.'),
+        h('p', {}, 'Five stars from PIP and a red LIFE line is a planet PIP would love and you might not.'),
+      ],
+    },
+    {
+      title: 'Daily modifiers',
+      body: [
+        h('p', {}, 'On about a third of days (and endless rounds), something in the sector changes. A ', b('modifier'), ' banner says what:'),
+        h('div', { class: 'modifier' }, h('div', { class: 'mt' }, 'TODAY: Solar Maximum'), h('div', { class: 'mx' }, 'The local suns are at their busiest. Expect stormier skies.')),
+        h('p', {}, 'A modifier changes what turns up, or the odds. It is the same for everyone that day, and every day still has a planet you can survive.'),
+      ],
+    },
+    {
+      title: 'Codex & album',
+      body: [
+        h('p', {}, 'Lore from all four of the day\'s planets fills your ', b('Codex'), ', whichever you picked. Each story unlocks in order, and the Codex hints at where its next entry turns up.'),
+        h('p', {}, 'Every planet you live on, daily or endless, goes into your ', b('Album'), ' with its diary.'),
+        h('p', {}, 'Want more after your daily pick? Play ', b('Endless'), ': round after round of new planets, the same sequence for everyone that day. ',
+          'Turning ', b('FX'), ' off stops the motion, the CRT fuzz and the sound.'),
+      ],
+    },
+  ];
+}

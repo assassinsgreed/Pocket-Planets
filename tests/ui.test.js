@@ -71,3 +71,9 @@ test('explain: luck lines', () => {
   assert(/^Luck was on your side/.test(luckLine(planet(true, { killedBy: null, worsened: [], saved: [], luck: 'lucky' }))));
   assert(/^Bad luck/.test(luckLine(planet(false, { killedBy: 's', worsened: [], saved: [], luck: 'unlucky' }))));
 });
+test('explain: a save with no known fact (by: null) is handled', () => {
+  const p = planet(true, { killedBy: null, worsened: [], saved: [{ danger: 's', by: null }], luck: null });
+  assertEq(explainChips(p, true).get('s'), [{ kind: 'countered', text: 'COUNTERED' }]);
+  assertEq(explainChips(p, true).has(null), false);
+  assertEq(explainSummary(p), 'Something here kept the danger off you.');
+});

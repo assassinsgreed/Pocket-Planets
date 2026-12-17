@@ -39,7 +39,9 @@ export function explainSummary(planet) {
     const worse = (ex.worsened || []).filter(w => w.danger === ex.killedBy).map(w => what(byId.get(w.by)));
     return `What killed you: ${what(byId.get(ex.killedBy))}${worse.length ? `, made worse by ${list([...new Set(worse)])}` : ''}.`;
   }
-  const savers = [...new Set((ex.saved || []).map(s => what(byId.get(s.by))))];
+  // A save with no known fact behind it (by: null) still counts, but names nothing.
+  const savers = [...new Set((ex.saved || []).filter(s => s.by).map(s => what(byId.get(s.by))))];
+  if (!savers.length && (ex.saved || []).length) return 'Something here kept the danger off you.';
   if (savers.length) return `What saved you: ${list(savers)}.`;
   if (ex.luck) return null;   // the luck line says it
   const dangerous = (planet.lines || []).some(l => l.danger);

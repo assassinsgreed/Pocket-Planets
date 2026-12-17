@@ -212,7 +212,19 @@ dialog::backdrop { background: rgba(2, 1, 10, 0.78); }
 dialog .panel { max-height: 82vh; max-height: 82dvh; overflow: auto; }
 dialog .actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 14px; }
 .welcome ol { margin: 0 0 12px; padding-left: 22px; }
-.welcome li { margin-bottom: 6px; }
+.welcome ol li { margin-bottom: 6px; }
+.help .help-page { min-height: 300px; }
+.help .help-page p { margin: 0 0 12px; }
+.help .dim { color: var(--dim); }
+.help .facts.sample { margin: 0 0 14px; padding: 10px 12px; background: #0c0920; }
+.help .callout { color: var(--pip); border-left: 3px solid var(--pip); padding-left: 10px; }
+.help .modifier { margin: 0 0 12px; }
+.help-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 14px; border-top: 2px solid #2a2258; padding-top: 12px; }
+.help-dots { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+.help-dots button { width: 14px; height: 14px; min-height: 0; padding: 0; border-width: 2px; background: #221c44; }
+.help-dots button[aria-selected="true"] { background: var(--gold); border-color: #ffdf80 #2a1a00 #2a1a00 #ffdf80; }
+.help-extra { margin-top: 10px; }
+button.linkish { background: none; border: none; color: var(--dim); padding: 6px 4px; text-decoration: underline; text-underline-offset: 3px; }
 .codex-thread { margin-bottom: 18px; }
 .codex-thread h3 { display: flex; justify-content: space-between; color: var(--gold); }
 .codex-entry { margin: 0 0 10px; padding: 8px 10px; background: #0d0a24; border-left: 3px solid var(--hi); }
@@ -280,6 +292,16 @@ body.fx canvas.planet { filter: blur(0.35px) saturate(1.1); }
   h1 { font-size: 16px; }
   .verdict .big { font-size: 18px; }
   .verdict .line { font-size: 22px; }
+  .help .help-page { min-height: 360px; }
+  .help-nav button:not(.help-dots button) { padding: 8px 8px; }
+  /* the dots stay tappable: each is a 24px target with a small square drawn in it */
+  .help-nav { flex-wrap: wrap; }
+  .help-nav > button { white-space: nowrap; }
+  .help-dots { gap: 2px; order: -1; width: 100%; }
+  .help-dots button { width: 24px; height: 28px; min-height: 0; background: transparent; border: none; position: relative; }
+  .help-dots button::after { content: ''; position: absolute; left: 5px; top: 7px; width: 14px; height: 14px; background: #221c44; border: 2px solid; border-color: #3a3170 #0a0818 #0a0818 #3a3170; box-sizing: border-box; }
+  .help-dots button[aria-selected="true"] { background: transparent; }
+  .help-dots button[aria-selected="true"]::after { background: var(--gold); border-color: #ffdf80 #2a1a00 #2a1a00 #ffdf80; }
 }
 @media (prefers-reduced-motion: reduce) {
   body.fx .fuzz::after, .planet-card.cursor::before, .journey .log li, .journey .verdict .big { animation: none; }
