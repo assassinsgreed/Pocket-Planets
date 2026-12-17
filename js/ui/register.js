@@ -1,0 +1,25 @@
+// The Incident Register tab of the album: every way you have died, grouped by what did it.
+import { h } from './dom.js';
+import { fmtDate } from '../album.js';
+import { incidentNo } from '../register.js';
+
+/**
+ * Draws a register grouped by groupRegister (js/register.js).
+ * @returns {HTMLElement}
+ */
+export function renderRegister(grouped) {
+  const entry = e => h('div', { class: 'incident' },
+    h('div', { class: 't' },
+      h('span', {}, `${incidentNo(e.num)}  Day ${e.day} · ${e.name}`),
+      e.count > 1 ? h('span', { class: 'times' }, `×${e.count}`) : null),
+    h('div', { class: 'x' }, e.text),
+    h('div', { class: 'd' }, fmtDate(e.date)));
+  return h('div', { class: 'register' },
+    h('h2', {}, `INCIDENT REGISTER · ${grouped.found}/${grouped.total}`),
+    h('p', {}, grouped.found ? 'Every way you have died, daily or endless, newest first. Brightwell keeps the paperwork.'
+      : 'Nothing recorded yet. Die somewhere new and Brightwell will file the paperwork.'),
+    ...grouped.groups.map(g => h('div', { class: 'codex-thread' },
+      h('h3', {}, h('span', {}, `${g.label} `), h('span', {}, `${g.found}/${g.total}`)),
+      ...g.entries.map(entry),
+      g.total > g.found ? h('div', { class: 'incident locked' }, `${g.total - g.found} unrecorded`) : null)));
+}

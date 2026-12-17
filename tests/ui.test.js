@@ -254,3 +254,36 @@ test('poll panel: a result arriving after the panel is removed does not throw', 
   host.append(el); el.remove();
   resolve([1, 0, 0, 0]); await settle();
 });
+
+import { renderRegister } from '../js/ui/register.js';
+import { openAlbum } from '../js/ui/album.js';
+const grouped = (entries) => ({
+  found: entries.length, total: 9,
+  groups: [
+    { kind: 'world', label: 'WORLDS', found: 0, total: 4, entries: [] },
+    { kind: 'twist', label: 'TWISTS', found: entries.length, total: 5, entries },
+  ],
+});
+const egg = { id: 't-moon-egg', num: 31, text: 'the moon hatched, and the hatchling came down for its first meal: you.', name: 'Vessa', date: '2026-12-04', day: 301, mode: 'daily', count: 2, seq: 1 };
+test('register view: heading, groups and unrecorded counts', () => {
+  const t = renderRegister(grouped([egg])).textContent;
+  for (const s of ['INCIDENT REGISTER · 1/9', 'TWISTS 1/5', 'WORLDS 0/4', '#031', 'Day 301 · Vessa', '×2', egg.text, '4 DEC 2026', '4 unrecorded']) assert(t.includes(s), s);
+});
+test('register view: a single death shows no count; empty register says how to fill it', () => {
+  assert(!renderRegister(grouped([{ ...egg, count: 1 }])).textContent.includes('×'));
+  assert(renderRegister(grouped([])).textContent.includes('Die somewhere new'));
+});
+test('album: tabs switch between planets and incidents', () => {
+  const modal = document.createElement('dialog');
+  document.body.append(modal);
+  try {
+    openAlbum(modal, [], grouped([egg]), { tab: 'incidents' });
+    const tab = name => [...modal.querySelectorAll('[role="tab"]')].find(b => b.textContent === name);
+    assertEq(tab('Incidents').getAttribute('aria-selected'), 'true');
+    assert(modal.textContent.includes('INCIDENT REGISTER'));
+    tab('Planets').click();
+    assertEq(tab('Planets').getAttribute('aria-selected'), 'true');
+    assert(modal.textContent.includes('ALBUM ·'));
+    assert(!modal.textContent.includes('INCIDENT REGISTER'));
+  } finally { modal.close(); modal.remove(); }
+});

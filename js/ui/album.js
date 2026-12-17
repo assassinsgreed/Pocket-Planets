@@ -4,6 +4,7 @@
 import { h, clear } from './dom.js';
 import { renderSoft } from '../render/soft.js';
 import { entryWhen } from '../album.js';
+import { renderRegister } from './register.js';
 
 const PAGE = 24;
 const KIND = { world: 'WORLD', sky: 'SKY', quirk: 'QUIRK', life: 'LIFE', twist: 'TWIST', found: 'FOUND', clue: 'SIGN' };
@@ -30,11 +31,13 @@ function painter() {
 }
 
 /**
- * Fills `modal` with the album and opens it.
+ * Fills `modal` with the album and opens it, on its Planets or Incidents tab.
  * @param {HTMLDialogElement} modal
  * @param {object[]} entries newest first
+ * @param {object} grouped the Incident Register, from groupRegister (js/register.js)
+ * @param {{tab?: 'planets'|'incidents'}} [opts]
  */
-export function openAlbum(modal, entries) {
+export function openAlbum(modal, entries, grouped, { tab = 'planets' } = {}) {
   clear(modal);
   const paint = painter();
   const panel = h('div', { class: 'panel album' });
@@ -64,8 +67,19 @@ export function openAlbum(modal, entries) {
     more.hidden = shown >= entries.length;
   };
 
+  const tabs = current => h('div', { class: 'tabs album-tabs', role: 'tablist', 'aria-label': 'Album' },
+    ...[['planets', 'Planets', () => showGrid()], ['incidents', 'Incidents', () => showIncidents()]].map(([id, label, go]) =>
+      h('button', { type: 'button', role: 'tab', 'aria-selected': String(id === current), onclick: () => { if (id !== current) { go(); panel.querySelector('[aria-selected="true"]')?.focus(); } } }, label)));
+
+  const showIncidents = () => {
+    gridScroll = 0;
+    clear(panel).append(tabs('incidents'), renderRegister(grouped), h('div', { class: 'actions' }, close));
+    panel.scrollTop = 0;
+  };
+
   const showGrid = () => {
     clear(panel).append(
+      tabs('planets'),
       h('h2', {}, `ALBUM · ${entries.length}`),
       h('p', {}, entries.length ? 'Every planet you have lived on, newest first. Pick one to read its year again.'
         : 'Every planet you live on, daily or endless, ends up here with its diary. Go and pick one!'),
@@ -97,7 +111,7 @@ export function openAlbum(modal, entries) {
   };
 
   addPage();
-  showGrid();
+  if (tab === 'incidents') showIncidents(); else showGrid();
   modal.addEventListener('close', () => io && io.disconnect(), { once: true });
   modal.showModal();
   close.focus({ preventScroll: true });

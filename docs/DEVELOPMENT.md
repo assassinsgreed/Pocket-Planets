@@ -20,6 +20,7 @@ Debug switches, which only work on `localhost` or `127.0.0.1`:
 | `?debugEndless=1` / `=0..3` | start endless mode (and auto-pick) |
 | `?debugModifier=m-solar-maximum` / `=none` | give today's rounds that modifier (ids in `js/content/modifiers.js`), or none |
 | `?debugAlbum=1` | open the album (an empty one is filled with past days) |
+| `?debugRegister=1` | open the album's Incidents tab (an empty register shows past days' deaths, unsaved) |
 | `?debugShare=1` | open the share card after the pick (use with `debugPick`) |
 | `?sw=1` | register the service worker (it is off on local servers) |
 
@@ -73,6 +74,11 @@ hints), `js/sharecard.js` (the share PNG), `js/audio.js` (sound).
 - **Album:** each pick stores a snapshot in `pp.album` (newest first, at most
   300). Snapshots are never regenerated. The grid draws still thumbnails with
   the software renderer, so it opens no WebGL contexts.
+- **Codex and Incident Register** record only what your own pick led to: the picked
+  planet's lore (whether you lived or died), and its death, under `pp.register` (one
+  entry per killer, with a count). The register's catalogue is every fragment that can
+  kill (`danger` harsh/lethal, or `dooms`), from `js/register.js`, so new content
+  raises its total by itself. It is the album's second tab (`js/ui/register.js`).
 - **Codex goals** come from the content: the themes (world tags, or a
   fragment's `requires`) and kinds of the fragments linked to a thread. A new
   theme tag needs a phrase in `THEMES` in `js/codex.js` to be named.

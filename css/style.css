@@ -47,6 +47,8 @@ a { color: var(--pip); }
 }
 .wrap > main { margin-bottom: 18px; }
 .wrap > #stats { margin-top: auto; }
+/* with no stats bar (Endless), the footer takes the push itself */
+.wrap > #stats[hidden] + footer { margin-top: auto; }
 
 /* ── panels & buttons ─────────────────────────────────────────────────── */
 .panel {
@@ -449,3 +451,14 @@ header.top nav button.icon.off-by-fx { opacity: 0.6; }
 .poll-row.mine { color: var(--gold); }
 .poll-row.mine .poll-fill { background: var(--gold); }
 .poll-total { font-family: 'PressStart', monospace; font-size: 10px; color: var(--dim); text-align: center; margin: 12px 0 0; }
+
+/* incident register (album tab) */
+.album-tabs { margin-bottom: 12px; }
+.incident { margin: 0 0 10px; padding: 8px 10px; background: #1a0a14; border-left: 3px solid var(--bad); }
+.incident .t { display: flex; justify-content: space-between; gap: 8px; font-family: 'PressStart', monospace; font-size: 10px; line-height: 1.6; color: var(--bad); margin-bottom: 4px; overflow-wrap: anywhere; }
+.incident .times { color: var(--gold); white-space: nowrap; }
+.incident .d { color: var(--dim); font-size: 17px; margin-top: 2px; }
+.incident.locked { color: #4a4278; background: #0d0a24; border-left-color: #2a2450; }
+.chip.incident-chip { background: #2a0a12; color: var(--bad); border-color: var(--bad); }
+.album-tabs button { min-height: 44px; }
+.after .newlore { flex-basis: 100%; justify-content: center; margin-top: 0; }

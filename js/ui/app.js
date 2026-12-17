@@ -17,6 +17,7 @@ import { openAlbum } from './album.js';
 import { albumEntry } from '../album.js';
 import { generateDay } from '../generator.js';
 import { codexGoals } from '../codex.js';
+import { groupRegister, incidentNo, killers } from '../register.js';
 import { shareCardBlob } from '../sharecard.js';
 import { mountSolarMap } from './solar.js';
 import { pollPanel } from './poll.js';
@@ -276,19 +277,19 @@ function renderPickList() {
 
 function doPick(i) {
   play('land');
-  const { newLore, fresh } = commitPick(current, i, store);
+  const { newLore, newIncident, fresh } = commitPick(current, i, store);
   // Counted once, in the background: the diary never waits on the network.
   if (current.mode === 'daily' && fresh && !isLocal) sendPick(current.seedKey, i);
   // Into the album it goes (once: a reload that re-picks finds it already there).
   try { store.addToAlbum(albumEntry(current, today)); } catch (e) { console.warn('album: not saved', e); }
   newLore.forEach(id => sessionNewLore.add(id));
-  renderJourney(newLore);
+  renderJourney(newLore, newIncident);
 }
 
 // ── your year, one diary entry at a time ───────────────────────────────────
 // The diary is a single page you leaf through with Back and Next. Past the last entry
 // comes the verdict, with the whole year listed underneath as a summary.
-function renderJourney(newLore) {
+function renderJourney(newLore, newIncident = null) {
   resetScreen(); header();
   const i = current.picked;
   const p = current.planets[i];
@@ -353,7 +354,7 @@ function renderJourney(newLore) {
   };
   const forward = () => { if (atEnd()) finish(); else show(at + 1); };
   const backward = () => { if (at > 0) show(at - 1); };
-  const onward = () => { renderReveal(false, newLore); scrollTo({ top: 0 }); };
+  const onward = () => { renderReveal(false, newLore, newIncident); scrollTo({ top: 0 }); };
   next.onclick = () => {
     if (pressBusy) { pressBusy = false; return; }
     if (done) onward(); else if (!busy) forward();
@@ -391,7 +392,7 @@ function renderJourney(newLore) {
 }
 
 // ── reveal ─────────────────────────────────────────────────────────────────
-function renderReveal(animate, newLore = []) {
+function renderReveal(animate, newLore = [], newIncident = null) {
   resetScreen(); header();
   const picked = current.picked;
   const fate = current.planets[picked].fate;
@@ -430,15 +431,19 @@ function renderReveal(animate, newLore = []) {
     after.append(h('button', { type: 'button', class: 'gold', onclick: () => { withDebugMod(nextEndlessRound(current, store)); renderPick(); scrollTo({ top: 0 }); } }, 'Next planets →'),
       h('button', { type: 'button', onclick: () => goDaily() }, 'Back to daily'));
   }
-  if (newLore.length) {
-    setTimeout(() => play('codex'), 250);
-    const titles = newLore.map(id => CONTENT.codex.find(e => e.id === id)).filter(Boolean);
+  const chips = [];
+  const titles = newLore.map(id => CONTENT.codex.find(e => e.id === id)).filter(Boolean);
+  if (titles.length) {
     // One chip however many unlocked: a first play can open five, which would push the actions down.
     // The Codex stars the new entries, so the titles are there one tap away.
     const label = titles.length === 1 ? `NEW CODEX: ${titles[0].title}` : `${titles.length} NEW CODEX ENTRIES`;
-    if (titles.length) after.prepend(h('div', { class: 'newlore' }, h('button', {
-      type: 'button', class: 'chip', onclick: openCodex, title: titles.map(e => e.title).join(' · '),
-    }, label)));
+    chips.push(h('button', { type: 'button', class: 'chip', onclick: openCodex, title: titles.map(e => e.title).join(' · ') }, label));
+  }
+  const incident = newIncident && killers().find(k => k.id === newIncident);
+  if (incident) chips.push(h('button', { type: 'button', class: 'chip incident-chip', onclick: () => openRegister() }, `NEW INCIDENT: ${incidentNo(incident.num)}`));
+  if (chips.length) {
+    setTimeout(() => play('codex'), 250);
+    after.prepend(h('div', { class: 'newlore' }, ...chips));
   }
   // The actions sit right under the verdict line, above the planet tabs.
   const poll = current.mode === 'daily' ? pollPanel({ yourSlot: picked, names: current.planets.map(p => p.name), load: pollLoader(current.seedKey) }) : '';
@@ -555,7 +560,10 @@ function openCodex() {
   modal.showModal();
 }
 $('#btn-codex').addEventListener('click', openCodex);
-$('#btn-album').addEventListener('click', () => openAlbum(modal, store.album()));
+// The album, on its Planets tab or (openRegister) its Incident Register tab.
+const showAlbum = (tab, record = store.register()) => openAlbum(modal, store.album(), groupRegister(record), { tab });
+const openRegister = record => showAlbum('incidents', record);
+$('#btn-album').addEventListener('click', () => showAlbum('planets'));
 
 // ── how to play: paged, shown on the first visit and from Help ─────────────
 // The install button appears once the browser offers to install the app.
@@ -639,7 +647,22 @@ if (isLocal && params.get('debugAlbum')) {
     const round = { mode: d % 3 ? 'daily' : 'endless', round: d % 5, planets: generateDay(key), picked: d % 4 };
     store.addToAlbum(albumEntry(round, key));
   }
-  openAlbum(modal, store.album());
+  showAlbum('planets');
+} else if (isLocal && params.get('debugRegister')) {
+  // An empty register is shown with the deaths of a dozen past days (never saved), so there's something to look at.
+  let record = store.register();
+  if (!Object.keys(record).length) {
+    record = {};
+    for (let d = 12; d >= 1; d--) {
+      const key = addDays(today, -d);
+      const p = generateDay(key).find(q => !q.fate.survived);
+      if (!p) continue;
+      const had = record[p.fate.causeId];
+      if (had) { had.count++; continue; }
+      record[p.fate.causeId] = { text: p.fate.line.replace(/^Day \d+: /, ''), name: p.name, date: key, day: p.fate.day, mode: 'daily', count: 1, seq: 13 - d };
+    }
+  }
+  openRegister(record);
 } else if (isLocal && params.get('debugCodex')) openCodex();
 else if (isLocal && params.get('debugShare') && daily.picked != null) share();
 else if (isLocal && (params.has('debugPick') || params.has('debugEndless'))) { /* dev shortcuts skip the welcome */ }
