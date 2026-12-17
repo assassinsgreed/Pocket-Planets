@@ -12,8 +12,9 @@ import { HOT } from './packs/hot.js';
 import { WET } from './packs/wet.js';
 import { STRANGE } from './packs/strange.js';
 import { GENERAL } from './packs/general.js';
+import { FRONTIER } from './packs/frontier.js';
 
-const PACKS = [HOT, WET, STRANGE, GENERAL];
+const PACKS = [HOT, WET, STRANGE, GENERAL, FRONTIER];
 const merge = (base, key) => [...base, ...PACKS.flatMap(p => p[key] || [])];
 
 export const CONTENT = {
@@ -27,14 +28,15 @@ export const CONTENT = {
   twistChance: 0.5,
   // Chance that a single uncountered harsh hazard is still fatal.
   harshRisk: 0.25,
-  worlds: WORLDS,
-  skies: SKIES,
+  worlds: merge(WORLDS, 'worlds'),
+  skies: merge(SKIES, 'skies'),
   quirks: merge(QUIRKS, 'quirks'),
   life: merge(LIFE, 'life'),
   twists: merge(TWISTS, 'twists'),
-  threads: THREADS,
-  codex: CODEX,
-  names: NAMES,
+  threads: merge(THREADS, 'threads'),
+  codex: merge(CODEX, 'codex'),
+  // Packs may add surveyor nicknames for their own world tags.
+  names: { ...NAMES, byTag: Object.assign({}, NAMES.byTag, ...PACKS.map(p => p.names || {})) },
   brochure: BROCHURE,
   modifiers: MODIFIERS,
 };
