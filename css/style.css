@@ -346,14 +346,15 @@ body.fx canvas.planet { filter: blur(0.35px) saturate(1.1); }
   .planet-card.cursor { border-color: var(--hi) var(--lo) var(--lo) var(--hi); }
   /* the map takes the width; the planet's card comes up as a sheet below it */
   .solar { grid-template-columns: minmax(0, 1fr); }
-  .solar-box { scroll-margin-top: 6px; }
+  /* the sheet: a fixed height (set as it opens) with the card scrolling inside, so nothing moves */
   .solar-panel {
-    position: fixed; left: 0; right: 0; bottom: 0; top: auto; z-index: 20;
-    max-height: max(45dvh, calc(100dvh - var(--map-h, 260px) - 40px)); overflow: auto; overscroll-behavior: contain;
-    padding: 12px 12px calc(12px + env(safe-area-inset-bottom));
-    transform: translateY(110%); transition: transform 0.2s steps(5); visibility: hidden;
+    position: fixed; left: 0; right: 0; bottom: 0; top: auto; z-index: 20; height: 50dvh;
+    display: flex; flex-direction: column; padding: 0; overflow: hidden;
+    transform: translateY(105%); visibility: hidden;
+    transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.3, 1), visibility 0s linear 0.28s;
   }
-  .solar-panel.open { transform: none; visibility: visible; }
+  .solar-panel.open { transform: none; visibility: visible; transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.3, 1); }
+  .solar-panel .solar-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 12px 12px calc(12px + env(safe-area-inset-bottom)); }
   .solar-panel .sheet-close { display: block; position: absolute; right: 8px; top: 8px; min-width: 44px; z-index: 1; }
   .solar-panel .label { margin-right: 48px; }
   .solar-panel .hint { display: none; }
@@ -397,7 +398,7 @@ body.fx canvas.planet { filter: blur(0.35px) saturate(1.1); }
 }
 @media (prefers-reduced-motion: reduce) {
   body.fx .fuzz::after, .planet-card.cursor::before, .journey .log li, .journey .verdict .big { animation: none; }
-  .solar-panel { transition: none; }
+  .solar-panel, .solar-panel.open { transition: none; }
 }
 
 /* the sound toggle: a pixel icon instead of a label */

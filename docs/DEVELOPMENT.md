@@ -55,7 +55,8 @@ hints), `js/sharecard.js` (the share PNG), `js/audio.js` (sound).
   remembered in the `pickView` setting.
   - **Map** (`js/ui/solar.js`): the four planets circle a sun, hottest nearest,
     with a panel beside them showing the chosen planet's card (on phones, a sheet
-    from the bottom, with room made under the map so it scrolls clear). Hover
+    from the bottom that never moves the page: its height is fixed as it opens, to
+    the space under the map, and the card scrolls inside it). Hover
     previews, click or tap chooses, Live here in the panel picks. The geometry is
     in `js/ui/orbits.js`: the planets go round together a quarter-turn apart and
     the innermost ring clears the sun, so all four are always in view; a test

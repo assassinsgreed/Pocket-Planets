@@ -195,10 +195,6 @@ function renderPickMap() {
     mount: (canvas, planet) => mountPlanet(canvas, planet),
     seed: current.seedKey,
     moving: () => fx && !reducedMotion,
-    onSelect: () => {
-      // On phones the panel is a sheet over the page's lower half: bring the map to the top.
-      if (narrow.matches) box.scrollIntoView({ block: 'start', behavior: fx && !reducedMotion ? 'smooth' : 'auto' });
-    },
   });
   unmounts.push(map.destroy);
   // 1–4 and the arrows choose a planet and focus its Live here, so Enter picks it. Esc closes the sheet.

@@ -53,7 +53,7 @@ turns the pick into a considered decision instead of a single tap.
 - **Motion:** FX off or reduced motion freezes the planets in place (they still
   spin and draw as today's views do).
 - **Desktop (over 720px):** map on the left, panel on the right. Before any
-  planet is chosen the panel shows a short hint ("Tap a planet to see it").
+  planet is chosen the panel shows a short hint ("Select a planet to see it").
   Hover shows a planet; a click selects it and the panel stays on it.
 - **Phones (720px and under):** map full width; the panel is a sheet that comes
   up from the bottom when a planet is tapped, with a close control. Each planet

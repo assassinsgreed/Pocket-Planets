@@ -5,7 +5,7 @@ import { h, clear } from './dom.js';
 import { orbitOrder, orbitLayout, orbitPositions, LAP_SECONDS, startAngle } from './orbits.js';
 
 const ROMAN = ['I', 'II', 'III', 'IV'];
-const HINT = 'Tap a planet to see it up close.';
+const HINT = 'Select a planet to see it up close.';
 
 /**
  * container: emptied and filled with the map and panel.
@@ -57,22 +57,27 @@ export function mountSolarMap(container, planets, { details, mount, seed = '', m
     previewing = null;
     buttons.forEach((b, j) => b.setAttribute('aria-pressed', String(i === j)));
     rings.forEach((r, k) => r.classList.toggle('chosen', order[k] === i));
+    const opening = !panel.classList.contains('open');
     show(i);
+    if (opening) sizeSheet();
+    body.scrollTop = 0;
     panel.classList.add('open');
-    makeRoom();
     if (focus) {
       const live = body.querySelector('button.gold');
       if (live) live.focus({ preventScroll: true });
     }
     onSelect(i);
   }
-  // On phones the panel is a sheet fixed to the bottom of the screen. Room under the map as
-  // tall as the sheet lets the page scroll the map clear of it, however short the page is.
-  function makeRoom() {
-    const sheet = getComputedStyle(panel).position === 'fixed' && panel.classList.contains('open');
-    container.style.paddingBottom = sheet ? `${panel.offsetHeight}px` : '';
+  // On phones the panel is a sheet fixed to the bottom of the screen. It never moves the page:
+  // its height is set as it opens, to the space below the map (at least 30% of the screen,
+  // at most 75%), and stays put while it is open, whatever card it holds. Cards scroll inside.
+  function sizeSheet() {
+    if (getComputedStyle(panel).position !== 'fixed') { panel.style.height = ''; return; }
+    const vh = innerHeight;
+    const below = vh - map.getBoundingClientRect().bottom - 8;
+    panel.style.height = `${Math.round(Math.min(vh * 0.75, Math.max(vh * 0.3, below)))}px`;
   }
-  function closeSheet() { panel.classList.remove('open'); makeRoom(); }
+  function closeSheet() { panel.classList.remove('open'); }
 
   // ── layout and motion ──
   let layout = null;
@@ -83,13 +88,12 @@ export function mountSolarMap(container, planets, { details, mount, seed = '', m
     layout = orbitLayout(map.parentElement.clientWidth || width);
     map.style.width = `${layout.w}px`;
     map.style.height = `${layout.h}px`;
-    container.style.setProperty('--map-h', `${layout.h}px`);
     sun.style.cssText = `width:${layout.sunR * 2}px;height:${layout.sunR * 2}px;left:${layout.cx - layout.sunR}px;top:${layout.cy - layout.sunR}px`;
     layout.radii.forEach((r, k) => {
       rings[k].style.cssText = `width:${r * 2}px;height:${r * 2 * layout.tilt}px;left:${layout.cx - r}px;top:${layout.cy - r * layout.tilt}px`;
     });
     for (const b of buttons) b.style.width = b.style.height = `${layout.planetR * 2}px`;
-    makeRoom();
+    if (!panel.classList.contains('open')) sizeSheet();
     place();
   }
   const a0 = startAngle(seed);
