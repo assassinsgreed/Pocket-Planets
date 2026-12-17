@@ -159,3 +159,26 @@ test('share: names the planet and the day\'s modifier when given', () => {
   assertEq(shareText({ dayNo: 9, slot: 0, survived: false, deathDay: 12, streak: 0, rate: 0, url: 'u', name: 'Sesnio', modifier: 'Solar Maximum' }),
     'Pocket Planets #9 🪐\nPicked I (Sesnio) → ❌ died on day 12\n★ Solar Maximum\nStreak 0 · 0% overall\nu');
 });
+
+const death = (name) => ({ text: 'the moon hatched.', name, date: '2026-12-16', day: 301, mode: 'daily' });
+test('register: first death records, repeats only count', () => {
+  const s = createStore(memBackend());
+  assertEq(s.recordDeath('t-moon-egg', death('Vessa')), true);
+  assertEq(s.recordDeath('t-moon-egg', death('Ulm')), false);
+  const r = s.register()['t-moon-egg'];
+  assertEq(r.count, 2);
+  assertEq(r.name, 'Vessa');
+  assertEq(r.seq, 1);
+});
+test('register: corrupt pp.register reads as empty and still records', () => {
+  assertEq(createStore(memBackend({ 'pp.register': '[1,2]' })).register(), {});
+  const s = createStore(memBackend({ 'pp.register': '{"x":{"text":1}}' }));
+  assertEq(s.register(), {});
+  assertEq(s.recordDeath('t-moon-egg', death('Vessa')), true);
+  assertEq(Object.keys(s.register()), ['t-moon-egg']);
+});
+test('register: a throwing backend falls back to memory', () => {
+  const s = createStore(throwingBackend);
+  assertEq(s.recordDeath('t-moon-egg', death('Vessa')), true);
+  assertEq(s.register()['t-moon-egg'].count, 1);
+});

@@ -1,6 +1,6 @@
 // Browser persistence with graceful fallback: private mode, quota errors or corrupt
 // JSON must never stop the game from being played.
-const KEYS = { history: 'pp.history', codex: 'pp.codex', settings: 'pp.settings', endless: 'pp.endless', album: 'pp.album' };
+const KEYS = { history: 'pp.history', codex: 'pp.codex', settings: 'pp.settings', endless: 'pp.endless', album: 'pp.album', register: 'pp.register' };
 /** The most planets the album keeps; the oldest go first. */
 export const ALBUM_CAP = 300;
 
@@ -69,6 +69,25 @@ export function createStore(backend = defaultBackend()) {
       for (const id of ids) if (!have.includes(id) && !fresh.includes(id)) fresh.push(id);
       if (fresh.length) write(KEYS.codex, [...have, ...fresh]);
       return fresh;
+    },
+    /** The Incident Register: { [causeId]: { text, name, date, day, mode, count, seq } }. Bad entries are dropped. */
+    register() {
+      const raw = read(KEYS.register, isObj, () => ({}));
+      const out = {};
+      for (const [id, e] of Object.entries(raw)) {
+        if (isObj(e) && typeof e.text === 'string' && typeof e.name === 'string' && typeof e.date === 'string'
+          && Number.isInteger(e.count) && e.count > 0) out[id] = e;
+      }
+      return out;
+    },
+    /** Records a death. True if it is the first of its cause; a repeat only adds to the count. */
+    recordDeath(causeId, { text, name, date, day, mode }) {
+      const r = this.register();
+      const had = r[causeId];
+      if (had) had.count++;
+      else r[causeId] = { text, name, date, day, mode, count: 1, seq: Object.keys(r).length + 1 };
+      write(KEYS.register, r);
+      return !had;
     },
     /** The endless run in progress, or null. Only its position is kept: planets regenerate from the seed. */
     endless() {

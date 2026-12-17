@@ -2,6 +2,7 @@ import { test, assert, assertEq } from './harness.js';
 import { startDaily, startEndless, nextEndlessRound, commitPick } from '../js/game.js';
 import { createStore } from '../js/storage.js';
 import { generateDay } from '../js/generator.js';
+import { killers, groupRegister } from '../js/register.js';
 
 const mem = () => { const m = {}; return { getItem: k => m[k] ?? null, setItem: (k, v) => { m[k] = v; } }; };
 
@@ -139,4 +140,81 @@ test('game: commitPick reports fresh only for a new pick', () => {
   const other = startDaily('2026-12-22', store);                                   // another tab picks first
   commitPick(startDaily('2026-12-22', store), 0, store);
   assertEq(commitPick(other, 3, store).fresh, false);
+});
+
+// A day where one slot dies and another lives, found by search so content changes don't break it.
+function mixedDay() {
+  for (let d = 1; d < 400; d++) {
+    const key = `2027-${String(1 + Math.floor((d - 1) / 28)).padStart(2, '0')}-${String(1 + ((d - 1) % 28)).padStart(2, '0')}`;
+    const planets = generateDay(key);
+    const dies = planets.findIndex(p => !p.fate.survived);
+    const lives = planets.findIndex(p => p.fate.survived);
+    if (dies >= 0 && lives >= 0) return { key, dies, lives, planets };
+  }
+  throw new Error('no mixed day');
+}
+test('register: a death on your pick records once; a reload does not count it again', () => {
+  const { key, dies, planets } = mixedDay();
+  const store = createStore(mem());
+  const out = commitPick(startDaily(key, store), dies, store);
+  const cause = planets[dies].fate.causeId;
+  assertEq(out.newIncident, cause);
+  const e = store.register()[cause];
+  assertEq(e.count, 1); assertEq(e.date, key); assertEq(e.mode, 'daily');
+  assertEq(e.name, planets[dies].name); assertEq(e.day, planets[dies].fate.day);
+  assert(!/^Day \d+: /.test(e.text) && planets[dies].fate.line.endsWith(e.text), e.text);
+  const again = commitPick(startDaily(key, store), dies, store);
+  assertEq(again.newIncident, null);
+  assertEq(store.register()[cause].count, 1);
+});
+test('register: a survived pick and other planets\' deaths record nothing', () => {
+  const { key, lives } = mixedDay();
+  const store = createStore(mem());
+  assertEq(commitPick(startDaily(key, store), lives, store).newIncident, null);
+  assertEq(store.register(), {});
+});
+test('register: endless deaths count, repeats bump count', () => {
+  const backend = mem();
+  const store = createStore(backend);
+  const run = startEndless('2026-12-16', store);
+  let cause = null;
+  for (let i = 0; i < 100 && !cause; i++) {
+    if (i) nextEndlessRound(run, store);
+    const slot = run.planets.findIndex(p => !p.fate.survived);
+    cause = commitPick(run, slot, store).newIncident;
+  }
+  assert(cause, 'found an endless death');
+  const e = createStore(backend).register()[cause];
+  assertEq(e.mode, 'endless'); assertEq(e.date, '2026-12-16'); assertEq(e.count, 1);
+  assertEq(store.recordDeath(cause, { text: 'x', name: 'y', date: '2026-12-17', day: 3, mode: 'endless' }), false);
+  assertEq(store.register()[cause].count, 2);
+  assertEq(store.register()[cause].name, e.name);
+});
+test('register: catalogue covers every killing fragment, once', () => {
+  const ids = killers().map(k => k.id);
+  assertEq(new Set(ids).size, ids.length);
+  assertEq(killers().map(k => k.num), ids.map((_, i) => i + 1));
+  const known = new Set(ids);
+  for (let d = 0; d < 200; d++) {
+    for (const p of generateDay(`2028-${String(1 + (d % 12)).padStart(2, '0')}-${String(1 + (d % 28)).padStart(2, '0')}#${d}`)) {
+      if (!p.fate.survived) assert(known.has(p.fate.causeId), p.fate.causeId);
+    }
+  }
+});
+test('register: groupRegister counts per kind and skips unknown ids', () => {
+  const all = killers();
+  const twist = all.find(k => k.kind === 'twist');
+  const quirk = all.find(k => k.kind === 'quirk');
+  const rec = {
+    [twist.id]: { text: 'a', name: 'A', date: '2026-12-01', day: 5, mode: 'daily', count: 2, seq: 1 },
+    [quirk.id]: { text: 'b', name: 'B', date: '2026-12-02', day: 9, mode: 'endless', count: 1, seq: 2 },
+    'gone-fragment': { text: 'c', name: 'C', date: '2026-12-03', day: 1, mode: 'daily', count: 1, seq: 3 },
+  };
+  const g = groupRegister(rec);
+  assertEq(g.found, 2); assertEq(g.total, all.length);
+  assertEq(g.groups.map(x => x.kind), ['world', 'sky', 'quirk', 'life', 'twist']);
+  const tw = g.groups.find(x => x.kind === 'twist');
+  assertEq(tw.found, 1); assertEq(tw.total, all.filter(k => k.kind === 'twist').length);
+  assertEq(tw.entries[0].id, twist.id); assertEq(tw.entries[0].num, twist.num); assertEq(tw.entries[0].count, 2);
+  assertEq(g.groups.reduce((n, x) => n + x.total, 0), all.length);
 });
