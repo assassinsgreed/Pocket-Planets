@@ -9,7 +9,7 @@ const HINT = 'Select a planet to see it up close.';
 
 /**
  * container: emptied and filled with the map and panel.
- * opts.details(i): the panel's contents for planet i (built once, then reused).
+ * opts.details(i): the panel's contents for planet i (all four built up front).
  * opts.mount(canvas, planet): starts drawing a planet; returns its unmount.
  * opts.seed: picks the starting arrangement. opts.moving(): whether to orbit now.
  * opts.onSelect(i): told when a planet is chosen (not when one is only hovered).
@@ -19,7 +19,6 @@ export function mountSolarMap(container, planets, { details, mount, seed = '', m
   const order = orbitOrder(planets);              // ring k holds slot order[k]
   const ringOf = new Map(order.map((slot, k) => [slot, k]));
   const unmounts = [];
-  const bodies = new Map();
   let selected = null;
   let previewing = null;
 
@@ -29,7 +28,7 @@ export function mountSolarMap(container, planets, { details, mount, seed = '', m
     const canvas = h('canvas', { class: 'planet', 'aria-hidden': 'true' });
     unmounts.push(mount(canvas, p));
     const b = h('button', { type: 'button', class: 'orbit-planet', 'aria-label': `Planet ${ROMAN[i]}: ${p.name}`, 'aria-pressed': 'false' },
-      canvas, h('span', { class: 'num' }, ROMAN[i]));
+      canvas, h('span', { class: 'orbit-name', 'aria-hidden': 'true' }, p.name));
     b.addEventListener('click', () => select(i));
     b.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') preview(i); });
     b.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') preview(null); });
@@ -38,15 +37,16 @@ export function mountSolarMap(container, planets, { details, mount, seed = '', m
   const map = h('div', { class: 'solar-map', role: 'group', 'aria-label': 'The planets, hottest nearest the sun' }, ...rings, sun, ...buttons);
   const close = h('button', { type: 'button', class: 'sheet-close', 'aria-label': 'Close' }, '✕');
   close.addEventListener('click', () => closeSheet());
-  const body = h('div', { class: 'solar-body' });
+  // The hint and all four cards share one grid cell, only one showing: the panel is always
+  // as tall as the tallest, so hovering from planet to planet never moves the page below it.
+  const slots = [...planets.map((p, i) => h('div', { class: 'slot' }, details(i))), h('div', { class: 'slot' }, h('p', { class: 'hint' }, HINT))];
+  const body = h('div', { class: 'solar-body' }, ...slots);
   const panel = h('aside', { class: 'solar-panel panel planet-card', 'aria-live': 'polite' }, close, body);
   container.append(h('div', { class: 'solar' }, h('div', { class: 'solar-stage' }, map), panel));
 
   function show(i) {
-    clear(body);
-    if (i == null) { body.append(h('p', { class: 'hint' }, HINT)); return; }
-    if (!bodies.has(i)) bodies.set(i, details(i));
-    body.append(bodies.get(i));
+    const at = i ?? planets.length;
+    slots.forEach((s, j) => s.classList.toggle('shown', j === at));
   }
   function preview(i) {
     previewing = i;
@@ -63,7 +63,7 @@ export function mountSolarMap(container, planets, { details, mount, seed = '', m
     body.scrollTop = 0;
     panel.classList.add('open');
     if (focus) {
-      const live = body.querySelector('button.gold');
+      const live = body.querySelector('.shown button.gold');
       if (live) live.focus({ preventScroll: true });
     }
     onSelect(i);

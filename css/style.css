@@ -41,7 +41,12 @@ a { color: var(--pip); }
 .wrap {
   max-width: 1040px; margin: 0 auto; padding: 16px;
   padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right));
+  /* at least a screen tall, with the stats bar and footer pinned to its bottom: when the
+     screen above changes height (a different card in the panel), they stay put */
+  box-sizing: border-box; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column;
 }
+.wrap > main { margin-bottom: 18px; }
+.wrap > #stats { margin-top: auto; }
 
 /* ── panels & buttons ─────────────────────────────────────────────────── */
 .panel {
@@ -132,14 +137,15 @@ header.top nav { display: flex; gap: 8px; flex-wrap: wrap; }
   position: absolute; left: -12.5%; top: -12.5%; width: 125%; height: 125%; display: block;
   image-rendering: pixelated; image-rendering: crisp-edges; transform: scale(var(--scale, 1)); border-radius: 50%;
 }
-.solar-map .orbit-planet .num {
+.solar-map .orbit-planet .orbit-name {
   position: absolute; left: 50%; top: 100%; transform: translate(-50%, 8px);
-  font-family: 'PressStart', monospace; font-size: 10px; color: var(--dim); text-shadow: 1px 1px 0 #000; pointer-events: none;
+  font-family: 'PressStart', monospace; font-size: 10px; line-height: 1.2; color: var(--dim); text-shadow: 1px 1px 0 #000; pointer-events: none;
+  white-space: nowrap; max-width: 14ch; overflow: hidden; text-overflow: ellipsis;
 }
 .solar-map .orbit-planet:focus-visible, .solar-map .orbit-planet[aria-pressed="true"] { background: transparent; outline: none; }
 .solar-map .orbit-planet::after { content: ''; position: absolute; inset: -4px; border-radius: 50%; pointer-events: none; }
 .solar-map .orbit-planet[aria-pressed="true"]::after { box-shadow: 0 0 0 3px var(--gold), 0 0 0 5px #000; }
-.solar-map .orbit-planet[aria-pressed="true"] .num { color: var(--gold); }
+.solar-map .orbit-planet[aria-pressed="true"] .orbit-name { color: var(--gold); }
 .solar-map .orbit-planet:focus-visible::after { box-shadow: 0 0 0 3px var(--pip), 0 0 0 5px #000; }
 @media (hover: hover) {
   .solar-map .orbit-planet:hover { background: transparent; }
@@ -149,6 +155,10 @@ header.top nav { display: flex; gap: 8px; flex-wrap: wrap; }
 .solar-panel .top { grid-template-columns: 96px 1fr; }
 .solar-panel .label { margin-right: 0; }
 .solar-panel .facts { margin-top: 12px; }
+.solar-body { display: grid; }
+.solar-body > .slot { grid-area: 1 / 1; min-width: 0; }
+.solar-body > .slot:not(.shown) { visibility: hidden; }
+.solar-body > .slot:has(> .hint) { align-self: center; }
 .solar-panel .hint { margin: 0; color: var(--dim); text-align: center; padding: 30px 0; }
 .solar-panel .sheet-close { display: none; }
 
@@ -358,6 +368,8 @@ body.fx canvas.planet { filter: blur(0.35px) saturate(1.1); }
   .solar-panel .sheet-close { display: block; position: absolute; right: 8px; top: 8px; min-width: 44px; z-index: 1; }
   .solar-panel .label { margin-right: 48px; }
   .solar-panel .hint { display: none; }
+  .solar-panel .solar-body { display: block; }
+  .solar-body > .slot:not(.shown) { display: none; }
   .log li { grid-template-columns: 1fr; gap: 2px; }
   .wrap { padding: 10px; padding-left: max(10px, env(safe-area-inset-left)); padding-right: max(10px, env(safe-area-inset-right)); }
   /* 44px tap targets; nothing in the pixel font below 10px */

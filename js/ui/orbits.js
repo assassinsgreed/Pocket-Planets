@@ -9,7 +9,7 @@ import { hashString } from '../rng.js';
 export const LAPS = [120, 165, 225, 300];
 const TILT = 0.5;          // ring height / width: how far the plane leans toward you
 const PAD = 4;             // space between the outermost planet and the map's edge
-const LABEL = 24;          // room under the lowest planet for its numeral (below the selection ring)
+const LABEL = 24;          // room under the lowest planet for its name (below the selection ring)
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
