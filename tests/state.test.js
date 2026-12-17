@@ -80,9 +80,9 @@ test('stats: streak across the March DST change', () => {
   const h = {}; for (const d of ['2027-03-12', '2027-03-13', '2027-03-14', '2027-03-15']) h[d] = W(true);
   assertEq(computeStats(h, '2027-03-15').streak, 4);
 });
-test('stats: strip ends today, oldest first', () => {
+test('stats: strip starts today, newest first', () => {
   const st = computeStats({ '2027-01-14': W(true), '2027-01-13': W(false) }, '2027-01-14');
-  assertEq(st.strip.slice(-3), [null, false, true]);
+  assertEq(st.strip.slice(0, 3), [true, false, null]);
 });
 
 test('share: win text', () => {

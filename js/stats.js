@@ -21,7 +21,7 @@ export function computeStats(history, todayKey) {
   }
 
   const strip = [];
-  for (let i = 13; i >= 0; i--) {
+  for (let i = 0; i < 14; i++) { // newest first: today sits at the left of the strip
     const d = history[addDays(todayKey, -i)];
     strip.push(d ? !!d.survived : null);
   }
