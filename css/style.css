@@ -192,6 +192,10 @@ header.top nav { display: flex; gap: 8px; flex-wrap: wrap; }
 .why-worse { background: #3a1e05; color: #ffd2b0; border: 2px solid #ff9a4a; }
 .why-saved { background: #0a3a18; color: var(--good); border: 2px solid var(--good); }
 .why-countered { background: transparent; color: var(--dim); border: 2px dashed #4a4278; }
+.why-friend { background: #0a3a18; color: var(--good); border: 2px solid var(--good); }
+.why-foe { background: #4a0a14; color: #ffc2c8; border: 2px solid var(--bad); }
+.why-won { background: transparent; color: var(--good); border: 2px dashed var(--good); }
+.why-lost { background: transparent; color: #ffd2b0; border: 2px dashed #ff9a4a; }
 .why-sum { margin: 8px auto 0; max-width: 640px; font-size: 20px; color: var(--text); }
 .why-sum div + div { color: var(--pip); }
 .why-sum.small { margin: 0 0 10px; font-size: 19px; color: var(--pip); }
@@ -223,6 +227,7 @@ header.top nav { display: flex; gap: 8px; flex-wrap: wrap; }
 .log li.omen { border-left-color: var(--gold); }
 .log li.omen .text { color: #ffe9b0; }
 .log li.close { border-left-color: var(--pip); }
+.log li.bond, .log li.rescue { border-left-color: var(--good); }
 .log li.twist { border-left-color: #ff8ad8; }
 .log li.found { border-left-color: var(--pip); }
 .log li.worse, .log li.scar { border-left-color: #ff9a4a; }

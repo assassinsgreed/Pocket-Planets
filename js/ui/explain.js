@@ -7,7 +7,7 @@ const what = line => (line ? ARTICLE[line.hidden ? 'found' : line.kind] || 'some
 const list = xs => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
 
 /**
- * Chips for each fact, by line id: [{ kind: 'killed'|'saved'|'worse'|'countered', text }].
+ * Chips for each fact, by line id: [{ kind: 'killed'|'saved'|'worse'|'countered'|'friend'|'foe'|'won'|'lost', text }].
  * Your own planet says what happened; the others say what would have.
  */
 export function explainChips(planet, isPick) {
@@ -26,6 +26,12 @@ export function explainChips(planet, isPick) {
     add(s.by, 'saved', isPick ? 'SAVED YOU' : 'WOULD SAVE YOU');
     add(s.danger, 'countered', 'COUNTERED');
   }
+  // Either-way creatures: which way each went, and the fact that tipped it.
+  for (const b of ex.bonds || []) {
+    const friend = b.way === 'friend';
+    add(b.creature, friend ? 'friend' : 'foe', isPick ? (friend ? 'BEFRIENDED YOU' : 'FELL OUT WITH YOU') : (friend ? 'WOULD BEFRIEND YOU' : 'WOULD FALL OUT WITH YOU'));
+    add(b.by, friend ? 'won' : 'lost', friend ? 'WON IT OVER' : 'PUT IT OFF');
+  }
   return out;
 }
 
@@ -43,6 +49,8 @@ export function explainSummary(planet) {
   const savers = [...new Set((ex.saved || []).filter(s => s.by).map(s => what(byId.get(s.by))))];
   if (!savers.length && (ex.saved || []).length) return 'Something here kept the danger off you.';
   if (savers.length) return `What saved you: ${list(savers)}.`;
+  const friends = (ex.bonds || []).filter(b => b.way === 'friend');
+  if (friends.length) return `You made a friend of ${list(friends.map(b => what(byId.get(b.creature))))}.`;
   if (ex.luck) return null;   // the luck line says it
   const dangerous = (planet.lines || []).some(l => l.danger);
   return dangerous ? null : 'Nothing here was out to get you.';

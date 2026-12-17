@@ -9,7 +9,8 @@ export const KINDS = [
   ['life', 'LIFEFORMS', 'life'], ['twist', 'TWISTS', 'twists'],
 ];
 
-const kills = f => f.danger === 'harsh' || f.danger === 'lethal' || !!f.dooms;
+// An either-way creature can kill you too, when it turns foe.
+const kills = f => f.danger === 'harsh' || f.danger === 'lethal' || !!f.dooms || !!f.bond;
 
 /** Every fragment that can kill you: { id, kind, num }, num being its incident number from 1. */
 export function killers(content = CONTENT) {

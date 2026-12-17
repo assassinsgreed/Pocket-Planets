@@ -223,6 +223,89 @@ test('fate: story beats count toward the quiet-day target', () => {
   }
 });
 
+// bonds: allies that step in, and either-way creatures
+const bondFrag = (id = 'c') => ({ id, tags: ['ground'], bond: {
+  likes: ['food'], dislikes: ['noisy'], meet: 'MEET',
+  won: { food: 'WON-food' }, lost: { noisy: 'LOST-noisy' }, tie: { won: 'TIE-W', lost: 'TIE-L' },
+  friend: { tags: ['allies'], rescue: 'C-RESCUE', log: 'C-LOG', survive: 'C-SURV' },
+  foe: { danger: 'harsh', window: [150, 250], omens: ['FOE-O1', 'FOE-O2'], escape: 'FOE-ESC', aftermath: 'FOE-AFT', death: 'FOE-DEATH', survive: 'FOE-SURV' },
+} });
+const foodQ = { id: 'q-food', tags: ['food'], log: 'FOOD' };
+const noisyQ = { id: 'q-noisy', tags: ['noisy'], log: 'NOISY' };
+const allyDanger = (extra = {}) => ({ id: 'd', danger: 'lethal', window: [120, 200], counters: ['allies'], omens: ['D-O1', 'D-O2'], escape: 'D-ESC', death: 'D-DEATH', ...extra });
+const dayOf = (f, text) => (f.log.find(e => e.text === text) || {}).day;
+const before = (f, ...texts) => texts.every((t, i) => i === 0 || dayOf(f, texts[i - 1]) < dayOf(f, t));
+
+test('bonds: liked facts make a friend, disliked ones a foe, and the twist never counts', () => {
+  for (let s = 1; s <= 20; s++) {
+    assertEq(evaluateFate([bondFrag(), foodQ], [], createRng(s)).explain.bonds, [{ creature: 'c', way: 'friend', by: 'q-food' }]);
+    assertEq(evaluateFate([bondFrag(), noisyQ], [], createRng(s)).explain.bonds, [{ creature: 'c', way: 'foe', by: 'q-noisy' }]);
+    assertEq(evaluateFate([bondFrag(), noisyQ, foodQ], [], createRng(s), {}, { twistId: 'q-food' }).explain.bonds[0].way, 'foe');
+  }
+});
+test('bonds: a tie is a coin flip that goes both ways, the same way every time for a seed', () => {
+  const ways = new Set();
+  for (let s = 1; s <= 40; s++) {
+    const a = evaluateFate([bondFrag(), foodQ, noisyQ], [], createRng(s)), b = evaluateFate([bondFrag(), foodQ, noisyQ], [], createRng(s));
+    assertEq(a.explain.bonds, b.explain.bonds, `seed ${s}`);
+    assertEq(a.explain.bonds[0].by, null);
+    ways.add(a.explain.bonds[0].way);
+    assert(a.log.some(e => e.text === (a.explain.bonds[0].way === 'friend' ? 'TIE-W' : 'TIE-L')), `seed ${s}: no tie line`);
+  }
+  assertEq(ways.size, 2);
+});
+test('bonds: assessFate agrees, and reads a tie as a foe', () => {
+  assertEq(assessFate([bondFrag(), foodQ, allyDanger()], ['food']), 'safe');
+  assertEq(assessFate([bondFrag(), noisyQ], ['noisy']), 'risky');
+  assertEq(assessFate([bondFrag()], []), 'risky');
+  assertEq(assessFate([bondFrag(), foodQ, noisyQ, allyDanger()], ['food', 'noisy']), 'deadly');
+});
+test('bonds: a friend meets you, turns, steps in against the danger, and has the last word', () => {
+  for (let s = 1; s <= 40; s++) {
+    const f = evaluateFate([bondFrag(), foodQ, allyDanger()], ['food'], createRng(s));
+    assert(f.survived, `seed ${s}`);
+    assert(before(f, 'MEET', 'WON-food', 'D-O1', 'C-RESCUE'), `seed ${s}: ${JSON.stringify(f.log)}`);
+    assertEq(f.log[f.log.length - 1].text, 'C-SURV', `seed ${s}`);
+    assert(!f.log.some(e => e.text === 'D-ESC'), `seed ${s}: solo escape shown`);
+    assertEq(f.explain.saved, [{ danger: 'd', by: 'c' }]);
+  }
+});
+test('bonds: a foe turns before its warnings, and can kill you', () => {
+  for (let s = 1; s <= 40; s++) {
+    const f = evaluateFate([bondFrag(), noisyQ], ['noisy'], createRng(s), {}, { harshRisk: 1 });
+    assert(!f.survived && f.causeId === 'c', `seed ${s}`);
+    assert(before(f, 'MEET', 'LOST-noisy', 'FOE-O1'), `seed ${s}: ${JSON.stringify(f.log)}`);
+    assertEq(f.explain.killedBy, 'c');
+    assert(!f.log.some(e => e.text === 'C-LOG'), `seed ${s}: friend line on a foe`);
+  }
+});
+test('bonds: an either-way creature takes the story slot', () => {
+  for (let s = 1; s <= 40; s++) {
+    const f = evaluateFate([bondFrag(), foodQ, storyFrag('s')], ['food'], createRng(s));
+    assertEq(storyEntries(f).length, 0, `seed ${s}`);
+    assert(f.log.some(e => e.text === 'WON-food'), `seed ${s}`);
+  }
+});
+const ally = { id: 'a', tags: ['allies'], meet: 'A-MEET', rescue: 'A-RESCUE', log: 'A-LOG' };
+test('allies: an ally that saw off the closing danger meets you first and steps in after its warnings', () => {
+  for (let s = 1; s <= 40; s++) {
+    const f = evaluateFate([ally, allyDanger({ survive: 'D-SURV' })], ['allies'], createRng(s));
+    assert(before(f, 'A-MEET', 'D-O1', 'D-O2', 'A-RESCUE'), `seed ${s}: ${JSON.stringify(f.log)}`);
+    // No survive line of its own: the danger's closes the year.
+    assertEq(f.log[f.log.length - 1].text, 'D-SURV', `seed ${s}`);
+    assert(!f.log.some(e => e.text === 'A-LOG' || e.text === 'D-ESC'), `seed ${s}`);
+  }
+});
+test('allies: a danger an ally sees off mid-year always gets its thread, rescue in place of escape', () => {
+  for (let s = 1; s <= 40; s++) {
+    const others = [{ id: 'h', log: 'H', survive: 'H-SURV' }, { id: 'x', log: 'X' }, { id: 'y', log: 'Y' }];
+    const f = evaluateFate([ally, allyDanger(), ...others], ['allies'], createRng(s));
+    assert(before(f, 'A-MEET', 'D-O1', 'A-RESCUE'), `seed ${s}: ${JSON.stringify(f.log)}`);
+    assert(!f.log.some(e => e.text === 'D-ESC'), `seed ${s}`);
+    assertEq(f.log.filter(e => e.tone === 'rescue').length, 1);
+  }
+});
+
 // lore
 const codex = [
   { id: 'mystery-1', thread: 'mystery', order: 1 }, { id: 'mystery-2', thread: 'mystery', order: 2 },

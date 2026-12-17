@@ -21,6 +21,8 @@ function compatible(f, tags, chosen, rules = []) {
   if ((f.requires || []).some(t => !has(tags, t))) return false;
   if (breaksRule(f, tags, rules)) return false;
   if (f.requiresAny && !f.requiresAny.some(t => has(tags, t))) return false;
+  // One either-way creature per planet: its thread is the planet's story.
+  if (f.bond && chosen.some(c => c.bond)) return false;
   if ((f.excludes || []).some(t => has(tags, t))) return false;
   for (const c of chosen) if ((c.excludes || []).some(t => (f.tags || []).includes(t))) return false;
   return true;
@@ -50,10 +52,10 @@ function round1(x) { return Math.round(x * 10) / 10; }
 // chance (~43%), but not a win button.
 const PIP_NOISE = 0.3;
 
-function pipStars(chosen, life, rng) {
+function pipStars(chosen, life, twist, rng) {
   const seen = chosen.filter(f => f !== life);
   const tags = [...new Set(seen.flatMap(f => f.tags || []))];
-  const verdict = assessFate(seen, tags);
+  const verdict = assessFate(seen, tags, twist && twist.id);
   const good = (verdict !== 'deadly') !== rng.chance(PIP_NOISE);
   return good ? rng.int(4, 5) : rng.int(2, 3);
 }
@@ -88,14 +90,18 @@ export function generatePlanet(seedKey, slot, { reroll = 0, excludeWorlds = [] }
 
   const name = makeName(rng.fork('name'), tags, content.names);
   // PIP's star rating is fixed first, so a fragment that quotes it ({stars}) agrees with the card.
-  const ctx = { name, stars: pipStars(chosen, life, rng.fork('stars')) };
+  const ctx = { name, stars: pipStars(chosen, life, twist, rng.fork('stars')) };
   const textRng = rng.fork('text');
   const kinds = [[world, 'world'], [sky, 'sky'], ...quirks.map(q => [q, 'quirk']), [life, 'life'], [twist, 'twist']];
   // The card shows every danger and one harmless quirk; other harmless quirks stay off it and
   // turn up in the diary. A quirk that counters or worsens a danger here always stays on.
-  const dangers = chosen.filter(f => f.danger || f.dooms);
-  const matters = q => (q.tags || []).some(t => dangers.some(d => d !== q && ((d.counters || []).includes(t) || (d.aggravates && t in d.aggravates))));
-  const harmless = quirks.filter(q => !q.danger && !q.dooms && q.log && !matters(q));
+  // An either-way creature's foe side counts: what would hold it off belongs on the card too.
+  const dangers = [...chosen.filter(f => f.danger || f.dooms), ...chosen.filter(f => f.bond).map(f => f.bond.foe)];
+  // So does one that sways an either-way creature, so a careful reader can tell how it will go.
+  const bonders = chosen.filter(f => f.bond);
+  const matters = q => (q.tags || []).some(t => dangers.some(d => d !== q && ((d.counters || []).includes(t) || (d.aggravates && t in d.aggravates)))
+    || bonders.some(b => b !== q && (b.bond.likes.includes(t) || b.bond.dislikes.includes(t))));
+  const harmless = quirks.filter(q => !q.danger && !q.dooms && !q.bond && q.log && !matters(q));
   const hiddenIds = harmless.slice(1).map(q => q.id);
   const lines = kinds.filter(([f]) => f).map(([f, kind]) => {
     const line = { id: f.id, kind, text: fillTemplate(f.text, textRng, ctx, f) };

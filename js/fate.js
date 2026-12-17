@@ -126,6 +126,38 @@ export function aggravation(f, fragments) {
   }
   return null;
 }
+// Either-way creatures (`bond`). The other facts on the pick card decide whether one becomes
+// a friend (its `friend` fields join it, and its tags counter dangers like any ally's) or a
+// foe (its `foe` fields: a harsh danger). Each liked tag on the planet counts +1, each
+// disliked one -1. The twist is hidden until you land, so it never tips a bond.
+export function bondLean(f, fragments, twistId = null) {
+  const seen = new Set(fragments.filter(g => g !== f && g.id !== twistId).flatMap(g => g.tags || []));
+  const won = f.bond.likes.filter(t => seen.has(t)), lost = f.bond.dislikes.filter(t => seen.has(t));
+  return { score: won.length - lost.length, won, lost };
+}
+/**
+ * Swaps each bond fragment for its friend or foe version (same id, with `bonded` saying how
+ * it went). A tie is a coin flip on `rng`; with no rng (PIP, assessFate) a tie is a foe.
+ * @returns {{fragments: object[], bonds: {creature: string, way: 'friend'|'foe', by: string|null}[]}}
+ */
+export function resolveBonds(fragments, rng = null, twistId = null) {
+  const bonds = [];
+  const out = fragments.map(f => {
+    if (!f.bond) return f;
+    const { score, won, lost } = bondLean(f, fragments, twistId);
+    const way = score > 0 ? 'friend' : score < 0 ? 'foe' : rng && rng.chance(0.5) ? 'friend' : 'foe';
+    const tag = score > 0 ? won[0] : score < 0 ? lost[0] : null;
+    const by = tag ? fragments.find(g => g !== f && g.id !== twistId && (g.tags || []).includes(tag)).id : null;
+    const { bond, ...base } = f;
+    const side = bond[way];
+    const turn = tag ? bond[way === 'friend' ? 'won' : 'lost'][tag] : bond.tie[way === 'friend' ? 'won' : 'lost'];
+    bonds.push({ creature: f.id, way, by });
+    return { ...base, ...side, tags: [...new Set([...(base.tags || []), ...(side.tags || [])])], meet: bond.meet, bonded: { way, tag, by, turn } };
+  });
+  return { fragments: out, bonds };
+}
+const allTags = (tags, fragments) => [...new Set([...tags, ...fragments.flatMap(f => f.tags || [])])];
+
 const windowOf = f => f.window || DEFAULT_WINDOW[f.danger] || [1, 365];
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 // Lowercases a sentence's first letter for "Day N: ...", leaving names alone.
@@ -150,8 +182,9 @@ function threats(fragments, tags) {
  * How a year on these fragments looks without rolling any dice: 'safe', 'risky' (one
  * uncountered harsh danger, survived unless the risk roll goes against you) or 'deadly'.
  */
-export function assessFate(fragments, tags) {
-  const t = threats(fragments, tags);
+export function assessFate(fragments, tags, twistId = null) {
+  const { fragments: frs } = resolveBonds(fragments, null, twistId);
+  const t = threats(frs, allTags(tags, frs));
   if (t.saver) return 'safe';
   if (t.doomer || t.lethal.length || t.harsh.length >= 2) return 'deadly';
   return t.harsh.length ? 'risky' : 'safe';
@@ -167,22 +200,37 @@ export function assessFate(fragments, tags) {
  *   hiddenIds: harmless facts left off the pick card, which the diary reveals first
  * @returns {{survived: boolean, day: number, line: string, causeId: string|null,
  *   log: {day: number, text: string, tone: string}[],
- *   explain: {killedBy: string|null, worsened: {danger: string, by: string}[], saved: {danger: string, by: string|null}[], luck: 'lucky'|'unlucky'|null}}}
+ *   explain: {killedBy: string|null, worsened: {danger: string, by: string}[], saved: {danger: string, by: string|null}[], luck: 'lucky'|'unlucky'|null,
+ *   bonds: {creature: string, way: 'friend'|'foe', by: string|null}[]}}}
  */
 export function evaluateFate(fragments, tags, rng, ctx = {}, opts = {}) {
-  const outcome = decide(fragments, tags, rng, ctx, opts);
-  outcome.log = buildLog(fragments, tags, outcome, rng.fork('log'), ctx, opts.twistId, opts.hiddenIds || []);
+  // Bonds resolve on their own rng, so planets without one keep the fate they had.
+  const { fragments: frs, bonds } = resolveBonds(fragments, rng.fork('bond'), opts.twistId);
+  const t = allTags(tags, frs);
+  const outcome = decide(frs, t, rng, ctx, opts);
+  if (bonds.length) outcome.explain.bonds = bonds;
+  outcome.log = buildLog(frs, t, outcome, rng.fork('log'), ctx, opts.twistId, opts.hiddenIds || []);
   delete outcome.endText;
   delete outcome.endFragment;
+  delete outcome.endAlly;
   return outcome;
 }
 
-// The fragment that provides a countered danger's counter tag. One shown on the pick
-// card is preferred to the hidden twist (or a hidden quirk); null when no fragment has the tag.
+// The fragments that provide a countered danger's counter tag, best first: one that steps
+// in on the page (`rescue`) and is shown on the pick card, then any shown, then any rescuer.
+function counterSources(f, fragments, hidden) {
+  const gives = fragments.filter(g => g !== f && (g.tags || []).some(t => (f.counters || []).includes(t)));
+  const rank = g => (hidden.includes(g.id) ? 2 : 0) + (g.rescue ? 0 : 1);
+  return gives.slice().sort((a, b) => rank(a) - rank(b));
+}
+// The one credited with a save; null when no fragment has the tag.
 function counterSource(f, fragments, hidden) {
-  const gives = fragments.filter(g => g !== f && (g.tags || []).some(t => f.counters.includes(t)));
-  const shown = gives.find(g => !hidden.includes(g.id));
-  return (shown || gives[0] || { id: null }).id;
+  return (counterSources(f, fragments, hidden)[0] || { id: null }).id;
+}
+// The ally that steps in against a countered danger on the page, or null.
+function allyOf(f, fragments, tags, hidden) {
+  if (!f.danger || !neutralised(f, tags)) return null;
+  return counterSources(f, fragments, hidden).find(g => g.rescue) || null;
 }
 
 function decide(fragments, tags, rng, ctx, { harshRisk = 0, twistId = null, hiddenIds = [] } = {}) {
@@ -223,13 +271,19 @@ function decide(fragments, tags, rng, ctx, { harshRisk = 0, twistId = null, hidd
   if (harsh.length === 1 && riskRoll < harshRisk) { explain.luck = 'unlucky'; return die(harsh[0]); }
   if (harsh.length === 1 && harshRisk > 0) explain.luck = 'lucky';
 
+  // A countered danger closes the year on the ally that saw it off, when that ally has a line.
+  const ally = f => allyOf(f, fragments, tags, hidden);
   const candidates = [
     ...harsh.filter(f => f.survive),
-    ...fragments.filter(f => f.danger && neutralised(f, tags) && f.survive),
+    ...fragments.filter(f => f.danger && neutralised(f, tags) && (f.survive || (ally(f) && ally(f).survive))),
     ...fragments.filter(f => !f.danger && f.survive),
   ];
   const chosen = candidates[0];
-  return live(chosen ? fill(chosen.survive, chosen) : rng.pick(GENERIC_SURVIVE), chosen || null);
+  if (!chosen) return live(rng.pick(GENERIC_SURVIVE));
+  const by = neutralised(chosen, tags) ? ally(chosen) : null;
+  const out = live(by && by.survive ? fill(by.survive, by) : fill(chosen.survive, chosen), chosen);
+  out.endAlly = by;
+  return out;
 }
 
 /**
@@ -292,35 +346,86 @@ function buildLog(fragments, tags, outcome, rng, ctx, twistId, hiddenIds) {
   const twistFrag = fragments.find(f => f.id === twistId && f.log && f !== cause);
   const room = n => entries.length + n + 1 + (twistFrag ? 1 : 0) <= MAX_ENTRIES;
 
+  const offCard = [twistId, ...hiddenIds];
+  const firstOmen = omenDays.length ? omenDays[0] : end;
+  // Who stepped in on the page, and who you have met: no one is met twice.
+  const met = new Set(), rescued = new Set();
+  const meet = (f, hi) => {
+    if (met.has(f.id) || !f.meet) return true;
+    const day = claim(rng.int(3, Math.max(3, Math.min(40, hi))), 2, hi);
+    if (add(day, fill(f.meet, f), 'bond') == null) return false;
+    met.add(f.id); return true;
+  };
+
+  // An either-way creature's thread: meeting it, then what turned it friend or foe. It comes
+  // before anything it goes on to do (a rescue, or its own warnings).
+  const bonded = fragments.find(f => f.bonded);
+  let turnDay = null;
+  if (bonded && room(2)) {
+    const leadsUp = bonded === cause || bonded === outcome.endAlly;
+    const hi = leadsUp ? firstOmen - 2 : Math.min(limit, Math.round(end * 0.6));
+    if (hi >= 8 && meet(bonded, hi - 5)) {
+      const from = [...entries].reverse().find(e => e.tone === 'bond').day;
+      turnDay = add(claim(rng.int(from + 5, hi), from + 3, hi), fill(bonded.bonded.turn, bonded), 'bond');
+    }
+  }
+
+  // An ally that saw off the danger closing the year steps in after its last warning.
+  const endAlly = outcome.endAlly;
+  if (endAlly && omenDays.length && room(1)) {
+    const last = omenDays[omenDays.length - 1];
+    const day = claim(last + rng.int(2, 10), last + 1, end - 1);
+    if (day != null) {
+      if (room(2)) meet(endAlly, firstOmen - 7);
+      if (add(day, fill(endAlly.rescue, endAlly), 'rescue') != null) rescued.add(endAlly.id);
+    }
+  }
+
   // Other dangers, met and (for now) survived. On a fatal year, one of them can leave a
-  // lasting cost (its aftermath) that the killer then finds you carrying.
+  // lasting cost (its aftermath) that the killer then finds you carrying. An either-way foe,
+  // and one danger an ally sees off, always get a thread; the rest are drawn at random.
   const saved = fragments.some(f => f.saves);
   const others = fragments.filter(f => f !== cause && (f.danger || f.dooms) && f.omens && f.omens.length);
+  const allyFor = f => allyOf(f, fragments, tags, offCard);
+  const firsts = [
+    ...others.filter(f => f === bonded),
+    ...(rescued.size ? [] : others.filter(f => allyFor(f)).slice(0, 1)),
+  ];
+  const drawn = rng.shuffle(others);
+  const plots = [...new Set([...firsts, ...drawn])].slice(0, Math.max(2, firsts.length));
   let scarred = false;
-  for (const f of rng.shuffle(others).slice(0, 2)) {
+  for (const f of plots) {
     if (!room(2)) break;
+    // The one ally thread a diary tells: this danger's ally meets you, then steps in.
+    const by = rescued.size ? null : allyFor(f);
+    // Nothing an either-way creature does comes before it turned.
+    const after = turnDay != null && (f === bonded || by === bonded) ? turnDay + 1 : 2;
     // A warning is shown only with its outcome, so no thread is left hanging.
     const escaped = neutralised(f, tags) || (f.danger === 'harsh' && !saved);
     // Mid-year it takes an `escape` line (how you got through it this time), or on a fatal
     // year a standalone `aftermath`; `survive` is a year-end summary and reads wrongly here.
     // One aftermath per diary at most.
-    const scar = !outcome.survived && f.aftermath && !scarred;
-    if (!escaped || !(scar || f.escape)) continue;
+    const scar = !by && !outcome.survived && f.aftermath && !scarred;
+    if (!escaped || !(by || scar || f.escape)) continue;
     // On a fatal year this all ends a week before the killer's first warning, so the
     // two threads do not pile up on the same few days.
     const last = outcome.survived ? limit : limit - 7;
     const [a, b] = windowOf(f);
     const hi = Math.min(b, last - 3);
-    if (hi < 2) continue;
+    if (hi < after) continue;
     // A danger whose season starts too late here shows up earlier instead.
-    const lo = a <= hi ? a : Math.max(2, Math.round(hi * 0.3));
-    const omenDay = claim(rng.int(lo, hi), 2, hi);
+    const lo = Math.max(after, a <= hi ? a : Math.round(hi * 0.3));
+    const omenDay = claim(rng.int(lo, hi), after, hi);
     if (omenDay == null) continue;
     // At least a few days pass between a warning and how it turned out.
     const endDay = claim(omenDay + rng.int(scar ? 5 : 3, scar ? 40 : 30), omenDay + 3, last);
     if (endDay == null) { used.delete(omenDay); continue; }
     if (add(omenDay, fill(f.omens[0], f), 'omen') == null) { used.delete(endDay); continue; }
-    if (scar) scarred = add(endDay, fill(f.aftermath, f), 'scar') != null;
+    if (by) {
+      // You meet the ally a week or more before it is needed, when there is room.
+      if (room(2)) meet(by, omenDay - 7);
+      if (add(endDay, fill(by.rescue, by), 'rescue') != null) rescued.add(by.id);
+    } else if (scar) scarred = add(endDay, fill(f.aftermath, f), 'scar') != null;
     else add(endDay, fill(f.escape, f), 'close');
   }
 
@@ -339,7 +444,8 @@ function buildLog(fragments, tags, outcome, rng, ctx, twistId, hiddenIds) {
   const spare = Math.max(0, Math.min(target, MAX_ENTRIES) - entries.length - 1 - (twistFrag && twistFrag !== teller ? 1 : 0));
   const found = hidden.slice(0, spare);
   const roomLeft = spare - found.length;
-  const story = teller && roomLeft >= 2 ? teller : null;
+  // An either-way creature's thread is the planet's story, so it takes the story's place.
+  const story = teller && roomLeft >= 2 && turnDay == null ? teller : null;
   const endsStory = !!story && outcome.survived && !outcome.endFragment;
   if (story) {
     const srng = rng.fork('story-days');
@@ -371,7 +477,8 @@ function buildLog(fragments, tags, outcome, rng, ctx, twistId, hiddenIds) {
     const day = add(quietDay(), fill(f.log, f), 'found');
     if (day != null) entries[entries.length - 1].id = f.id;
   }
-  const calm = rng.shuffle(fragments.filter(f => f.log && f !== cause && f !== twist && f !== story && !found.includes(f))).map(f => fill(f.log, f));
+  const calm = rng.shuffle(fragments.filter(f => f.log && f !== cause && f !== twist && f !== story && !found.includes(f)
+    && !rescued.has(f.id) && !(f.bonded && f.bonded.way === 'foe'))).map(f => fill(f.log, f));
   while (entries.length + 1 < target && room(1) && calm.length) {
     const day = quietDay();
     if (day == null) break;

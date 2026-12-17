@@ -54,6 +54,14 @@ test('explain: chips on the killer, the aggravator and the counter', () => {
   assertEq(mine.get('s'), [{ kind: 'countered', text: 'COUNTERED' }]);
   assertEq(explainChips(p, false).get('l')[0].text, 'WOULD KILL YOU');
 });
+test('explain: bonds chip the creature and the fact that tipped it', () => {
+  const p = planet(true, { killedBy: null, worsened: [], saved: [], luck: null, bonds: [{ creature: 'l', way: 'friend', by: 'q' }] });
+  assertEq(explainChips(p, true).get('l'), [{ kind: 'friend', text: 'BEFRIENDED YOU' }]);
+  assertEq(explainChips(p, true).get('q'), [{ kind: 'won', text: 'WON IT OVER' }]);
+  assertEq(explainChips(p, false).get('l')[0].text, 'WOULD BEFRIEND YOU');
+  const foe = planet(false, { killedBy: 'l', worsened: [], saved: [], luck: null, bonds: [{ creature: 'l', way: 'foe', by: null }] });
+  assertEq(explainChips(foe, true).get('l').map(c => c.text), ['KILLED YOU', 'FELL OUT WITH YOU']);
+});
 test('explain: a fact gets each chip once', () => {
   const p = planet(true, { killedBy: null, worsened: [], saved: [{ danger: 's', by: 'w' }, { danger: 'l', by: 'w' }], luck: null });
   assertEq(explainChips(p, true).get('w').length, 1);
