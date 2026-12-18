@@ -635,7 +635,6 @@ const showAlbum = (tab, { record = store.register(), highlight = null, fresh = [
   openAlbum(modal, store.album(), groupRegister(record), { tab, highlight, rares: rareCount(), codex: () => codexView(fresh) });
 const openRegister = (record, highlight) => showAlbum('incidents', { record, highlight });
 const openCodex = (fresh = []) => showAlbum('codex', { fresh });
-$('#btn-codex').addEventListener('click', () => openCodex());
 $('#btn-album').addEventListener('click', () => showAlbum('planets'));
 
 // ── how to play: paged, shown on the first visit and from Help ─────────────
