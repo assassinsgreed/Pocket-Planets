@@ -507,9 +507,10 @@ async function share() {
   const st = computeStats(store.history(), today);
   const planet = daily.planets[rec.slot];
   const modifier = (planet.modifier && planet.modifier.title) || null;
-  const text = shareText({ dayNo: dayNumber(today), slot: rec.slot, survived: rec.survived, deathDay: rec.deathDay, streak: st.streak, rate: st.rate,
-    url: location.origin + location.pathname, name: planet.name, modifier, rare: planet.rare && planet.rare.title });
-  const card = { planet, name: planet.name, dayNo: dayNumber(today), survived: rec.survived, deathDay: rec.deathDay, streak: st.streak, modifier, site: location.host };
+  // Nothing that says which planet you picked: everyone gets the same four.
+  const text = shareText({ dayNo: dayNumber(today), survived: rec.survived, deathDay: rec.deathDay, streak: st.streak, rate: st.rate,
+    url: location.origin + location.pathname, modifier });
+  const card = { dayNo: dayNumber(today), survived: rec.survived, deathDay: rec.deathDay, streak: st.streak, modifier, site: location.host };
   let blob = null;
   try { blob = await shareCardBlob(card); } catch (e) { console.warn('share card failed', e); }
   // Phones get the system share sheet, with the card as a picture when they take files.
@@ -527,7 +528,7 @@ async function share() {
   const done = h('button', { type: 'button', class: 'gold', onclick: () => modal.close() }, 'Done');
   modal.append(h('div', { class: 'panel share' }, h('h2', {}, 'Share your result'),
     copied ? h('p', {}, 'Copied! Paste it to your friends.') : h('textarea', { rows: 5, readonly: true, 'aria-label': 'Your result' }, text),
-    url ? h('img', { class: 'card', src: url, alt: `Share card: ${planet.name}, ${rec.survived ? 'survived' : `died on day ${rec.deathDay}`}` }) : null,
+    url ? h('img', { class: 'card', src: url, alt: `Share card: ${rec.survived ? 'survived 365 days' : `died on day ${rec.deathDay}`}` }) : null,
     h('div', { class: 'actions' },
       url ? h('a', { class: 'btn', href: url, download: `pocket-planets-${dayNumber(today)}.png` }, 'Save image') : null, done)));
   modal.addEventListener('close', () => url && setTimeout(() => URL.revokeObjectURL(url), 1000), { once: true });

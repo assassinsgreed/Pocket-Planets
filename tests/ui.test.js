@@ -118,11 +118,9 @@ test('codex goals: every thread in the real content has a hint', () => {
   for (const g of goals) assert(g.hint && g.hint.length < 140, `${g.thread}: ${g.hint}`);
 });
 
-import { drawShareCard, shareCardBlob } from '../js/sharecard.js';
-import { generateDay } from '../js/generator.js';
+import { drawShareCard, shareCardBlob, CARD_ROW } from '../js/sharecard.js';
 test('share card: draws a chunky PNG of the result', async () => {
-  const planet = generateDay('2026-12-18')[0];
-  const r = { planet, name: 'A Very Long Planet Name Prime (Lot 3)', dayNo: 3, survived: false, deathDay: 121, streak: 2, modifier: 'Solar Maximum', site: 'x.io' };
+  const r = { dayNo: 3, survived: false, deathDay: 121, streak: 2, modifier: 'A Very Long Modifier Title Indeed', site: 'x.io' };
   const c = await drawShareCard(r);
   assertEq([c.width, c.height], [1200, 632]);
   const px = c.getContext('2d').getImageData(0, 0, 1200, 632).data;
@@ -134,6 +132,12 @@ test('share card: draws a chunky PNG of the result', async () => {
   const blob = await shareCardBlob(r);
   assertEq(blob.type, 'image/png');
   assert(blob.size > 1000);
+});
+test('share card: a block for each month, green to the death, red on it', async () => {
+  const c = await drawShareCard({ dayNo: 3, survived: false, deathDay: 121, streak: 0 });
+  const g = c.getContext('2d');
+  const cell = i => Array.from(g.getImageData((CARD_ROW.x + i * CARD_ROW.step + 2) * 4, (CARD_ROW.y + 2) * 4, 1, 1).data.slice(0, 3)).join();
+  assertEq([cell(0), cell(3), cell(4)], ['125,255,155', '255,107,122', '42,35,80']);
 });
 
 import { synth, SOUND_NAMES, RATE } from '../js/audio.js';

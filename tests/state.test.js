@@ -1,7 +1,7 @@
 import { test, assert, assertEq } from './harness.js';
 import { createStore } from '../js/storage.js';
 import { computeStats } from '../js/stats.js';
-import { shareText } from '../js/share.js';
+import { shareText, yearRow } from '../js/share.js';
 
 const memBackend = (init = {}) => {
   const m = { ...init };
@@ -85,13 +85,19 @@ test('stats: strip starts today, newest first', () => {
   assertEq(st.strip.slice(0, 3), [true, false, null]);
 });
 
-test('share: win text', () => {
-  assertEq(shareText({ dayNo: 42, slot: 1, survived: true, deathDay: null, streak: 3, rate: 64, url: 'https://x.io/pp/' }),
-    'Pocket Planets #42 🪐\nPicked II → ✅ survived 365 days\nStreak 3 · 64% overall\nhttps://x.io/pp/');
+test('share: win text is a full green year', () => {
+  assertEq(shareText({ dayNo: 42, survived: true, deathDay: null, streak: 3, rate: 64, url: 'https://x.io/pp/' }),
+    'Pocket Planets #42 🪐\n🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 survived 365 days\nStreak 3 · 64% overall\nhttps://x.io/pp/');
 });
-test('share: loss text', () => {
-  assertEq(shareText({ dayNo: 7, slot: 3, survived: false, deathDay: 147, streak: 0, rate: 50, url: 'u' }),
-    'Pocket Planets #7 🪐\nPicked IV → ❌ died on day 147\nStreak 0 · 50% overall\nu');
+test('share: loss text shows the month you died in', () => {
+  assertEq(shareText({ dayNo: 7, survived: false, deathDay: 147, streak: 0, rate: 50, url: 'u' }),
+    'Pocket Planets #7 🪐\n🟩🟩🟩🟩🟥⬛⬛⬛⬛⬛⬛⬛ died on day 147\nStreak 0 · 50% overall\nu');
+});
+test('share: year row puts the death in the right month', () => {
+  const deadAt = d => yearRow(false, d).indexOf('dead');
+  assertEq([1, 31, 32, 365].map(deadAt), [0, 0, 1, 11]);
+  assertEq(yearRow(false, 365).filter(c => c === 'live').length, 11);
+  assertEq(yearRow(true, null), Array(12).fill('live'));
 });
 
 import { ALBUM_CAP } from '../js/storage.js';
@@ -155,9 +161,9 @@ test('album: dates read like the game', () => {
   assertEq(entryWhen({ mode: 'daily', date: '2027-01-02' }), '2 JAN 2027');
   assertEq(entryWhen({ mode: 'endless', date: '2027-01-02', round: 0 }), 'ENDLESS · 2 JAN 2027 · ROUND 1');
 });
-test('share: names the planet and the day\'s modifier when given', () => {
-  assertEq(shareText({ dayNo: 9, slot: 0, survived: false, deathDay: 12, streak: 0, rate: 0, url: 'u', name: 'Sesnio', modifier: 'Solar Maximum' }),
-    'Pocket Planets #9 🪐\nPicked I (Sesnio) → ❌ died on day 12\n★ Solar Maximum\nStreak 0 · 0% overall\nu');
+test('share: the day\'s modifier is shared, the planet is not', () => {
+  const t = shareText({ dayNo: 9, slot: 0, survived: false, deathDay: 12, streak: 0, rate: 0, url: 'u', name: 'Sesnio', modifier: 'Solar Maximum' });
+  assertEq(t, 'Pocket Planets #9 🪐\n🟥⬛⬛⬛⬛⬛⬛⬛⬛⬛⬛⬛ died on day 12\n★ Solar Maximum\nStreak 0 · 0% overall\nu');
 });
 
 const death = (name) => ({ text: 'the moon hatched.', name, date: '2026-12-16', day: 301, mode: 'daily' });
@@ -196,8 +202,7 @@ test('rares store: corrupt pp.rares reads as empty and still records', () => {
   assert(s.recordRare('rare-ark', { date: '2026-12-22', name: 'Arkhold', survived: true }));
   assertEq(Object.keys(s.rares()), ['rare-ark']);
 });
-test('share: a rare world adds a line naming it, not the fate', () => {
-  const t = shareText({ dayNo: 9, slot: 0, survived: false, deathDay: 300, streak: 0, rate: 40, url: 'u', rare: 'The Ark That Never Left' });
-  assert(t.includes('\n🌟 Rare world: The Ark That Never Left'), t);
-  assert(!shareText({ dayNo: 9, slot: 0, survived: true, deathDay: null, streak: 1, rate: 40, url: 'u' }).includes('Rare'));
+test('share: never gives away the pick, its name or a rare world', () => {
+  const t = shareText({ dayNo: 9, slot: 2, survived: false, deathDay: 300, streak: 0, rate: 40, url: 'u', name: 'Arkhold', rare: 'The Ark That Never Left' });
+  for (const bad of ['Arkhold', 'Ark That', 'Rare', 'Picked', 'III']) assert(!t.includes(bad), `${bad} in ${t}`);
 });
