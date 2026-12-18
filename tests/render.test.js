@@ -158,7 +158,7 @@ test('shapes: every shape is finite triangles inside the frame, at any time', ()
 });
 
 test('shapes: moving parts move', () => {
-  for (const shape of ['mobius', 'railway', 'skyworld']) {
+  for (const shape of ['mobius', 'railway', 'skyworld', 'beetle', 'flat']) {
     const a = shapeModel(vis({ shape }), 0).flat, b = shapeModel(vis({ shape }), 3).flat;
     assert(JSON.stringify(a) !== JSON.stringify(b), `${shape} is still`);
   }
@@ -176,8 +176,7 @@ const softPixels = visual => {
 test('shapes: the software renderer draws each shape, inside the canvas', () => {
   for (const shape of SHAPES) {
     const { n, edge } = softPixels(vis({ shape }));
-    // The whale is drawn small on purpose (a creature, not a planet), so it gets a lower bar.
-    assert(n > (shape === 'whale' ? 200 : 300), `${shape}: only ${n} pixels`);
+    assert(n > 300, `${shape}: only ${n} pixels`);
     assertEq(edge, 0, `${shape} touches the canvas edge`);
   }
 });

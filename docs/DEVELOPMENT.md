@@ -267,7 +267,7 @@ the `variant` stream, so a world told twice reads differently.
 
 About one slot in ten (`abstractChance`, 0.1; never the rare slot) holds an
 abstract world: paper, Möbius strip, railway moons, open sky, cube, shell, ring world,
-space whale, built planet, breathing planet. The
+space beetle, built planet, breathing planet, flat world. The
 roll is seeded by `"<seedKey>#<slot>#abstract"` and survives rerolls. Their
 content lives in `packs/abstract.js` and every fragment there requires
 `'abstract'` plus its shape tag.
@@ -285,9 +285,9 @@ world. Arrivals accept `requiresAny`, but no line uses it yet.
 body space, within `SHAPE_EXTENT`) instead of a sphere. GL draws them with
 shader modes 7 (textured) and 8 (flat), double-sided; the software renderer
 rasterises them with a z-buffer. The patterns `paper`, `grid`, `puffs`,
-`quilt` and `ripples` were added for them and for the oddities. The shell, ring and whale
-rock gently rather than turn right round (`shapePose`), so they always show the side that
-reads. The breathing planet scales itself by `breath(t)` (between 0.75 and 1) inside
+`quilt` and `ripples` were added for them and for the oddities. The shell, ring, beetle and flat
+world rock gently rather than turn right round (`shapePose`), so they always show the side that
+reads; the flat world turns about its own middle, tipped toward you, inside `shapeModel`. The breathing planet scales itself by `breath(t)` (between 0.75 and 1) inside
 `shapeModel`. A world's `visual.variants` (a list of looks) gives each planet one of them, or the
 world's own, by seed. A fragment's `visual.birds` (a colour) puts a small flock round a
 shaped world; `visual.heat` makes the cube's tiles glow. An abstract planet's nickname

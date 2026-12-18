@@ -6,11 +6,11 @@ import { CONTENT } from '../js/content/index.js';
 import { hashString } from '../js/rng.js';
 import { addDays } from '../js/date.js';
 
-// Hashes of generateDay before this work (2026-12-18), per group of rounds.
-const PINNED = { daily: 966598099, endless: 4254676975, modifiers: 1666995390 };
+// Hashes of generateDay before this work (rounds up to 2026-12-17), per group of rounds.
+const PINNED = { daily: 1032828744, endless: 4254676975, modifiers: 1666995390 };
 
 const groups = {
-  daily: Array.from({ length: 48 }, (_, i) => addDays('2026-11-01', i)),
+  daily: Array.from({ length: 47 }, (_, i) => addDays('2026-11-01', i)),
   endless: Array.from({ length: 6 }, (_, i) => `endless:2026-12-10:${i}`),
 };
 const hashOf = keys => hashString(keys.map(k => JSON.stringify(generateDay(k)) + JSON.stringify(dayModifier(k))).join('|'));
@@ -22,7 +22,7 @@ test('legacy: pre-launch rounds are unchanged', () => {
 });
 
 test('legacy: newFrom is after every pinned date', () => {
-  assert(CONTENT.newFrom > '2026-12-18', `newFrom ${CONTENT.newFrom}`);
+  assert(CONTENT.newFrom > '2026-12-17', `newFrom ${CONTENT.newFrom}`);
 });
 
 test('legacy: fresh content and alternative lines reach only rounds from newFrom on', () => {

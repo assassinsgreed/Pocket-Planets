@@ -120,7 +120,7 @@ function planetCanvas(planet, label, { revealed = false } = {}) {
   c.reveal = un.reveal;
   return c;
 }
-function resetScreen() { unmounts.forEach(u => u()); unmounts = []; screenKeys = null; clear(screen); }
+function resetScreen() { unmounts.forEach(u => u()); unmounts = []; screenKeys = null; clearUnlockToasts(); clear(screen); }
 // Keys reach the screen only with no dialog open and nobody typing.
 document.addEventListener('keydown', e => {
   if (modal.open || e.defaultPrevented || isTyping(e.target) || !screenKeys) return;
@@ -130,6 +130,25 @@ function toast(text) {
   const t = h('div', { class: 'toast panel', role: 'status' }, text);
   document.body.append(t);
   setTimeout(() => t.remove(), 2200);
+}
+// New codex / rare / incident unlocks: a stack of tappable toasts that leaves after 3 s.
+// A tap opens the matching dialog and clears the stack; a new screen clears it too.
+let unlockStack = null;
+function clearUnlockToasts() {
+  if (!unlockStack) return;
+  clearTimeout(unlockStack.timer);
+  unlockStack.el.remove();
+  unlockStack = null;
+}
+function unlockToasts(buttons) {
+  clearUnlockToasts();
+  buttons.forEach(b => {
+    b.classList.add('toast-chip');
+    b.addEventListener('click', clearUnlockToasts);
+  });
+  const el = h('div', { class: 'toast-stack', role: 'status' }, ...buttons);
+  document.body.append(el);
+  unlockStack = { el, timer: setTimeout(clearUnlockToasts, 3000) };
 }
 // Each stat stays on one line; the line breaks between them.
 function fmtStats(p) {
@@ -458,7 +477,7 @@ function renderReveal(animate, newLore = [], newIncident = null, newRare = null)
   if (incident) chips.push(h('button', { type: 'button', class: 'chip incident-chip', onclick: () => openRegister(undefined, newIncident) }, `NEW INCIDENT: ${incidentNo(incident.num)}`));
   if (chips.length) {
     setTimeout(() => play('codex'), 250);
-    after.prepend(h('div', { class: 'newlore' }, ...chips));
+    unlockToasts(chips);
   }
   // The actions sit right under the verdict line, above the planet tabs.
   const poll = current.mode === 'daily' ? pollPanel({ yourSlot: picked, names: current.planets.map(p => p.name), load: pollLoader(current.seedKey) }) : '';

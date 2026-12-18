@@ -11,7 +11,7 @@ import { add, mul, cross, norm, dot } from './features.js';
 import { hex } from './texture.js';
 import { createRng } from '../rng.js';
 
-export const SHAPES = ['paper', 'mobius', 'railway', 'skyworld', 'cube', 'shell', 'ring', 'whale', 'built', 'breathing'];
+export const SHAPES = ['paper', 'mobius', 'railway', 'skyworld', 'cube', 'shell', 'ring', 'beetle', 'built', 'breathing', 'flat'];
 export const SHAPE_EXTENT = 1.15;
 export const hasShape = visual => SHAPES.includes(visual && visual.shape);
 
@@ -309,65 +309,139 @@ function ring(v, r) {
   return { tex: list, flat: flats };
 }
 
-// A whale that swims between the stars, with a patch of land on its back and your dome on
-// the land. Drawn smaller than the other shapes, with what makes a whale read as a whale
-// from across a room: a long body tapering to a tail that sweeps up, flukes raised in a V,
-// long flippers, a pale belly and a spout. The flukes beat, the flippers paddle, the spout
-// rises and falls (see shapeModel).
-function whale(v, r) {
-  const list = [], flats = [], K = 14, M = 10, S = 0.86;
-  const skin = rgb(v.skinColor || '#4a5a78'), belly = rgb(v.bellyColor || '#a8b4c8');
-  // Tail (t = 0) to head (t = 1): position along the body, half-thickness, and how far the
-  // tail sweeps up.
-  const z = t => S * (-0.82 + 1.74 * t);
-  // Slim at the tail, thickest two-thirds along, with a big blunt head.
-  const rad = t => S * (0.04 + 0.42 * (t < 0.65 ? Math.pow(Math.sin((Math.PI / 2) * (t / 0.65)), 1.4) : Math.cos((Math.PI / 2) * ((t - 0.65) / 0.35) * 0.8)));
-  const lift = t => t < 0.45 ? S * 1.6 * (0.45 - t) ** 2 : 0;
-  const at = (k, m) => {
-    const t = k / K, th = (m / M) * Math.PI * 2, q = rad(t);
-    return [q * Math.cos(th), q * 0.82 * Math.sin(th) + lift(t), z(t)];
+// A beetle the size of a county, pushing a small sun ahead of it through space, with a
+// meadow on one of its wing cases and your dome on the meadow. What makes it read as a
+// beetle from across a room: a domed shell split down the middle, shining, a horn, six
+// jointed legs (walking: see shapeModel) and the glowing ball between its front feet. Head
+// toward +x, back toward +y, then rolled toward you (BEETLE_ROLL) so its back shows.
+function beetle(v, r) {
+  const list = [], flats = [], K = 12, M = 14;
+  const shell = rgb(v.shellColor || '#1e4a4a'), sheen = rgb(v.sheenColor || '#60c0a0'), dark = rgb(v.shellColor || '#1e4a4a', 0.55);
+  // The wing cases: half an egg, domed on top and flat underneath.
+  const L = 0.48, Wd = 0.38, Hup = 0.32, Hdn = 0.12, cx = -0.28;
+  const onShell = (u, th) => {
+    const q = Math.sqrt(Math.max(0, 1 - u * u)) ** 0.8, s = Math.sin(th);
+    return [cx + L * u, q * s * (s > 0 ? Hup : Hdn), q * Math.cos(th) * Wd];
   };
+  const at = (k, m) => onShell(-1 + (2 * k) / K, (m / M) * Math.PI * 2);
   for (let k = 0; k < K; k++) for (let m = 0; m < M; m++) {
     const a = at(k, m), b = at(k + 1, m), c = at(k + 1, m + 1), d = at(k, m + 1);
-    const th = ((m + 0.5) / M) * Math.PI * 2, t = (k + 0.5) / K;
-    // The land: along the top of the back, the middle of the body.
-    if (Math.sin(th) > 0.55 && t > 0.38 && t < 0.78) {
-      const uv = [[k / K, m / M], [(k + 1) / K, m / M], [(k + 1) / K, (m + 1) / M], [k / K, (m + 1) / M]];
+    const th = ((m + 0.5) / M) * Math.PI * 2, u = -1 + (2 * (k + 0.5)) / K;
+    // The meadow: on the near wing case, short of the shell's ends.
+    if (th > 0.4 && th < 1.45 && u > -0.75 && u < 0.65) {
+      const uv = [[k / K * 0.5, m / M], [(k + 1) / K * 0.5, m / M], [(k + 1) / K * 0.5, (m + 1) / M], [k / K * 0.5, (m + 1) / M]];
       tex(list, a, b, c, [uv[0], uv[1], uv[2]]); tex(list, a, c, d, [uv[0], uv[2], uv[3]]);
     } else {
-      const col = Math.sin(th) < -0.35 && t > 0.3 ? belly : skin;
+      // A shimmer: the shell runs from its own colour to its sheen along its length and
+      // round its curve, so it shines like oil on water.
+      const f = Math.max(0, Math.min(1, 0.5 + 0.5 * Math.sin(u * 2.4 + th * 1.3)));
+      const col = Math.sin(th) < -0.05 ? dark : lerp(shell, sheen, f * 0.8);
       flat(flats, a, b, c, col); flat(flats, a, c, d, col);
     }
   }
-  // Snout and tail stock closed off.
-  const nose = [0, 0, z(1) + S * 0.04], stock = [0, lift(0), z(0) - S * 0.02];
-  for (let m = 0; m < M; m++) { flat(flats, at(K, m), nose, at(K, m + 1), skin); flat(flats, at(0, m + 1), stock, at(0, m), skin); }
-  // Your dome, and a few trees, on its back.
-  const back = t => rad(t) * 0.82;
-  const dome = rgb('#f0f0f0'), tree = rgb((v.palette || [])[0] || '#1c4a28', 1.2);
-  for (const [a, b, c] of ball([0, back(0.58) + 0.01, z(0.58)], S * 0.08, 6, 4)) flat(flats, a, b, c, dome);
+  // The seam down the middle of the back, where the wing cases meet.
+  const seam = rgb(v.shellColor || '#1e4a4a', 0.3);
+  for (let k = 1; k < K - 1; k++) beam(flats, add(at(k, M / 4), [0, 0.01, 0]), add(at(k + 1, M / 4), [0, 0.01, 0]), 0.016, seam);
+  // The shield behind the head, the head, and its horn.
+  const blob = (c, rx, ry, rz, col, lon = 8, lat = 5) => {
+    for (const [a, b, cc] of ball([0, 0, 0], 1, lon, lat)) flat(flats, ...[a, b, cc].map(p => [c[0] + p[0] * rx, c[1] + p[1] * ry, c[2] + p[2] * rz]), col);
+  };
+  blob([0.28, 0.03, 0], 0.15, 0.17, 0.28, lerp(shell, sheen, 0.4));
+  blob([0.44, -0.01, 0], 0.1, 0.09, 0.12, dark, 6, 4);
+  const horn = [[0.5, 0.04, 0], [0.58, 0.13, 0], [0.61, 0.24, 0], [0.57, 0.31, 0]];
+  for (let i = 0; i < horn.length - 1; i++) beam(flats, horn[i], horn[i + 1], 0.04 - i * 0.01, dark);
+  // Antennae, feeling the dark ahead.
+  for (const s of [-1, 1]) beam(flats, [0.48, 0.05, s * 0.05], [0.6, 0.26, s * 0.2], 0.012, dark);
+  // Your dome, and a few trees, on the meadow.
+  const dome = rgb('#f0f0f0'), tree = rgb((v.palette || [])[0] || '#3a5a1a', 1.2);
+  for (const [a, b, c] of ball(onShell(-0.05, 0.95), 0.075, 6, 4)) flat(flats, a, b, c, dome);
   for (let k = 0; k < 4; k++) {
-    const t = 0.42 + r() * 0.32, x = (r() - 0.5) * 0.2, y = Math.sqrt(Math.max(0, back(t) ** 2 - x * x * 0.7));
-    const base = [x, y, z(t)], tipP = [x, y + S * 0.12, z(t)], w = S * 0.035;
+    const base = onShell(-0.65 + r() * 1.15, 0.55 + r() * 0.75), tipP = add(base, [0, 0.1, 0.04]), w = 0.03;
     for (let s = 0; s < 3; s++) {
       const a1 = (s / 3) * Math.PI * 2, a2 = ((s + 1) / 3) * Math.PI * 2;
       flat(flats, add(base, [Math.cos(a1) * w, 0, Math.sin(a1) * w]), tipP, add(base, [Math.cos(a2) * w, 0, Math.sin(a2) * w]), tree);
     }
   }
-  // Eyes: small and pale, low on the head.
-  const eye = rgb(v.eyeColor || '#e8f0ff');
-  for (const s of [-1, 1]) {
-    const c = [s * rad(0.88) * 0.97, -S * 0.06, z(0.88)], e = S * 0.04;
-    flat(flats, add(c, [0, e, 0]), add(c, [0, -e * 0.6, e]), add(c, [0, -e * 0.6, -e]), eye, true);
-  }
-  for (const tr of [...list, ...flats]) rollWhale(tr);
-  return { tex: list, flat: flats, z, rad, lift, back, S, skin };
+  // The sun it pushes, held between its front feet.
+  for (const [a, b, c] of ball([0.74, -0.06, 0], 0.21, 8, 5)) flat(flats, a, b, c, rgb(v.sunColor || '#ffc040'), true);
+  for (const tr of [...list, ...flats]) placeBeetle(tr);
+  return { tex: list, flat: flats, dark };
 }
-// The whale is rolled a little onto its side, toward you (it rocks side-on: see ROCK), so
-// its back, its meadow and its flukes show rather than its edge.
-const WHALE_ROLL = 0.5;
-const rollPt = p => [p[0] * Math.cos(WHALE_ROLL) - p[1] * Math.sin(WHALE_ROLL), p[0] * Math.sin(WHALE_ROLL) + p[1] * Math.cos(WHALE_ROLL), p[2]];
-function rollWhale(tr) { tr.a = rollPt(tr.a); tr.b = rollPt(tr.b); tr.c = rollPt(tr.c); tr.n = rollPt(tr.n); return tr; }
+// The beetle and its sun are centred in the frame, scaled up to fill it, and rolled toward
+// you about the long axis, so you see its back and not only its side.
+const BEETLE_SHIFT = -0.095, BEETLE_SCALE = 1.2, BEETLE_ROLL = 0.55;
+const beetlePt = p => tip(mul(add(p, [BEETLE_SHIFT, 0, 0]), BEETLE_SCALE), BEETLE_ROLL);
+function placeBeetle(tr) { tr.a = beetlePt(tr.a); tr.b = beetlePt(tr.b); tr.c = beetlePt(tr.c); tr.n = tip(tr.n, BEETLE_ROLL); return tr; }
+// Six legs, walking on nothing in two sets of three. The front pair push the sun.
+function beetleLegs(list, m, t) {
+  const from = list.length;
+  for (const s of [-1, 1]) for (const [i, x] of [[0, 0.22], [1, -0.05], [2, -0.32]]) {
+    const step = Math.sin(t * 2.2 + (i % 2 ? Math.PI : 0) + (s > 0 ? Math.PI : 0)) * 0.07;
+    const hip = [x, -0.08, s * 0.24];
+    let knee, foot;
+    if (i === 0) { knee = [0.42, 0.0, s * 0.32]; foot = [0.6, -0.06 + step * 0.3, s * 0.15]; }
+    else { knee = [x + step * 0.6 + (i === 2 ? -0.08 : 0), 0.06, s * 0.52]; foot = [x + step + (i === 2 ? -0.12 : 0), -0.3, s * 0.58]; }
+    beam(list, hip, knee, 0.026, m.dark); beam(list, knee, foot, 0.02, m.dark);
+  }
+  for (let i = from; i < list.length; i++) placeBeetle(list[i]);
+}
+
+// A flat world: a disc of land, a few layers thick, with rivers running off its edge in
+// long falls and a small sun that passes over it by day and under it by night. Tipped
+// toward you, turning slowly about its own middle like a plate on a turntable (see
+// shapeModel), so it is always seen from above, never edge-on.
+const FLAT_TIP = 0.4;
+function flatWorld(v, r) {
+  const list = [], flats = [], R = 0.92, N = 28, RINGS = 4;
+  const pal = v.palette || ['#2a4a20', '#5a8a3a', '#b8d890'];
+  const P = (rr, a, y = 0) => [rr * Math.cos(a), y, rr * Math.sin(a)];
+  // The map is laid flat on the top, as a map would be.
+  const uvOf = p => [(p[0] / R + 1) * 0.25 + 0.25, (p[2] / R + 1) * 0.3 + 0.2];
+  for (let k = 0; k < RINGS; k++) for (let i = 0; i < N; i++) {
+    const r0 = (R * k) / RINGS, r1 = (R * (k + 1)) / RINGS, a0 = (i / N) * Math.PI * 2, a1 = ((i + 1) / N) * Math.PI * 2;
+    const A = P(r0, a0), B = P(r1, a0), C = P(r1, a1), D = P(r0, a1);
+    if (k > 0) tex(list, A, D, C, [uvOf(A), uvOf(D), uvOf(C)]);
+    tex(list, A, C, B, [uvOf(A), uvOf(C), uvOf(B)]);
+  }
+  // The edge: soil, rock, a seam of something blue, more rock, a mile thick like a cake.
+  const rock = rgb(v.rockColor || '#6a5a4a');
+  const layers = [[0, -0.05, rgb(pal[0], 0.9)], [-0.05, -0.13, rock], [-0.13, -0.155, rgb('#5a8ad0')], [-0.155, -0.24, rgb(v.rockColor || '#6a5a4a', 0.7)]];
+  for (let i = 0; i < N; i++) {
+    const a0 = (i / N) * Math.PI * 2, a1 = ((i + 1) / N) * Math.PI * 2;
+    for (const [y0, y1, col] of layers) { flat(flats, P(R, a0, y0), P(R, a1, y1), P(R, a1, y0), col); flat(flats, P(R, a0, y0), P(R, a0, y1), P(R, a1, y1), col); }
+    // The underside: bare rock, tapering a little to a rough point.
+    flat(flats, P(R, a0, -0.24), [0, -0.4, 0], P(R, a1, -0.24), rgb(v.rockColor || '#6a5a4a', 0.5));
+  }
+  // Rivers running off the edge in long falls, turning to mist as they go.
+  const water = rgb(v.waterColor || '#a8dcf8'), falls = [];
+  for (let k = 0; k < 3; k++) falls.push((k / 3) * Math.PI * 2 + 0.6 + r() * 0.8);
+  // Your dome near the middle, and a few trees.
+  const dome = rgb('#f0f0f0'), tree = rgb(pal[0], 1.15);
+  for (const [a, b, c] of ball([0.12, 0, 0.18], 0.07, 6, 4)) if (a[1] >= -0.001 && b[1] >= -0.001 && c[1] >= -0.001) flat(flats, a, b, c, dome);
+  for (let k = 0; k < 6; k++) {
+    const base = P(0.25 + r() * 0.55, r() * Math.PI * 2), tipP = add(base, [0, 0.11, 0]), w = 0.03;
+    for (let s = 0; s < 3; s++) {
+      const a1 = (s / 3) * Math.PI * 2, a2 = ((s + 1) / 3) * Math.PI * 2;
+      flat(flats, add(base, [Math.cos(a1) * w, 0, Math.sin(a1) * w]), tipP, add(base, [Math.cos(a2) * w, 0, Math.sin(a2) * w]), tree);
+    }
+  }
+  return { tex: list, flat: flats, R, falls, water };
+}
+// The falls (pouring and fading) and the sun (over and under), in the disc's own frame.
+function flatMoving(list, sunList, m, v, t) {
+  for (const a of m.falls) {
+    const out = [Math.cos(a), 0, Math.sin(a)], side = [-Math.sin(a), 0, Math.cos(a)], w = 0.055;
+    for (let j = 0; j < 4; j++) {
+      const f0 = j / 4, f1 = (j + 1) / 4, sway = Math.sin(t * 3 + j + a) * 0.006;
+      const p = f => add(mul(out, m.R + 0.01 + 0.06 * f * f), [0, -0.01 - 0.42 * f, 0]);
+      const col = lerp(m.water, [1, 1, 1], f0 * 0.6).map(c => c * (1 - f0 * 0.35));
+      const A = add(p(f0), mul(side, -w * (1 + f0))), B = add(p(f0), mul(side, w * (1 + f0))), C = add(p(f1), mul(side, w * (1 + f1) + sway)), D = add(p(f1), mul(side, -w * (1 + f1) + sway));
+      flat(list, A, B, C, col, true); flat(list, A, C, D, col, true);
+    }
+  }
+  const sa = t * 0.25 + 0.9, sun = [Math.cos(sa) * 1.0, Math.sin(sa) * 0.5, -0.25];
+  for (const [a, b, c] of ball(sun, 0.09, 6, 4)) flat(sunList, a, b, c, rgb(v.sunColor || '#fff0b0'), true);
+}
 
 // A built planet: a ball of panels with glowing seams, lit windows, aerials, and a crown of
 // blocks round one pole. A maintenance light runs round the equator (see shapeModel).
@@ -433,7 +507,7 @@ function flock(list, color, t, seed) {
   }
 }
 
-const BUILD = { paper, mobius, railway, skyworld, cube, shell, ring, whale, built, breathing };
+const BUILD = { paper, mobius, railway, skyworld, cube, shell, ring, beetle, built, breathing, flat: flatWorld };
 const cache = new Map();
 function base(visual) {
   const key = `${visual.shape}|${visual.seed >>> 0}|${visual.heat || ''}|${(visual.palette || []).join()}`;
@@ -475,34 +549,25 @@ export function shapeModel(visual, t = 0) {
       const pos = [Math.cos(a) * rad, hgt, Math.sin(a) * rad], fwd = norm([-Math.sin(a), 0, Math.cos(a)]);
       giant(moving, pos, fwd, t + k * 1.3, 0.36 - k * 0.04, col);
     }
-  } else if (visual.shape === 'whale') {
-    // Flukes swept back and up in a V, beating slowly; long flippers paddling; a spout.
-    const from = moving.length;
-    const S = m.S, skin = m.skin, z0 = m.z(0) - S * 0.02, y0 = m.lift(0), beat = Math.sin(t * 1.1) * S * 0.16;
-    const stock = [0, y0, z0], notch = [0, y0 + beat * 0.7, z0 - S * 0.12];
-    for (const sd of [-1, 1]) {
-      const tipF = [sd * S * 0.4, y0 + S * 0.12 + beat, z0 - S * 0.2], root = [sd * S * 0.06, y0, z0 + S * 0.04];
-      flat(moving, stock, tipF, notch, skin); flat(moving, root, tipF, stock, skin);
-    }
-    const paddle = Math.sin(t * 1.1 + 1) * S * 0.12;
-    for (const sd of [-1, 1]) {
-      const root0 = [sd * m.rad(0.7) * 0.85, -S * 0.16, m.z(0.72)], root1 = [sd * m.rad(0.64) * 0.85, -S * 0.18, m.z(0.64)];
-      flat(moving, root0, [sd * S * 0.62, -S * 0.42 + paddle, m.z(0.5)], root1, skin);
-    }
-    // The spout: a few puffs rising from the blowhole and spreading, over and over.
-    const spray = rgb('#e8f4ff'), hole = [0, m.back(0.86) + S * 0.02, m.z(0.86)];
-    for (let k = 0; k < 6; k++) {
-      const f = ((t * 0.5 + k / 6) % 1), h = S * 0.5 * f, sp = S * 0.16 * f * (k % 2 ? 1 : -1), sz = S * 0.075 * (1 - f * 0.5);
-      const c = add(hole, [sp * 0.6, h, sp * 0.4]);
-      flat(moving, add(c, [-sz, 0, 0]), add(c, [sz, 0, 0]), add(c, [0, sz * 1.6, 0]), spray, true);
-    }
-    for (let i = from; i < moving.length; i++) rollWhale(moving[i]);
+  } else if (visual.shape === 'beetle') {
+    beetleLegs(moving, m, t);
   } else if (visual.shape === 'built') {
     // A maintenance light runs round the equator seam.
     const a = t * 0.7, p = [Math.cos(a) * m.R * 1.01, 0, Math.sin(a) * m.R * 1.01], q = [Math.cos(a + 0.12) * m.R * 1.01, 0, Math.sin(a + 0.12) * m.R * 1.01];
     beam(moving, p, q, 0.022, rgb(visual.lightColor || '#ffe080'), true);
   }
   if (visual.birds) flock(moving, rgb(visual.birds), t, (visual.seed >>> 0) % 7);
+  if (visual.shape === 'flat') {
+    // The disc turns about its own middle, then is tipped toward you; the sun goes round it
+    // on its own, over the top and under, so it does not turn with the land.
+    const sp = ((visual.seed >>> 0) % 628) / 100 + t * 0.15, cs = Math.cos(sp), sn = Math.sin(sp);
+    const turn = q => tip([q[0] * cs - q[2] * sn, q[1], q[0] * sn + q[2] * cs], FLAT_TIP);
+    const place = tr => ({ ...tr, a: turn(tr.a), b: turn(tr.b), c: turn(tr.c), n: turn(tr.n) });
+    const falls = [], sun = [];
+    flatMoving(falls, sun, m, visual, t);
+    const still = tr => ({ ...tr, a: tip(tr.a, FLAT_TIP), b: tip(tr.b, FLAT_TIP), c: tip(tr.c, FLAT_TIP), n: tip(tr.n, FLAT_TIP) });
+    return { tex: m.tex.map(place), flat: [...m.flat.map(place), ...falls.map(place), ...sun.map(still), ...moving] };
+  }
   if (visual.shape === 'breathing') {
     // The whole planet swells and shrinks; the birds keep their distance.
     const k = breath(t), grow = tr => ({ ...tr, a: mul(tr.a, k), b: mul(tr.b, k), c: mul(tr.c, k) });
@@ -512,11 +577,11 @@ export function shapeModel(visual, t = 0) {
 }
 
 // The same tilt, spin and phase the sphere renderer uses, so a shape turns like a planet.
-const ROCK = { shell: { start: 0.05, amp: 0.35 }, ring: { start: 0.1, amp: 0.4 }, whale: { start: 1.4, amp: 0.3 } };
+const ROCK = { shell: { start: 0.05, amp: 0.35 }, ring: { start: 0.1, amp: 0.4 }, beetle: { start: 0.2, amp: 0.3 }, flat: { start: 0, amp: 0.1 } };
 export function shapePose(visual, t) {
   const h = visual.seed >>> 0;
   // Shapes that only read from one side rock gently instead of turning right round: the
-  // shell keeps its broken side toward you, the ring its inside, the whale its flank.
+  // shell keeps its broken side toward you, the ring its inside, the beetle its back, the flat world its top.
   // Album thumbnails are drawn at t = 0, from the starting angle.
   const rock = ROCK[visual.shape];
   if (rock) return { tilt: ((h % 1000) / 1000 - 0.5) * 0.4, spin: rock.start + ((h % 100) / 100 - 0.5) * 0.3 + Math.sin(t * 0.12 + (h % 7)) * rock.amp - Math.sin(h % 7) * rock.amp };

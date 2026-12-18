@@ -54,7 +54,7 @@ export const CONTENT = {
   // Content marked `fresh` (abstract worlds, the variety pass), alternative diary lines and
   // abstract worlds start on this date; earlier rounds generate exactly as they did before.
   // Move it to the deploy date when shipping, as with rareFrom.
-  newFrom: '2026-12-19',
+  newFrom: '2026-12-18',
   // The chance each planet (not the rare one) is an abstract world, from newFrom on.
   abstractChance: 0.1,
 };

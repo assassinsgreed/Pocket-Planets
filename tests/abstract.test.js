@@ -12,8 +12,8 @@ const planets = [];
 for (let i = 0; i < N; i++) planets.push(...generateDay(addDays(CONTENT.newFrom, i), CONTENT, { modifier: null }));
 const isAbs = p => p.tags.includes('abstract');
 
-test('abstract: ten worlds, one per shape, each drawn as its shape', () => {
-  assertEq(abstractWorlds.length, 10);
+test('abstract: eleven worlds, one per shape, each drawn as its shape', () => {
+  assertEq(abstractWorlds.length, 11);
   const shapes = abstractWorlds.map(w => w.visual.shape).sort();
   assertEq(JSON.stringify(shapes), JSON.stringify([...SHAPES].sort()));
   for (const w of abstractWorlds) {
@@ -50,7 +50,7 @@ test('abstract: a round never repeats a world, even when every slot rolls abstra
   for (let i = 0; i < 40; i++) {
     const day = generateDay(addDays(CONTENT.newFrom, i), content, { modifier: null });
     assertEq(new Set(day.map(p => p.world)).size, 4);
-    assert(day.every(p => isAbs(p) || p.rare), 'with ten abstract worlds and chance 1, every slot but the rare one is abstract');
+    assert(day.every(p => isAbs(p) || p.rare), 'with eleven abstract worlds and chance 1, every slot but the rare one is abstract');
   }
   const one = { ...content, worlds: CONTENT.worlds.filter(w => !w.tags.includes('abstract') || w.id === abstractWorlds[0].id) };
   const day = generateDay(CONTENT.newFrom, one, { modifier: null });

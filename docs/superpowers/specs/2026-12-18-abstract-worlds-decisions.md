@@ -182,6 +182,50 @@ world, a space whale and a built planet (original, no borrowed lore).
     colours) with eight small flat-bottomed clouds half in and half out of it, one carrying
     your dome. The giants are smaller and fly outside it. The four big clouds are gone.
 
+## Round four (the whale reworked, a flat world added)
+
+The user's ask: the space whale felt too like the sky world's flying giants; rework it into
+something similar, and add a flat world with stories about its edge.
+
+42. **The whale became a space beetle** (`w-beetle`, tag `beetle`): the same idea, a living
+    world that carries you between stars, but an insect pushing a small sun ahead of it,
+    with a meadow on one wing case. Nothing flies or swims, so it does not echo the sky world.
+    Its dangers: the wing cases opening to fly (the meadow tips up like a drawbridge), the sun
+    swinging over its back when it turns, and a rival beetle after its sun. Its doom twist:
+    the beetle buries its sun in the dark. Its saving twist: you built on its favourite spot.
+    The Driftfolk link moved from the whale's harness rings to old ropes on its bristles.
+    Looks: teal, violet-green and bronze shells, each with its own sheen.
+43. **A flat world** (`w-flat`, tag `flat`): a disc of land with an edge, drawn tipped toward
+    you, a layered cake of rock at the rim, rivers pouring off it and a small sun that goes
+    over by day and under by night. Dangers: the edge crumbling toward you, the world tipping
+    like a plate, and the underfolk who climb up over the edge at night to get out of their
+    own daylight (lanterns keep them off). Twists: another flat world coming down like a lid
+    (dooms), a net under the edge (saves), and a visitors' book at the centre. Stories: walking
+    to the edge, and the sun getting stuck underneath.
+44. **Eleven abstract worlds now.** Both are `fresh`, so like the rest they start on
+    `newFrom` (2026-12-19). Survival over 400 seeds: beetle 54%, flat 51% (the others run
+    41–50%). The sun swing started as lethal and took half of all beetle deaths; it is harsh
+    now, and the never-setting sun makes it deadly (an aggravation).
+45. **Stories were rewritten so they hold up when spread over months.** The diary places a
+    story's three lines far apart, so "it is still standing there" or "a week out" read
+    wrong. The new lines say "every week" or "now" instead.
+
+### Answers (round four)
+
+The user: ship every abstract world today, even if it changes rounds already played; the
+beetle reads fine; the cube should have no falling-off-the-edge outcomes; bring the beetle
+and the flat world down a little.
+
+46. **`newFrom` is now 2026-12-18 (today).** Today's rounds change for anyone who already
+    played them, as the user accepted. The legacy pin now covers rounds up to 2026-12-17; its
+    new hash was checked against the last commit's code, so earlier days are untouched.
+47. **The cube has no falls off an edge.** The edges danger became a flood that pours over
+    the edge from the face next door (`qk-spill`: handrails and ropes still help). The
+    square-winged birds no longer herd you over the edge; they steal the dome's square
+    panels (`lc-magpies`: hatches still help). The cube survives 47% of the time.
+48. **Beetle and flat-world dangers weigh 3.5** (was 3): beetle 50%, flat world 50%. The other
+    abstract worlds run 42–51%.
+
 ## Questions for you (round two)
 
 - Do the ring, whale, built and breathing planets look and read right? (review.html?abstract=1)

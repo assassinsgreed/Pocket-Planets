@@ -59,7 +59,7 @@ function breaksRule(f, tags, rules) {
 // written for that world (it requires one of the planet's abstract tags, or `abstract` itself)
 // or is marked `anywhere`. Abstract worlds' own fragments require their tags, so they never
 // reach ordinary planets.
-export const ABSTRACT_TAGS = ['abstract', 'paper', 'mobius', 'railway', 'skyworld', 'cube', 'shell', 'ring', 'whale', 'built', 'breathing'];
+export const ABSTRACT_TAGS = ['abstract', 'paper', 'mobius', 'railway', 'skyworld', 'cube', 'shell', 'ring', 'beetle', 'built', 'breathing', 'flat'];
 const isAbstract = f => (f.tags || []).includes('abstract');
 function closedOut(f, tags) {
   if (!has(tags, 'abstract') || f.anywhere) return false;

@@ -278,7 +278,11 @@ header.top nav { display: flex; gap: 8px; flex-wrap: wrap; }
 .detail .log-head.dead { color: var(--bad); }
 .yours-badge { font-family: 'PressStart', monospace; font-size: 10px; color: #000; background: var(--gold); padding: 3px 6px; margin-left: 6px; vertical-align: middle; }
 
-.newlore { margin-top: 14px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.toast-stack { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 50; display: flex; flex-direction: column; align-items: center; gap: 8px; width: max-content; max-width: calc(100vw - 24px); }
+.toast-chip { cursor: pointer; box-shadow: 0 4px 0 #000; animation: toast-in .25s ease-out, toast-out .4s ease-in 2.6s forwards; }
+@keyframes toast-in { from { opacity: 0; transform: translateY(12px); } }
+@keyframes toast-out { to { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) { .toast-chip { animation: none; } }
 .chip { font-family: 'PressStart', monospace; font-size: 10px; padding: 5px 8px; background: #082a33; color: var(--pip); border: 2px solid var(--pip); line-height: 1.6; }
 
 .after { display: flex; gap: 12px; justify-content: center; align-items: center; flex-wrap: wrap; margin: 20px 0 28px; }
@@ -486,7 +490,6 @@ header.top nav button.icon.off-by-fx { opacity: 0.6; }
 .incident.locked { color: #4a4278; background: #0d0a24; border-left-color: #2a2450; }
 .chip.incident-chip { background: #2a0a12; color: var(--bad); border-color: var(--bad); }
 .album-tabs button { min-height: 44px; }
-.after .newlore { flex-basis: 100%; justify-content: center; margin-top: 0; }
 .incident.new { border-left-color: var(--gold); }
 
 /* rare worlds: gold sparkles, badge, title, album frame */
