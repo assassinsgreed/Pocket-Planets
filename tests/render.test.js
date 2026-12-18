@@ -200,3 +200,58 @@ test('shapes: a breathing planet swells and shrinks between 75% and 100% of its 
   const lo = Math.min(...sizes), hi = Math.max(...sizes);
   assert(lo / hi > 0.72 && lo / hi < 0.78, `smallest is ${(100 * lo / hi).toFixed(0)}% of largest`);
 });
+
+import { mountPlanet, setMotion, usingWebGL, rendererForTests, drawFrameForTests } from '../js/render/views.js';
+// Headless test runs may never fire animation frames, so frames are drawn by hand, with a
+// pause after each for events (a lost context is reported as a task). The pause waits for
+// the clock itself to move on, as the software renderer draws at most every 90 ms by it.
+const pause = async ms => { const t0 = performance.now(); do await new Promise(r => setTimeout(r, 10)); while (performance.now() - t0 < ms); };
+const frames = async n => { for (let i = 0; i < n; i++) { drawFrameForTests(); await pause(40); } };
+const inked = c => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) n += d[i] ? 1 : 0; return n; };
+const viewPlanet = { key: 'views:test', visual: vis() };
+
+test('views: a lost WebGL context falls back to software, and comes back when restored', async () => {
+  const r = rendererForTests();
+  if (!r) return;   // no WebGL here
+  const ext = r.gl.getExtension('WEBGL_lose_context');
+  if (!ext) return;
+  setMotion(true);
+  const c = document.createElement('canvas');
+  document.body.append(c);
+  const un = mountPlanet(c, viewPlanet);
+  try {
+    await frames(3);
+    assert(usingWebGL(), 'starts on WebGL');
+    ext.loseContext();
+    await frames(4);
+    c.getContext('2d').clearRect(0, 0, c.width, c.height);
+    await frames(10);
+    assert(!usingWebGL(), 'switched to software');
+    assert(inked(c) > 200, `still drawn after the loss (${inked(c)} pixels)`);
+    ext.restoreContext();
+    await frames(6);
+    assert(usingWebGL(), 'back on WebGL once restored');
+    assert(inked(c) > 200, 'drawn after the restore');
+  } finally { un(); c.remove(); }
+});
+
+test('views: while moving, a hidden planet is drawn once and then left alone', async () => {
+  setMotion(true);
+  const shown = document.createElement('canvas'), hidden = document.createElement('canvas');
+  const box = document.createElement('div');
+  box.style.visibility = 'hidden';
+  box.append(hidden);
+  document.body.append(shown, box);
+  const uns = [mountPlanet(shown, viewPlanet), mountPlanet(hidden, viewPlanet)];
+  try {
+    await frames(3);
+    assert(inked(hidden) > 200, 'drawn once, ready to show');
+    for (const c of [shown, hidden]) c.getContext('2d').clearRect(0, 0, c.width, c.height);
+    await frames(6);
+    assert(inked(shown) > 200, 'the shown planet keeps drawing');
+    assertEq(inked(hidden), 0, 'the hidden planet is not redrawn');
+    box.style.visibility = '';
+    await frames(3);
+    assert(inked(hidden) > 200, 'drawn again once shown');
+  } finally { uns.forEach(u => u()); shown.remove(); box.remove(); }
+});

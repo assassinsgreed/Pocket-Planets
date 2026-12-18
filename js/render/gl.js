@@ -390,5 +390,5 @@ export function createGLRenderer(size = 128) {
     return canvas;
   }
 
-  return { draw, canvas };
+  return { draw, canvas, gl };
 }

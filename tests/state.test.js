@@ -32,6 +32,16 @@ test('store: corrupt JSON is treated as empty and still records', () => {
   assert(s.recordPlay('2026-12-16', { slot: 0, survived: true, deathDay: null }));
   assertEq(s.history()['2026-12-16'].slot, 0);
 });
+test('store: a full backend keeps what was saved when it falls back to memory', () => {
+  const b = memBackend({ 'pp.history': JSON.stringify({ '2026-12-15': { slot: 1, survived: true, deathDay: null } }), 'pp.codex': '["x"]' });
+  const s = createStore(b);
+  b.setItem = () => { throw new Error('QuotaExceededError'); };
+  s.unlock(['y']);   // this write fails: the store moves to memory
+  assertEq(s.history()['2026-12-15'].slot, 1);
+  assertEq(s.codex(), ['x', 'y']);
+  assert(s.recordPlay('2026-12-16', { slot: 2, survived: false, deathDay: 9 }));
+  assertEq(Object.keys(s.history()).sort(), ['2026-12-15', '2026-12-16']);
+});
 test('store: a throwing backend falls back to memory', () => {
   const s = createStore(throwingBackend);
   assert(s.recordPlay('2026-12-16', { slot: 3, survived: true, deathDay: null }));

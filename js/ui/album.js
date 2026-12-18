@@ -1,4 +1,4 @@
-// The planet album: a grid of every planet you lived on, and each one's year.
+// The planet album: a grid of every planet you picked (lived or died), and each one's year.
 // Thumbnails are drawn once, still, by the software renderer (no WebGL contexts),
 // only as they scroll into view.
 import { h, clear } from './dom.js';
@@ -61,7 +61,7 @@ export function openAlbum(modal, entries, grouped, { tab = 'planets', highlight 
     return h('button', { type: 'button', class: `album-tile ${e.survived ? 'alive' : 'dead'}${e.rare ? ' rare' : ''}`, 'data-key': e.key, onclick: () => showEntry(e),
       'aria-label': `${e.name}, ${entryWhen(e)}: ${e.survived ? 'survived' : `died on day ${e.day}`}` },
     c, h('span', { class: 'n' }, e.name), h('span', { class: 'w' }, entryWhen(e)),
-    h('span', { class: 'v' }, e.survived ? '✓ LIVED' : `✗ DAY ${e.day}`));
+    h('span', { class: 'v' }, h('span', { class: `px ${e.survived ? 'px-check' : 'px-skull'}` }), e.survived ? ' LIVED' : ` DAY ${e.day}`));
   };
   const addPage = () => {
     grid.append(...entries.slice(shown, shown + PAGE).map(tile));
@@ -85,8 +85,8 @@ export function openAlbum(modal, entries, grouped, { tab = 'planets', highlight 
       tabs('planets'),
       h('h2', {}, `ALBUM · ${entries.length}`),
       rares ? h('div', { class: 'rare-count' }, `RARE WORLDS ${rares.found}/${rares.total}`) : null,
-      h('p', {}, entries.length ? 'Every planet you have lived on, newest first. Pick one to read its year again.'
-        : 'Every planet you live on, daily or endless, ends up here with its diary. Go and pick one!'),
+      h('p', {}, entries.length ? 'Every planet you have picked, lived or died, newest first. Pick one to read its year again.'
+        : 'Every planet you pick, daily or endless, ends up here with its diary. Go and pick one!'),
       grid, h('div', { class: 'actions' }, more, close));
     panel.scrollTop = gridScroll;
   };

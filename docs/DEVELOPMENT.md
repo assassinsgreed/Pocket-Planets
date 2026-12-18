@@ -94,7 +94,13 @@ hints), `js/sharecard.js` (the share PNG), `js/audio.js` (sound).
   FX on and the note button not muted (setting `sound`), and only after the first
   press or key. The modifier alert sounds once a day (setting `modifierHeard`).
 - Storage errors must never stop the game: `js/storage.js` falls back to
-  memory, and the album, the largest key, trims itself rather than fail.
+  memory (taking what was already saved with it), and the album, the largest key, trims itself rather than fail.
+- **A new day:** a tab left open past midnight reloads into the new day when you
+  come back to it, or at once on a pick screen; never mid-diary or with a dialog open
+  (`checkNewDay` in `js/ui/app.js`). `?date=` turns this off.
+- **WebGL:** one shared context draws every planet (`js/render/views.js`). If it is lost,
+  drawing switches to the software renderer until the browser restores it. While planets
+  move, a canvas the page isn't showing (the map's hidden cards) is not redrawn.
 
 ## Tests
 

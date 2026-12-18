@@ -4,7 +4,7 @@ const KEYS = { history: 'pp.history', codex: 'pp.codex', settings: 'pp.settings'
 /** The most planets the album keeps; the oldest go first. */
 export const ALBUM_CAP = 300;
 
-// An album entry is a snapshot of a planet you lived on (see js/album.js). Only the fields
+// An album entry is a snapshot of a planet you picked (see js/album.js). Only the fields
 // the album draws with are checked; anything else malformed is dropped on read.
 const isEntry = e => e && typeof e === 'object' && typeof e.key === 'string' && typeof e.name === 'string'
   && e.visual && typeof e.visual === 'object' && typeof e.survived === 'boolean' && Array.isArray(e.log) && Array.isArray(e.facts);
@@ -26,7 +26,18 @@ function defaultBackend() {
 
 export function createStore(backend = defaultBackend()) {
   let store = backend;
-  const fallback = () => { if (!store.__memory) { store = memoryBackend(); store.__memory = true; } };
+  // Moving to memory takes everything saved so far along, so a full disk never makes the
+  // history, codex or register look empty (and today's pick playable again).
+  const fallback = () => {
+    if (store.__memory) return;
+    const old = store, mem = memoryBackend();
+    for (const key of Object.values(KEYS)) {
+      let raw = cache[key] ?? null;
+      if (raw == null) try { raw = old.getItem(key); } catch { /* unreadable: nothing to carry */ }
+      if (raw != null) mem.setItem(key, raw);
+    }
+    store = mem; store.__memory = true;
+  };
 
   const read = (key, isValid, empty) => {
     let raw = null;
@@ -116,7 +127,7 @@ export function createStore(backend = defaultBackend()) {
     saveEndless(run) {
       write(KEYS.endless, { runId: run.runId, round: run.round, tally: { ...run.tally }, picked: run.picked });
     },
-    /** Planets you lived on, newest first. */
+    /** Planets you picked, newest first. */
     album() {
       if (albumMemory) return albumMemory.slice();
       const list = read(KEYS.album, Array.isArray, () => []);

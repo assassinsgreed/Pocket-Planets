@@ -39,7 +39,8 @@ const store = createStore();
 // Debug overrides only work on a local dev server, never on the live site.
 const params = new URLSearchParams(location.search);
 const isLocal = ['localhost', '127.0.0.1'].includes(location.hostname);
-const today = isLocal && /^\d{4}-\d\d-\d\d$/.test(params.get('date') || '') ? params.get('date') : localDateKey();
+const dateOverride = isLocal && /^\d{4}-\d\d-\d\d$/.test(params.get('date') || '') ? params.get('date') : null;
+const today = dateOverride || localDateKey();
 
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let fx = store.getSetting('fx', !reducedMotion);
@@ -74,6 +75,8 @@ let sessionNewLore = new Set();
 let unmounts = [];
 // The screen on show handles single keys through this (set by each screen, cleared on change).
 let screenKeys = null;
+// True while the diary is being read: a new day never interrupts it.
+let inDiary = false;
 const narrow = matchMedia('(max-width: 720px)');
 
 // ── effects toggle ─────────────────────────────────────────────────────────
@@ -120,7 +123,7 @@ function planetCanvas(planet, label, { revealed = false } = {}) {
   c.reveal = un.reveal;
   return c;
 }
-function resetScreen() { unmounts.forEach(u => u()); unmounts = []; screenKeys = null; clearUnlockToasts(); clear(screen); }
+function resetScreen() { unmounts.forEach(u => u()); unmounts = []; screenKeys = null; inDiary = false; clearUnlockToasts(); clear(screen); }
 // Keys reach the screen only with no dialog open and nobody typing.
 document.addEventListener('keydown', e => {
   if (modal.open || e.defaultPrevented || isTyping(e.target) || !screenKeys) return;
@@ -131,7 +134,7 @@ function toast(text) {
   document.body.append(t);
   setTimeout(() => t.remove(), 2200);
 }
-// New codex / rare / incident unlocks: a stack of tappable toasts that leaves after 3 s.
+// New codex / rare / incident unlocks: a stack of tappable toasts that leaves after 5 s.
 // A tap opens the matching dialog and clears the stack; a new screen clears it too.
 let unlockStack = null;
 function clearUnlockToasts() {
@@ -148,7 +151,7 @@ function unlockToasts(buttons) {
   });
   const el = h('div', { class: 'toast-stack', role: 'status' }, ...buttons);
   document.body.append(el);
-  unlockStack = { el, timer: setTimeout(clearUnlockToasts, 3000) };
+  unlockStack = { el, timer: setTimeout(clearUnlockToasts, 5000) };
 }
 // Each stat stays on one line; the line breaks between them.
 function fmtStats(p) {
@@ -323,6 +326,7 @@ function doPick(i) {
 // comes the verdict, with the whole year listed underneath as a summary.
 function renderJourney(newLore, newIncident = null, newRare = null) {
   resetScreen(); header();
+  inDiary = true;
   const i = current.picked;
   const p = current.planets[i];
   const { log, survived } = p.fate;
@@ -374,6 +378,7 @@ function renderJourney(newLore, newIncident = null, newRare = null) {
   const finish = () => {
     if (done) return;
     done = true;
+    inDiary = false;
     canvas.reveal();
     pane.remove(); back.remove(); skip.remove(); hint.remove();
     verdict.className = `verdict ${survived ? 'alive' : 'dead'}`;
@@ -444,7 +449,11 @@ function renderReveal(animate, newLore = [], newIncident = null, newRare = null)
   const tabButtons = current.planets.map((p, i) => h('button', {
     type: 'button', role: 'tab', 'aria-selected': String(i === shown),
     onclick: () => show(i),
-  }, ROMAN[i], i === picked ? h('span', { class: 'mark' }, '★') : null, h('span', { class: 'mark' }, p.fate.survived ? '✓' : '✗')));
+  }, ROMAN[i], h('span', { class: 'mark' },
+    i === picked ? h('span', { class: 'px px-star', title: 'Your pick', 'aria-label': 'your pick' }) : null,
+    p.fate.survived
+      ? h('span', { class: 'px px-check', title: 'Survived', 'aria-label': 'survived' })
+      : h('span', { class: 'px px-skull', title: 'Died', 'aria-label': 'died' }))));
   tabs.append(...tabButtons);
 
   const show = (i, typing = false) => {
@@ -579,7 +588,7 @@ function openCodex() {
   const goals = codexGoals(CONTENT, have);
   clear(modal);
   const body = h('div', { class: 'panel' }, h('h2', {}, `CODEX · ${have.size}/${CONTENT.codex.length}`),
-    h('p', {}, 'Lore you have uncovered on the planets you have seen. Entries unlock in order; each story hints at where its next one turns up.'));
+    h('p', {}, 'Lore you have uncovered on the planets you picked. Entries unlock in order; each story hints at where its next one turns up.'));
   for (const t of CONTENT.threads) {
     const entries = CONTENT.codex.filter(e => e.thread === t.id).sort((a, b) => a.order - b.order);
     const got = entries.filter(e => have.has(e.id)).length;
@@ -707,6 +716,20 @@ else if (isLocal && (params.has('debugPick') || params.has('debugEndless'))) { /
 else if (isLocal && params.get('debugWelcome')) openHelp(+params.get('debugWelcome') - 1 || 0, { first: true });
 else if (!store.getSetting('welcomed', false)) openHelp(0, { first: true });
 if (isLocal && params.get('debugEndless')) { goEndless(); if (/^[0-3]$/.test(params.get('debugEndless'))) doPick(+params.get('debugEndless')); }
+
+// ── a new day ──────────────────────────────────────────────────────────────
+// A tab left open past midnight (an installed app resumed in the morning) would keep
+// yesterday's planets: it reloads into the new day when you come back to it, or, on a pick
+// screen, as soon as the day turns. Never mid-diary or with a dialog open: the reveal's
+// countdown offers the new planets, and closing the dialog checks again.
+function checkNewDay({ returning = false } = {}) {
+  if (dateOverride || localDateKey() === today || inDiary || modal.open) return;
+  if (returning || current.picked == null) location.reload();
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkNewDay({ returning: true }); });
+addEventListener('pageshow', e => { if (e.persisted) checkNewDay({ returning: true }); });
+modal.addEventListener('close', () => checkNewDay());
+setInterval(() => { if (!document.hidden) checkNewDay(); }, 30000);
 
 // ── install: the service worker caches the game for offline play ──────────
 // Not on a local dev server (stale caches get in the way), unless asked for with ?sw=1.

@@ -81,7 +81,13 @@ button.gold { background: #4a3300; color: var(--gold); border-color: #ffdf80 #2a
 button:disabled { opacity: 0.5; cursor: default; }
 
 /* ── header ───────────────────────────────────────────────────────────── */
-header.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+/* a full-width band in the buttons' blue, with a bevel line under it. The border-image paints
+   past the column's edges to the screen's, without adding width (no sideways scroll). */
+header.top {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  margin: -16px 0 22px; padding: 14px 0 16px;
+  border-image: linear-gradient(to bottom, var(--panel-2) calc(100% - 6px), var(--hi) 0 calc(100% - 3px), #000 0) fill 0 / 0 / 0 100vmax;
+}
 header.top .sub { font-family: 'PressStart', monospace; font-size: 10px; color: var(--dim); margin-top: 6px; }
 header.top nav { display: flex; gap: 8px; flex-wrap: wrap; }
 .intro { text-align: center; margin: 4px 0 16px; color: var(--dim); }
@@ -267,7 +273,13 @@ header.top nav { display: flex; gap: 8px; flex-wrap: wrap; }
 .tabs { display: flex; gap: 8px; margin-bottom: -3px; flex-wrap: wrap; }
 .tabs button { font-size: 12px; padding: 10px 14px; }
 .tabs button[aria-selected="true"] { background: var(--panel); color: var(--gold); border-bottom-color: var(--panel); position: relative; z-index: 1; }
-.tabs .mark { margin-left: 6px; }
+.tabs .mark { margin-left: 10px; }
+.tabs .mark .px + .px { margin-left: 10px; }
+/* 8x8 pixel icons: the pixel font has no check, skull or star, so the browser fell back to emoji-ish glyphs. */
+.px { display: inline-block; width: 16px; height: 16px; vertical-align: -2px; background: no-repeat center / contain; image-rendering: pixelated; }
+.px-check { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'%3E%3Cpath fill='%237dff9b' d='M7 1h1v1h-1zM6 2h1v1h-1zM7 2h1v1h-1zM0 3h1v1h-1zM5 3h1v1h-1zM6 3h1v1h-1zM0 4h1v1h-1zM1 4h1v1h-1zM4 4h1v1h-1zM5 4h1v1h-1zM1 5h1v1h-1zM2 5h1v1h-1zM3 5h1v1h-1zM4 5h1v1h-1zM2 6h1v1h-1zM3 6h1v1h-1z'/%3E%3C/svg%3E"); }
+.px-skull { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'%3E%3Cpath fill='%23ff6b7a' d='M1 0h1v1h-1zM2 0h1v1h-1zM3 0h1v1h-1zM4 0h1v1h-1zM5 0h1v1h-1zM6 0h1v1h-1zM0 1h1v1h-1zM1 1h1v1h-1zM2 1h1v1h-1zM3 1h1v1h-1zM4 1h1v1h-1zM5 1h1v1h-1zM6 1h1v1h-1zM7 1h1v1h-1zM0 2h1v1h-1zM3 2h1v1h-1zM4 2h1v1h-1zM7 2h1v1h-1zM0 3h1v1h-1zM3 3h1v1h-1zM4 3h1v1h-1zM7 3h1v1h-1zM0 4h1v1h-1zM1 4h1v1h-1zM2 4h1v1h-1zM3 4h1v1h-1zM4 4h1v1h-1zM5 4h1v1h-1zM6 4h1v1h-1zM7 4h1v1h-1zM1 5h1v1h-1zM2 5h1v1h-1zM5 5h1v1h-1zM6 5h1v1h-1zM1 6h1v1h-1zM2 6h1v1h-1zM3 6h1v1h-1zM4 6h1v1h-1zM5 6h1v1h-1zM6 6h1v1h-1zM1 7h1v1h-1zM3 7h1v1h-1zM4 7h1v1h-1zM6 7h1v1h-1z'/%3E%3C/svg%3E"); }
+.px-star { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'%3E%3Cpath fill='%23ffd25a' d='M3 0h1v1h-1zM4 0h1v1h-1zM3 1h1v1h-1zM4 1h1v1h-1zM0 2h1v1h-1zM1 2h1v1h-1zM2 2h1v1h-1zM3 2h1v1h-1zM4 2h1v1h-1zM5 2h1v1h-1zM6 2h1v1h-1zM7 2h1v1h-1zM1 3h1v1h-1zM2 3h1v1h-1zM3 3h1v1h-1zM4 3h1v1h-1zM5 3h1v1h-1zM6 3h1v1h-1zM2 4h1v1h-1zM3 4h1v1h-1zM4 4h1v1h-1zM5 4h1v1h-1zM1 5h1v1h-1zM2 5h1v1h-1zM3 5h1v1h-1zM4 5h1v1h-1zM5 5h1v1h-1zM6 5h1v1h-1zM1 6h1v1h-1zM2 6h1v1h-1zM5 6h1v1h-1zM6 6h1v1h-1zM1 7h1v1h-1zM6 7h1v1h-1z'/%3E%3C/svg%3E"); }
 .detail { display: grid; grid-template-columns: 240px 1fr; gap: 18px; align-items: start; }
 .detail .name { font-family: 'PressStart', monospace; font-size: 16px; color: var(--gold); margin-bottom: 8px; }
 .detail .pip { color: var(--pip); margin-bottom: 8px; }
@@ -355,7 +367,12 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; box-si
 .codex-entry.goal .t { color: var(--pip); }
 .codex-entry.goal .t::before { content: '▶ '; }
 
-footer { margin: 26px 0 10px; text-align: center; font-size: 17px; color: #6a62a0; }
+/* the header's band, mirrored: bevel line on top, flush with the screen's bottom */
+footer {
+  margin: 26px 0 -16px; padding: 16px 0 calc(14px + env(safe-area-inset-bottom));
+  text-align: center; font-size: 17px; color: var(--dim);
+  border-image: linear-gradient(to bottom, #000 3px, var(--hi) 0 6px, var(--panel-2) 0) fill 0 / 0 / 0 100vmax;
+}
 
 /* ── CRT fuzz (toggleable) ────────────────────────────────────────────── */
 .fuzz { display: none; }
@@ -413,7 +430,8 @@ body.fx canvas.planet { filter: blur(0.35px) saturate(1.1); }
   /* 44px tap targets; nothing in the pixel font below 10px */
   button, .btn { font-size: 10px; padding: 8px 10px; min-height: 44px; }
   .tabs button { font-size: 10px; padding: 8px 10px; }
-  header.top { gap: 10px; }
+  header.top { gap: 10px; margin: -10px 0 16px; padding: 10px 0 12px; }
+  footer { margin-bottom: -10px; padding: 12px 0 calc(10px + env(safe-area-inset-bottom)); }
   header.top > div { min-width: 0; }
   header.top nav { width: 100%; gap: 4px; flex-wrap: nowrap; }
   header.top nav button { flex: 1 1 auto; padding: 8px 3px; white-space: nowrap; }

@@ -1,4 +1,4 @@
-// Album snapshots: what the album keeps of a planet you lived on. Planets are stored,
+// Album snapshots: what the album keeps of a planet you picked, lived or died. Planets are stored,
 // not regenerated, because content changes would alter old planets.
 
 /**
