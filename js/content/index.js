@@ -45,5 +45,5 @@ export const CONTENT = {
   // (daily or endless) they can turn up on, so days already played never change.
   rares: RARES,
   rareChance: 0.02,
-  rareFrom: '2026-12-21',
+  rareFrom: '2026-12-18',
 };
