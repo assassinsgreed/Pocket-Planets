@@ -107,11 +107,12 @@ function paper(v, r) {
   return { tex: list, flat: flats };
 }
 
-// A Möbius strip: one surface, one edge. A wide band, so the half twist shows, and its one
-// edge is picked out in a bright stripe: follow it and it goes round twice before it meets
-// itself. The texture runs along the band.
+// A Möbius strip: one surface, one edge. A narrow band round a wide loop, so the hole stays
+// open and the half twist reads even when the planet is small on the map. Its one edge is
+// picked out in a bright stripe: follow it and it goes round twice before it meets itself.
+// The texture runs along the band.
 function mobius(v) {
-  const list = [], flats = [], R = 0.68, W = 0.44, E = 0.06, N = 48, M = 3;
+  const list = [], flats = [], R = 0.74, W = 0.24, E = 0.045, N = 48, M = 2;
   const at = (s, w) => {
     const u = (s / N) * Math.PI * 2, k = R + w * Math.cos(u / 2);
     return tip([k * Math.cos(u), w * Math.sin(u / 2), k * Math.sin(u)], 0.55);
