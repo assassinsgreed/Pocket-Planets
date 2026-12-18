@@ -2,6 +2,7 @@
 // texture, lighting and ordered dithering (no mesh wobble).
 import { buildTextures, bodyScale, hex, TEX_W, TEX_H } from './texture.js';
 import { propModels, propColor, propOutline, hasProps } from './features.js';
+import { hasShape, shapeModel, shapePose } from './shapes.js';
 
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => v / 16 - 0.5);
 const L = (() => { const v = [-0.62, 0.38, 0.68]; const l = Math.hypot(...v); return v.map(x => x / l); })();
@@ -18,6 +19,7 @@ export function renderSoft(planet, t, ctx, revealed = false) {
   let tx = cache.get(ck);
   if (!tx) { tx = buildTextures(planet.visual, revealed); cache.set(ck, tx); if (cache.size > 40) cache.delete(cache.keys().next().value); }
   const v = planet.visual;
+  if (hasShape(v)) { renderShape(planet, t, ctx, tx); return; }
   const atmo = v.atmo ? hex(v.atmo) : null;
   const img = ctx.createImageData(size, size);
   // 0.4 leaves room for the largest body (x1.15) plus its atmosphere halo.
@@ -90,6 +92,62 @@ export function renderSoft(planet, t, ctx, revealed = false) {
       const face = 0.45 + 0.55 * Math.min(1, Math.max(0, dot3(n, light) * 0.5 + 0.5));
       fill(tr.A, tr.B, tr.C, pc.map(q => q * day * face));
     }
+  }
+  ctx.putImageData(img, 0, 0);
+}
+
+// An abstract world's triangles, z-buffered, with the same dithering. Turned like the WebGL
+// view (spin, then a slight tip forward, then the planet's tilt) and drawn flat (no perspective).
+function renderShape(planet, t, ctx, tx) {
+  const size = ctx.canvas.width, v = planet.visual;
+  const { tilt, spin } = shapePose(v, t);
+  const rotY = p => [p[0] * Math.cos(spin) + p[2] * Math.sin(spin), p[1], -p[0] * Math.sin(spin) + p[2] * Math.cos(spin)];
+  const X = 0.18, rotX = p => [p[0], p[1] * Math.cos(X) - p[2] * Math.sin(X), p[1] * Math.sin(X) + p[2] * Math.cos(X)];
+  const rotZ = p => [p[0] * Math.cos(tilt) - p[1] * Math.sin(tilt), p[0] * Math.sin(tilt) + p[1] * Math.cos(tilt), p[2]];
+  const turn = p => rotZ(rotX(rotY(p)));
+  const S = size * 0.4 * bodyScale(v) * 0.86, cx = size / 2, cy = size / 2;
+  const img = ctx.createImageData(size, size);
+  const col = new Float32Array(size * size * 3), zbuf = new Float32Array(size * size).fill(-Infinity), hit = new Uint8Array(size * size);
+  const surf = tx.surface.data;
+  const shade = n => { const k = n[2] < 0 ? -1 : 1; const f = (n[0] * L[0] + n[1] * L[1] + n[2] * L[2]) * k; const s = Math.min(1, Math.max(0, (f + 0.3) / 0.7)); return Math.min(1, s * s * (3 - 2 * s) * 0.85 + 0.15); };
+  const draw = (tr, colour) => {
+    const P = [tr.a, tr.b, tr.c].map(turn), n = turn(tr.n);
+    const Q = P.map(q => [cx + q[0] * S, cy - q[1] * S, q[2]]);
+    const area = (Q[1][0] - Q[0][0]) * (Q[2][1] - Q[0][1]) - (Q[2][0] - Q[0][0]) * (Q[1][1] - Q[0][1]);
+    if (Math.abs(area) < 1e-6) return;
+    const fl = tr.glow ? 1 : shade(n);
+    const x0 = Math.max(0, Math.floor(Math.min(Q[0][0], Q[1][0], Q[2][0]))), x1 = Math.min(size - 1, Math.ceil(Math.max(Q[0][0], Q[1][0], Q[2][0])));
+    const y0 = Math.max(0, Math.floor(Math.min(Q[0][1], Q[1][1], Q[2][1]))), y1 = Math.min(size - 1, Math.ceil(Math.max(Q[0][1], Q[1][1], Q[2][1])));
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const px = x + 0.5, py = y + 0.5;
+      const w0 = ((Q[2][0] - Q[1][0]) * (py - Q[1][1]) - (px - Q[1][0]) * (Q[2][1] - Q[1][1])) / area;
+      const w1 = ((Q[0][0] - Q[2][0]) * (py - Q[2][1]) - (px - Q[2][0]) * (Q[0][1] - Q[2][1])) / area;
+      const w2 = 1 - w0 - w1;
+      if (w0 < 0 || w1 < 0 || w2 < 0) continue;
+      const z = w0 * Q[0][2] + w1 * Q[1][2] + w2 * Q[2][2], i = y * size + x;
+      if (z <= zbuf[i]) continue;
+      zbuf[i] = z; hit[i] = 1;
+      let c;
+      if (colour) c = colour.map(q => q * 255 * fl);
+      else {
+        const u = w0 * tr.uv[0][0] + w1 * tr.uv[1][0] + w2 * tr.uv[2][0], vv = w0 * tr.uv[0][1] + w1 * tr.uv[1][1] + w2 * tr.uv[2][1];
+        const tx_ = ((Math.floor(u * TEX_W) % TEX_W) + TEX_W) % TEX_W, ty = Math.min(TEX_H - 1, Math.max(0, Math.floor(vv * TEX_H)));
+        const ti = (ty * TEX_W + tx_) * 4, k = Math.max(fl, (surf[ti + 3] / 255) * 1.1);
+        c = [surf[ti] * k, surf[ti + 1] * k, surf[ti + 2] * k];
+      }
+      col[i * 3] = c[0]; col[i * 3 + 1] = c[1]; col[i * 3 + 2] = c[2];
+    }
+  };
+  const m = shapeModel(v, t);
+  for (const tr of m.tex) draw(tr, null);
+  for (const tr of m.flat) draw(tr, tr.color);
+  const levels = 22;
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const i = y * size + x;
+    if (!hit[i]) continue;
+    const d = BAYER[(y % 4) * 4 + (x % 4)];
+    for (let j = 0; j < 3; j++) img.data[i * 4 + j] = Math.floor((col[i * 3 + j] / 255) * levels + 0.5 + d) / levels * 255;
+    img.data[i * 4 + 3] = 255;
   }
   ctx.putImageData(img, 0, 0);
 }

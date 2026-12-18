@@ -5,7 +5,7 @@
 import { featureLevels, featureRng, randomDir, crackNormal, perp, cross, dot } from './features.js';
 
 export const TEX_W = 64, TEX_H = 32;
-export const PATTERNS = ['continents', 'ocean', 'bands', 'cracks', 'craters', 'facets', 'spots', 'swirl', 'veins', 'ice', 'eye', 'dunes', 'terraces', 'storms', 'canyons', 'scales'];
+export const PATTERNS = ['continents', 'ocean', 'bands', 'cracks', 'craters', 'facets', 'spots', 'swirl', 'veins', 'ice', 'eye', 'dunes', 'terraces', 'storms', 'canyons', 'scales', 'paper', 'grid', 'puffs', 'quilt', 'ripples'];
 
 function hex(h, fallback = [128, 128, 128]) {
   if (!h || typeof h !== 'string') return fallback;
@@ -259,6 +259,49 @@ export function buildTextures(visual, revealed = false) {
         if (k.edge < 0.1) c = pal[0];
         c = mix(c, pal[0], clamp01((0.5 - n) * 0.8));
         if (glow && k.edge < 0.05) e = 0.9;
+        break;
+      }
+      case 'paper': {
+        // Lined paper: faint ruled lines, a margin, the odd ink blot. Drawn in texture space.
+        c = mix(pal[2], pal[1], clamp01((0.5 - n) * 0.6));
+        if (y % 4 === 1) c = mix(c, [90, 120, 210], 0.45);
+        if (x % 32 === 6) c = mix(c, [210, 70, 70], 0.55);
+        if (n2 > 0.7) c = mix(c, pal[0], 0.7);
+        if (glow && n2 > 0.74) e = 0.8;
+        break;
+      }
+      case 'grid': {
+        // Square tiles with dark grout, a few tiles lighter or darker than the rest.
+        const k = ((x >> 2) * 7 + (y >> 2) * 13 + (seed % 17)) % 5;
+        c = k === 0 ? pal[2] : k === 1 ? mix(pal[1], pal[0], 0.4) : pal[1];
+        if (x % 4 === 0 || y % 4 === 0) c = pal[0];
+        if (glow && k === 0) e = 0.7;
+        break;
+      }
+      case 'puffs': {
+        // Cloud: soft bright billows with shadowed folds.
+        const w = fbm(px * 4 + off, py * 4, pz * 4);
+        c = mix(pal[1], pal[2], smooth(0.4, 0.65, w));
+        if (n2 < 0.36) c = mix(c, pal[0], 0.5);
+        if (glow && w > 0.7) e = 0.6;
+        break;
+      }
+      case 'quilt': {
+        // Patchwork: squares in the palette's colours, with stitched seams.
+        const qx = x >> 3, qy = y >> 3, h = ((qx * 73 + qy * 151 + (seed % 97)) * 2654435761) >>> 0;
+        c = pal[h % 3];
+        if (h % 7 === 0) c = mix(c, pal[2], 0.5);
+        if ((x % 8 === 0 && y % 2 === 0) || (y % 8 === 0 && x % 2 === 0)) c = mix(c, [245, 240, 225], 0.6);
+        if (glow && h % 5 === 0) e = 0.6;
+        break;
+      }
+      case 'ripples': {
+        // Rings spreading from a few points, like rain on a pond.
+        const k = cell(px * 1.8 + off, py * 1.8, pz * 1.8);
+        const r = Math.sin(k.d * 26 - n * 4) * 0.5 + 0.5;
+        c = mix(pal[0], pal[1], smooth(0.2, 0.8, r));
+        if (r > 0.9) c = pal[2];
+        if (glow && r > 0.93) e = 0.7;
         break;
       }
     }

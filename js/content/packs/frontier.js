@@ -29,7 +29,8 @@ export const FRONTIER = {
     {
       id: 'w-still-engine', tags: ['machine', 'metal', 'cold', 'ground'], temp: [-30, 5],
       text: 'A machine the size of a planet, switched off. Its cogs are as tall as mountains.',
-      log: 'You climb a stopped cog and eat lunch sitting on one of its teeth, which is the size of a house.',
+      stories: [["You find a brass plaque the size of a door: MAINTENANCE DUE.", "You find a toolbox the size of a house, unlocked. Inside, one spanner, polished, waiting.", "You tighten one bolt, the only one you can reach. Somewhere deep in the machine, a bell rings once, like a thank-you."]],
+    log: ['You climb a stopped cog and eat lunch sitting on one of its teeth, which is the size of a house.', "You find a lever the size of a tree, marked ON and OFF. It is on OFF. You leave it.", "Wind blows through the stopped works and makes a sound like a long, contented sigh."],
       story: [
         'You oil a small cog by the dome, for something to do. In the morning it has turned one notch.',
         'Three cogs are turning now, slow and patient, and a light has come on somewhere deep in the works.',
@@ -41,7 +42,7 @@ export const FRONTIER = {
     {
       id: 'w-chair-works', tags: ['machine', 'metal', 'noisy', 'hot', 'ground'], temp: [20, 45],
       text: 'One factory covers the planet. It still makes the same chair, by the million.',
-      log: 'You climb a pile of chairs a mile high and sit on the top one. It is a very good chair.',
+      log: ['You climb a pile of chairs a mile high and sit on the top one. It is a very good chair.', "A conveyor belt carries chairs past the dome all night. You count them to sleep.", "You find one chair that came out wrong: four arms, no legs. You keep it. It is your favourite."],
       omens: ['A sweeper rolls past the dome in the night. In the morning your spare boots are gone, and so is the doormat.', 'A sweeper stops at the dome door and runs a red light over you, slowly, from your toes to your head.'],
       danger: 'harsh', window: [60, 260], counters: ['badge', 'highlands'],
       death: "the factory's sweepers found you were not on the inventory, and recycled you into chairs.",
@@ -55,7 +56,7 @@ export const FRONTIER = {
     {
       id: 'w-thinking-world', tags: ['machine', 'metal', 'hot'], temp: [25, 50],
       text: 'The planet is one huge computer, running hot. Its AI is polite, and slipping.',
-      log: "The planet's AI reads you a bedtime story. It is the dome's instruction manual, read with real feeling.",
+      log: ["The planet's AI reads you a bedtime story. It is the dome's instruction manual, read with real feeling.", "The planet hums while it thinks. Tonight it hums a lullaby, slightly off-key.", "The AI asks you a riddle at breakfast. You get it wrong. It is very kind about it."],
       omens: ['The AI wishes you good morning at midnight, then again at two, and at three.', 'The AI has decided you are a pot plant. It turns your air down at night and waters you at dawn.', 'The AI is sure the dome is empty now. It has started switching things off, very politely.'],
       danger: 'harsh', window: [120, 300], counters: ['outpost', 'salvage'],
       death: "the planet's AI forgot you were there, and switched off your air, very politely.",
@@ -70,7 +71,8 @@ export const FRONTIER = {
     {
       id: 'w-fallen-city', tags: ['ruins', 'rock', 'temperate', 'ground', 'shade'], temp: [5, 30],
       text: 'One fallen city covers the planet. Every door still standing is locked.',
-      log: 'You put your hand on a locked door in the ruins. It is warm, the way a cup is warm after someone has drunk from it.',
+      stories: [["You find a piano in a fallen hall, dusty but in tune.", "You play a few notes. That night, from somewhere deep in the city, someone plays them back.", "You play a whole song, and the city answers with the next one. You keep up the duet all year."]],
+    log: ['You put your hand on a locked door in the ruins. It is warm, the way a cup is warm after someone has drunk from it.', "You find a playground in the ruins, the swings still swinging slowly, as if a child had just jumped off.", "A street sign in the ruins points to THE SEA. There is no sea. You follow it anyway, for a while."],
       story: [
         'You leave a tin of beans on the step of the warmest door. In the morning the tin is gone and the step has been swept.',
         'Someone has lit the old lamps along the street to your dome. Only that street, and only at night.',
@@ -82,7 +84,7 @@ export const FRONTIER = {
     {
       id: 'w-mending-ruins', tags: ['ruins', 'rock', 'cold', 'ground'], temp: [-10, 18],
       text: 'Ruins that rebuild themselves at night, stone by stone, the way they once stood.',
-      log: 'At midnight you watch a fallen arch lift itself back into place, one stone at a time, without a sound.',
+      log: ['At midnight you watch a fallen arch lift itself back into place, one stone at a time, without a sound.', "You leave a broken mug on a fallen wall. In the morning it is whole again, and on the shelf.", "A whole tower stands straight at dawn, then slowly leans back into rubble by noon."],
       omens: ['You wake to find a new wall a metre from the dome. The mortar is still wet.', 'The new wall has a doorway in it, shaped neatly round your dome door. A hall is being rebuilt round you.'],
       danger: 'harsh', window: [90, 280], counters: ['plans', 'highlands'],
       death: 'the ruins rebuilt their great hall in the night, and built you into a wall.',
@@ -97,7 +99,8 @@ export const FRONTIER = {
     {
       id: 'w-ship-graveyard', tags: ['wreck', 'salvage', 'rock', 'temperate', 'ground'], temp: [0, 30],
       text: 'A ship graveyard: thousands of crashed survey ships, some Brightwell, most older.',
-      log: 'You find a wreck with its nameplate intact: BRIGHTWELL SURVEYOR 14. It came down nose first, quite gently.',
+      stories: [["One of the wrecks still has power. A single cabin light blinks on and off.", "You follow the wires and find a battery the size of a car, still humming, still charged.", "You run a cable to the dome. All year you have hot water, courtesy of BRIGHTWELL SURVEYOR 9, who would have wanted it that way."]],
+    log: ['You find a wreck with its nameplate intact: BRIGHTWELL SURVEYOR 14. It came down nose first, quite gently.', "You climb into a cockpit, put on the pilot's headset and hear, very faint, an old radio station still playing.", "Wind whistles through ten thousand broken hulls at once, like an orchestra tuning up."],
       story: [
         'In the cockpit of the nearest wreck is a logbook. The first entry says: "PIP gives it four stars. Off we go."',
         'The entries get shorter as they go. Near the end: "Water in the tank. Beans in the locker. Tell the next one."',
@@ -109,7 +112,7 @@ export const FRONTIER = {
     {
       id: 'w-warship', tags: ['wreck', 'salvage', 'rock', 'cold', 'ground'], temp: [-25, 10],
       text: 'A crashed warship lies across the plain. Its guns still track anything that moves.',
-      log: "You find the warship's mess hall, with the tables laid for six hundred. Someone was about to have pudding.",
+      log: ["You find the warship's mess hall, with the tables laid for six hundred. Someone was about to have pudding.", "The warship's band room still has all its instruments. You play the triangle, badly, in honour of everyone.", "You find a crew photo on a bulkhead: six hundred faces, all smiling, all holding pudding."],
       omens: ['A turret on the wreck turns to follow you to the water hole, and all the way back.', 'A shot cracks over the dome at dusk and takes the radio aerial clean off.'],
       danger: 'harsh', window: [30, 200], counters: ['badge', 'caves'],
       death: "the crashed warship's guns finally found their range, and you.",
@@ -124,7 +127,8 @@ export const FRONTIER = {
     {
       id: 'w-echo-days', tags: ['temporal', 'rock', 'temperate', 'ground'], temp: [0, 25],
       text: 'Everything here happens twice: once, then again a day later, faint as a ghost.',
-      log: "At breakfast a faint, see-through you walks past the window, carrying yesterday's water.",
+      stories: [["You leave yesterday's you a note on the table: \"Hello.\"", "The next day the ghost reads the note. The day after, a faint ghost note says \"Hello\" back.", "By the end of the year the table is covered in notes, two conversations going at once, one day apart."]],
+    log: ["At breakfast a faint, see-through you walks past the window, carrying yesterday's water.", "Yesterday's rain falls again today, faint and grey, and leaves nothing wet.", "You laugh at a joke in your head. The next day your ghost laughs at it too. It is still funny."],
       story: [
         "You wave at yesterday's you as it walks past. Next morning a faint you stands at the window, waving at nobody.",
         'You drop a mug and it smashes. The next day its ghost smashes too, and you flinch both times.',
@@ -136,7 +140,7 @@ export const FRONTIER = {
     {
       id: 'w-unwinding', tags: ['temporal', 'rock', 'cold', 'ground'], temp: [-5, 20],
       text: 'Time runs backwards here. Rivers climb hills, ash unburns, and you get younger.',
-      log: 'You drop a cup. It hops back onto the table, mends itself, and fills up with tea.',
+      log: ['You drop a cup. It hops back onto the table, mends itself, and fills up with tea.', "A wilted flower on the table straightens up overnight and turns back into a bud.", "You find a candle that grows taller the longer it burns."],
       omens: ['Your old scar has gone, and so has the ache in your knee. You feel twenty again.', 'You have forgotten how to tie your laces, and your jumpsuit is two sizes too big. It is getting bigger.'],
       danger: 'harsh', window: [250, 364], counters: ['anchor', 'allies'],
       death: 'time ran you backwards, past young, past small, and out of existence.',

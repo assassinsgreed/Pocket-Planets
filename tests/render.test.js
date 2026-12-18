@@ -136,3 +136,68 @@ test('ships: draw some opaque pixels in every heading', () => {
     assert(n >= 8, `${m.name} at ${a}: only ${n} pixels`);
   }
 });
+
+// ── Abstract world shapes ────────────────────────────────────────────────────
+import { SHAPES, SHAPE_EXTENT, shapeModel } from '../js/render/shapes.js';
+import { renderSoft } from '../js/render/soft.js';
+import { createGLRenderer } from '../js/render/gl.js';
+
+const finite = v => v.every(Number.isFinite);
+test('shapes: every shape is finite triangles inside the frame, at any time', () => {
+  for (const shape of SHAPES) for (const t of [0, 7.3, 120]) {
+    const m = shapeModel(vis({ shape, seed: 99 }), t);
+    assert(m.tex.length >= 20, `${shape}: ${m.tex.length} textured triangles`);
+    assert(m.tex.length + m.flat.length <= 900, `${shape}: ${m.tex.length + m.flat.length} triangles`);
+    for (const tr of [...m.tex, ...m.flat]) {
+      for (const p of [tr.a, tr.b, tr.c]) assert(finite(p) && Math.hypot(...p) <= SHAPE_EXTENT, `${shape}: point ${p} out of bounds`);
+      assert(finite(tr.n), `${shape}: bad normal`);
+    }
+    for (const tr of m.tex) assert(tr.uv.length === 3 && tr.uv.every(finite), `${shape}: bad uv`);
+    for (const tr of m.flat) assert(tr.color.length === 3 && tr.color.every(c => c >= 0 && c <= 1), `${shape}: bad colour`);
+  }
+});
+
+test('shapes: moving parts move', () => {
+  for (const shape of ['mobius', 'railway', 'skyworld']) {
+    const a = shapeModel(vis({ shape }), 0).flat, b = shapeModel(vis({ shape }), 3).flat;
+    assert(JSON.stringify(a) !== JSON.stringify(b), `${shape} is still`);
+  }
+});
+
+const softPixels = visual => {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const ctx = c.getContext('2d');
+  renderSoft({ key: `t:${visual.shape}:${visual.seed}`, visual }, 0, ctx, true);
+  const d = ctx.getImageData(0, 0, 64, 64).data;
+  let n = 0, edge = 0;
+  for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) if (d[(y * 64 + x) * 4 + 3]) { n++; if (x === 0 || y === 0 || x === 63 || y === 63) edge++; }
+  return { n, edge };
+};
+test('shapes: the software renderer draws each shape, inside the canvas', () => {
+  for (const shape of SHAPES) {
+    const { n, edge } = softPixels(vis({ shape }));
+    // The whale is drawn small on purpose (a creature, not a planet), so it gets a lower bar.
+    assert(n > (shape === 'whale' ? 200 : 300), `${shape}: only ${n} pixels`);
+    assertEq(edge, 0, `${shape} touches the canvas edge`);
+  }
+});
+
+test('shapes: the WebGL renderer draws each shape without error', () => {
+  const r = createGLRenderer(64);
+  if (!r) return;   // no WebGL here: the software path is what runs
+  for (const shape of SHAPES) {
+    const canvas = r.draw({ key: `gl:${shape}`, visual: vis({ shape }) }, 1.5, true);
+    const ctx = document.createElement('canvas').getContext('2d');
+    ctx.canvas.width = ctx.canvas.height = 64; ctx.drawImage(canvas, 0, 0);
+    const d = ctx.getImageData(0, 0, 64, 64).data;
+    let n = 0; for (let i = 3; i < d.length; i += 4) n += d[i] ? 1 : 0;
+    assert(n > 200, `${shape}: only ${n} pixels in WebGL`);
+  }
+});
+
+test('shapes: a breathing planet swells and shrinks between 75% and 100% of its size', () => {
+  const size = t => Math.max(...shapeModel(vis({ shape: 'breathing', seed: 5 }), t).tex.flatMap(tr => [tr.a, tr.b, tr.c].map(p => Math.hypot(...p))));
+  const sizes = Array.from({ length: 60 }, (_, i) => size(i * 0.4));
+  const lo = Math.min(...sizes), hi = Math.max(...sizes);
+  assert(lo / hi > 0.72 && lo / hi < 0.78, `smallest is ${(100 * lo / hi).toFixed(0)}% of largest`);
+});

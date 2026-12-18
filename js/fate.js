@@ -17,7 +17,7 @@ const GENERIC_SURVIVE = [
 ];
 // Quiet days, for when a planet has little else to say. `by`: the latest day the line
 // still makes sense on; `excludes`: planet tags it would contradict.
-const DRY_LAND = ['ocean', 'gas'];
+const DRY_LAND = ['ocean', 'gas', 'skyworld'];
 // Day 1. `on`: only on planets with one of these tags, and preferred there, so the
 // landing often says something about where you are; `excludes` as for quiet days.
 const ARRIVALS = [
@@ -63,13 +63,25 @@ const ARRIVALS = [
   { on: ['organic'], text: 'You land on {name}. The ground is warm and gives a little under your feet, like a mattress. Or a stomach.' },
   { on: ['canyons'], text: 'The pilot threads the shuttle down a canyon on {name} and leaves by the same route, much faster.' },
   { on: ['reef'], text: 'You land on {name}\'s reef. The coral leans toward the shuttle, curious, then leans away.' },
+  // Abstract worlds (from newFrom on).
+  { on: ['paper'], fresh: true, text: 'The shuttle sets you down on {name} very gently. The pilot does not want to crease it.' },
+  { on: ['mobius'], fresh: true, text: 'You land on {name}. The pilot says to keep to this side, then remembers there is only one.' },
+  { on: ['railway'], fresh: true, text: 'The shuttle drops you at a station on {name}. A sign says MIND THE GAP. The gap is space.' },
+  { on: ['skyworld'], fresh: true, text: 'There is no ground on {name}. The shuttle lowers your dome onto a cloud, which holds. Just.' },
+  { on: ['cube'], fresh: true, text: 'You land in the middle of one face of {name}. Everything is very flat, and very square.' },
+  { on: ['furniture'], fresh: true, text: 'The shuttle lands in a clearing in the chair forest on {name}. You are offered a seat at once.' },
+  { on: ['quilt'], fresh: true, text: 'You land on {name} in the middle of a yellow patch, between two green ones, right on a seam.' },
+  { on: ['pond'], fresh: true, text: 'The shuttle touches down on {name} with a splash, and the rings it leaves will be there forever.' },
+  { on: ['stairs'], fresh: true, text: 'The pilot drops you on a landing halfway up a hill on {name}. Up or down is up to you.' },
+  { on: ['wax'], fresh: true, text: 'You land on {name} at dusk, as the wick-trees are lighting up. The shuttle\'s feet sink a little.' },
+  { on: ['shell'], fresh: true, text: 'The shuttle flies in through the broken side of {name} and sets you down in the warm, inside.' },
 ];
 // Chance a landing uses a line made for this planet, when one fits.
 const LOCAL_ARRIVAL = 0.6;
 // `here`: the tags a landing can be about (the world's and the sky's), so one quirk or
 // the twist does not set the scene for the whole planet.
-function pickArrival(tags, here, rng) {
-  const fits = a => !(a.excludes || []).some(t => tags.includes(t));
+function pickArrival(tags, here, rng, legacy = false) {
+  const fits = a => !(a.excludes || []).some(t => tags.includes(t)) && !(legacy && a.fresh) && (!a.requiresAny || a.requiresAny.some(t => tags.includes(t)));
   const local = ARRIVALS.filter(a => a.on && a.on.some(t => here.includes(t)) && fits(a));
   const generic = ARRIVALS.filter(a => !a.on && fits(a));
   return (local.length && rng.next() < LOCAL_ARRIVAL ? rng.pick(local) : rng.pick(generic)).text;
@@ -111,6 +123,17 @@ export const GENERIC_LOG = [
   { text: 'You wake up convinced someone knocked on the dome. Nobody did. You check anyway.' },
   { text: 'You realise you have stopped noticing the smell of the dome. You decide that is a good sign.', from: 25 },
   { text: 'Brightwell emails a newsletter. This month\'s surveyor of the month is listed as "missing".' },
+  // Added from newFrom on.
+  { fresh: true, text: 'You teach yourself to juggle with three tins of beans. You can do two.' },
+  { fresh: true, text: 'You write a postcard home and realise there is no post. You put it on the shelf with the others.', from: 40 },
+  { fresh: true, text: 'You find a sock you lost on the first day. It is in the kettle. You do not know how.' },
+  { fresh: true, text: 'PIP sends a quiz: "Which planet are you?" You get your own planet. You are oddly pleased.' },
+  { fresh: true, text: 'You rearrange the furniture in the dome. There are only two pieces, but it feels like a new place.' },
+  { fresh: true, text: 'You spend a day doing absolutely nothing, on purpose, and it is wonderful.' },
+  { fresh: true, text: 'You find a typo in the SunnyDome™ manual and write to Brightwell about it. They reply: "Noted."' },
+  { fresh: true, text: 'You realise you have started narrating your day out loud, like a nature documentary.', from: 60 },
+  { fresh: true, text: 'You hold a small ceremony for the last of the good biscuits.', from: 100 },
+  { fresh: true, text: 'You draw a portrait of yourself from memory. It is not a good likeness, but it is a good drawing.' },
 ];
 // Generic lines say nothing about the planet, so a diary carries only a few of them.
 export const MAX_GENERIC = 2;
@@ -214,7 +237,7 @@ export function evaluateFate(fragments, tags, rng, ctx = {}, opts = {}) {
   const t = allTags(tags, frs);
   const outcome = decide(frs, t, rng, ctx, opts);
   if (bonds.length) outcome.explain.bonds = bonds;
-  outcome.log = buildLog(frs, t, outcome, rng.fork('log'), ctx, opts.twistId, opts.hiddenIds || []);
+  outcome.log = buildLog(frs, t, outcome, rng.fork('log'), ctx, opts.twistId, opts.hiddenIds || [], !!opts.legacy);
   delete outcome.endText;
   delete outcome.endFragment;
   delete outcome.endAlly;
@@ -298,11 +321,11 @@ function decide(fragments, tags, rng, ctx, { harshRisk = 0, twistId = null, hidd
 // The most entries a diary holds, landing and last day included.
 const MAX_ENTRIES = 9;
 
-function buildLog(fragments, tags, outcome, rng, ctx, twistId, hiddenIds) {
+function buildLog(fragments, tags, outcome, rng, ctx, twistId, hiddenIds, legacy = false) {
   const fill = (text, f) => fillTemplate(text, rng, ctx, f || {});
   const end = outcome.day;
   const used = new Set([1, end]);
-  const entries = [{ day: 1, text: fill(pickArrival(tags, fragments.slice(0, 2).flatMap(f => f.tags || []), rng.fork('arrival'))), tone: 'calm' }];
+  const entries = [{ day: 1, text: fill(pickArrival(tags, fragments.slice(0, 2).flatMap(f => f.tags || []), rng.fork('arrival'), legacy)), tone: 'calm' }];
   // The latest day anything but the end may use. On a fatal year it drops to the day
   // before the killer's first warning, so the diary runs calm, then dangerous, then dead,
   // and the killer's warnings run unbroken to the end.
@@ -330,12 +353,17 @@ function buildLog(fragments, tags, outcome, rng, ctx, twistId, hiddenIds) {
   // the last line is a survival ("you never trusted a door..."), its threat shows up too.
   const cause = fragments.find(f => f.id === outcome.causeId) || outcome.endFragment || null;
   const omenDays = [];
+  // From newFrom on, a killer's warnings come in the last weeks before it strikes, and a
+  // danger you live through leaves room after its last warning for how you got through it.
+  const resolves = !legacy && outcome.survived && cause && cause.escape && !outcome.endAlly;
   if (cause && cause.omens) {
     const k = cause.omens.length;
-    const lo = Math.max(2, Math.min(windowOf(cause)[0], Math.floor(end * 0.4)));
+    let lo = Math.max(2, Math.min(windowOf(cause)[0], Math.floor(end * 0.4)));
+    const top = resolves ? end - 25 : end;
+    if (!legacy) lo = Math.max(lo, top - 15 - 15 * k);
     let prev = lo - 1;
     cause.omens.forEach((o, i) => {
-      const want = Math.round(lo + ((end - lo) * (i + 1)) / (k + 1)) + rng.int(-2, 2);
+      const want = Math.round(lo + ((top - lo) * (i + 1)) / (k + 1)) + rng.int(-2, 2);
       const day = claim(want, prev + 1, end - 1);
       if (day != null && add(day, fill(o, cause), 'omen') != null) { prev = day; omenDays.push(day); }
     });
@@ -346,10 +374,16 @@ function buildLog(fragments, tags, outcome, rng, ctx, twistId, hiddenIds) {
     const last = omenDays[omenDays.length - 1], first = omenDays.length > 1 ? omenDays[0] : Math.max(2, Math.floor(last / 2));
     add(claim(Math.round((first + last) / 2), first + 1 - (omenDays.length > 1 ? 0 : 1), last - 1), fill(worse.line, cause), 'worse');
   }
+  if (resolves && omenDays.length) {
+    const last = omenDays[omenDays.length - 1];
+    add(claim(last + rng.int(3, 12), last + 1, end - 1), fill(cause.escape, cause), 'close');
+  }
   if (!outcome.survived && omenDays.length) limit = omenDays[0] - 1;
-  // The twist's line always makes the diary, so the budget keeps a slot for it.
-  const twistFrag = fragments.find(f => f.id === twistId && f.log && f !== cause);
-  const room = n => entries.length + n + 1 + (twistFrag ? 1 : 0) <= MAX_ENTRIES;
+  // The twist's line always makes the diary, so the budget keeps a slot for it. A twist
+  // that saves you and gives no warnings still gets its line, from newFrom on.
+  const twistFrag = fragments.find(f => f.id === twistId && f.log && (f !== cause || (!legacy && !f.omens)));
+  const maxEntries = legacy ? MAX_ENTRIES : MAX_ENTRIES + 1;
+  const room = n => entries.length + n + 1 + (twistFrag ? 1 : 0) <= maxEntries;
 
   const offCard = [twistId, ...hiddenIds];
   const firstOmen = omenDays.length ? omenDays[0] : end;
@@ -399,7 +433,9 @@ function buildLog(fragments, tags, outcome, rng, ctx, twistId, hiddenIds) {
     ...(rescued.size ? [] : others.filter(f => allyFor(f)).slice(0, 1)),
   ];
   const drawn = rng.shuffle(others);
-  const plots = [...new Set([...firsts, ...drawn])].slice(0, Math.max(2, firsts.length));
+  // From newFrom on, a fatal year tells one other danger at most, so threads do not compete.
+  const plotCap = !legacy && !outcome.survived ? 1 : 2;
+  const plots = [...new Set([...firsts, ...drawn])].slice(0, Math.max(plotCap, firsts.length));
   let scarred = false;
   for (const f of plots) {
     if (!room(2)) break;
@@ -435,9 +471,17 @@ function buildLog(fragments, tags, outcome, rng, ctx, twistId, hiddenIds) {
     } else if (scar) scarred = add(endDay, fill(f.aftermath, f), 'scar') != null;
     else add(endDay, fill(f.escape, f), 'close');
   }
+  // An old injury catches up with you: the killer's `hurt` line, between its warnings.
+  if (!legacy && scarred && cause && cause.hurt && omenDays.length > 1 && !outcome.survived) {
+    const keep = limit;
+    limit = end - 1;
+    const first = omenDays[0], last = omenDays[omenDays.length - 1];
+    add(claim(Math.round((first + last) / 2) + 2, first + 1, last - 1), fill(cause.hurt, cause), 'worse');
+    limit = keep;
+  }
 
   // Quiet days: things this planet is like, then generic filler.
-  const target = Math.min(7, Math.max(4, Math.round(end / 50) + 3));
+  const target = Math.min(legacy ? 7 : 9, Math.max(4, Math.round(end / 50) + 3));
 
   // A story: one harmless fragment's beats, in order, spread through the year. Beats use
   // the quiet days the diary has room for (after the twist's line); with room for fewer
@@ -448,7 +492,7 @@ function buildLog(fragments, tags, outcome, rng, ctx, twistId, hiddenIds) {
   const teller = tellers.includes(fragments[0]) ? fragments[0] : tellers.length ? rng.fork('story').pick(tellers) : null;
   // Facts kept off the pick card come out as discoveries, ahead of quiet days.
   const hidden = fragments.filter(f => hiddenIds.includes(f.id) && f.log && f !== teller);
-  const spare = Math.max(0, Math.min(target, MAX_ENTRIES) - entries.length - 1 - (twistFrag && twistFrag !== teller ? 1 : 0));
+  const spare = Math.max(0, Math.min(target, maxEntries) - entries.length - 1 - (twistFrag && twistFrag !== teller ? 1 : 0));
   const found = hidden.slice(0, spare);
   const roomLeft = spare - found.length;
   // An either-way creature's thread is the planet's story, so it takes the story's place.
@@ -462,7 +506,9 @@ function buildLog(fragments, tags, outcome, rng, ctx, twistId, hiddenIds) {
     const k = Math.min(body.length, roomLeft);
     const beats = k < body.length ? [...body.slice(0, k - 1), body[body.length - 1]] : body;
     // A story opens in the first fortnight and spreads its beats over the time it has.
-    const first = srng.int(3, 12), span = Math.max(first, Math.round(Math.min(limit, end - 1) * 0.85));
+    // From newFrom on, a story is told before the danger closing the year starts its warnings.
+    const storyEnd = legacy || !omenDays.length ? Math.min(limit, end - 1) : Math.min(limit, omenDays[0] - 3);
+    const first = srng.int(3, 12), span = Math.max(first, Math.round(storyEnd * 0.85));
     let prev = 1;
     for (let i = 0; i < k; i++) {
       const want = (k === 1 ? first : Math.round(first + ((span - first) * i) / (k - 1))) + (i ? srng.int(-3, 3) : 0);
@@ -475,11 +521,26 @@ function buildLog(fragments, tags, outcome, rng, ctx, twistId, hiddenIds) {
 
   // The twist is hidden until you land, so its line always makes the diary (unless its story already told it).
   const twist = twistFrag && twistFrag !== story ? twistFrag : null;
-  if (twist) add(claim(rng.int(2, Math.max(2, Math.round(end * 0.6))), 2, end - 1), fill(twist.log, twist), 'twist');
+  // A `late` twist (a reveal about the year so far) waits until the diary has a past.
+  const lateDay = twist && twist.late && !legacy ? claim(rng.int(Math.round(end * 0.55), end - 1), Math.round(end * 0.5), end - 1) : null;
+  if (lateDay != null) add(lateDay, fill(twist.log, twist), 'twist');
+  else if (twist) add(claim(rng.int(2, Math.max(2, Math.round(end * 0.6))), 2, end - 1), fill(twist.log, twist), 'twist');
   // The diary gets going in the first weeks: if nothing has happened by day 21, the next
   // discovery or quiet day lands in the first fortnight.
   const early = () => !entries.some(e => e.day >= 2 && e.day <= 21);
-  const quietDay = () => early() ? claim(rng.int(2, 14), 2, 21) ?? claim(rng.int(2, limit), 2, end - 1) : claim(rng.int(2, limit), 2, end - 1);
+  // From newFrom on, a quiet day goes in the middle of the longest stretch with nothing in it.
+  const gap = () => {
+    const days = [...new Set(entries.map(e => e.day))].filter(d => d <= limit).concat(limit + 1).sort((a, b) => a - b);
+    let best = null;
+    for (let i = 1; i < days.length; i++) if (days[i] - days[i - 1] > 1 && (!best || days[i] - days[i - 1] > best[1] - best[0])) best = [days[i - 1], days[i]];
+    return best;
+  };
+  const gapDay = () => {
+    const g = gap();
+    return g ? claim(Math.round((g[0] + g[1]) / 2) + rng.int(-4, 4), g[0] + 1, g[1] - 1) : null;
+  };
+  const quietDay = () => early() ? claim(rng.int(2, 14), 2, 21) ?? claim(rng.int(2, limit), 2, end - 1)
+    : !legacy ? gapDay() ?? claim(rng.int(2, limit), 2, end - 1) : claim(rng.int(2, limit), 2, end - 1);
   for (const f of found) {
     const day = add(quietDay(), fill(f.log, f), 'found');
     if (day != null) entries[entries.length - 1].id = f.id;
@@ -491,13 +552,29 @@ function buildLog(fragments, tags, outcome, rng, ctx, twistId, hiddenIds) {
     if (day == null) break;
     add(day, calm.shift(), 'calm');
   }
-  const fits = g => !(g.excludes || []).some(t => tags.includes(t));
+  const fits = g => !(g.excludes || []).some(t => tags.includes(t)) && !(legacy && g.fresh) && (!g.requiresAny || g.requiresAny.some(t => tags.includes(t)));
   let generic = 0;
   for (const g of rng.shuffle(GENERIC_LOG.filter(fits))) {
     if (entries.length + 1 >= target || !room(1) || generic >= MAX_GENERIC) break;
     const lo = g.from || 2, hi = g.by || end - 1;
     if (lo > limit) continue;
-    if (add(claim(rng.int(lo, Math.min(hi, limit)), lo, hi), fill(g.text), 'calm') != null) generic++;
+    const g2 = !legacy && gap();
+    const want = !legacy && early() && lo <= 14 ? rng.int(lo, 14) : g2 ? Math.round((g2[0] + g2[1]) / 2) : rng.int(lo, Math.min(hi, limit));
+    if (add(claim(want, lo, hi), fill(g.text), 'calm') != null) generic++;
+  }
+
+  // From newFrom on, no long stretch goes by with nothing in it: whatever quiet lines are
+  // left fill any gap of more than ten weeks, a line or two over the usual length if need be.
+  if (!legacy) {
+    const unused = GENERIC_LOG.filter(g => fits(g) && !g.from && !g.by && !seen.has(norm(g.text)));
+    const spareLines = [...calm, ...rng.shuffle(unused).slice(0, Math.max(0, MAX_GENERIC - generic)).map(g => fill(g.text))];
+    for (let n = 0; n < 3 && spareLines.length; n++) {
+      const g = gap();
+      if (!g || g[1] - g[0] <= 70 || entries.length + 1 >= maxEntries + 1) break;
+      const [lo, hi] = early() ? [2, 21] : [g[0] + 1, g[1] - 1];
+      let placed = false;
+      while (spareLines.length && !placed) placed = add(claim(early() ? rng.int(2, 14) : Math.round((g[0] + g[1]) / 2) + rng.int(-5, 5), lo, hi), spareLines.shift(), 'calm') != null;
+    }
   }
 
   const last = { day: end, text: cap(outcome.endText), tone: outcome.survived ? 'alive' : 'dead' };

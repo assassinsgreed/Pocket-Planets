@@ -1,5 +1,5 @@
 import { test, assert, assertEq } from './harness.js';
-import { generatePlanet, generateDay, dayModifier } from '../js/generator.js';
+import { generatePlanet, generateDay, dayModifier, isLegacy } from '../js/generator.js';
 import { evaluateFate, assessFate, GENERIC_LOG, MAX_GENERIC } from '../js/fate.js';
 import { fillTemplate } from '../js/text.js';
 import { resolveLoreUnlocks } from '../js/lore.js';
@@ -214,14 +214,18 @@ test('fate: generated diaries show at most one story and stay short', () => {
     const st = storyEntries(p.fate);
     const owners = new Set(st.map(e => p.fragments.find(id => (fragById.get(id).story || []).some(b => e.text.startsWith(b.split('{')[0])))));
     assert(owners.size <= 1, `${p.key}: stories from ${[...owners]}`);
-    // 9 is the longest diary before stories existed (arrival, omens, close calls, quiet days, end).
-    assert(p.fate.log.length <= 9, `${p.key}: ${p.fate.log.length} entries`);
+    // 9 is the longest diary before stories existed (arrival, omens, close calls, quiet days,
+    // end). From newFrom on a diary may run to 11, so no long stretch of the year goes untold.
+    const most = isLegacy(p.key) ? 9 : 11;
+    assert(p.fate.log.length <= most, `${p.key}: ${p.fate.log.length} entries`);
   }
 });
 test('fate: story beats count toward the quiet-day target', () => {
   for (let s = 1; s <= 40; s++) {
-    const f = evaluateFate([storyFrag('s'), { id: 'w', log: 'W' }, { id: 'x', log: 'X' }, { id: 'y', log: 'Y' }], [], createRng(s));
-    assert(f.log.length <= 7, `seed ${s}: ${f.log.length} entries`);
+    const frags = () => [storyFrag('s'), { id: 'w', log: 'W' }, { id: 'x', log: 'X' }, { id: 'y', log: 'Y' }];
+    const old = evaluateFate(frags(), [], createRng(s), {}, { legacy: true }), now = evaluateFate(frags(), [], createRng(s));
+    assert(old.log.length <= 7, `seed ${s}: ${old.log.length} entries before newFrom`);
+    assert(now.log.length <= 9, `seed ${s}: ${now.log.length} entries`);
   }
 });
 
@@ -672,7 +676,7 @@ test('fillTemplate fills {stars} from the context', () => {
 // Daily modifiers
 test('modifiers are well formed', () => {
   const mods = CONTENT.modifiers;
-  assert(mods.length >= 10 && mods.length <= 14, `${mods.length} modifiers`);
+  assert(mods.length >= 10 && mods.length <= 18, `${mods.length} modifiers`);
   assertEq(new Set(mods.map(m => m.id)).size, mods.length, 'duplicate ids');
   for (const m of mods) {
     assert(m.title && m.title.length <= 24, `${m.id}: title`);

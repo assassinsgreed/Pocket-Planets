@@ -58,7 +58,7 @@ export const QUIRKS = [
   { id: 'q-driftfolk-cache', tags: ['food', 'water'], lore: '#driftfolk', weight: 0.5, excludes: ['bottomless'],
     text: 'A buried Driftfolk cache: food, water, and a note saying "Not the jam."',
     log: 'You dig up a buried Driftfolk cache: food, water, and a note saying "Not the jam." You do not take the jam.' },
-  { id: 'q-other-colonist', tags: ['allies'], weight: 0.6,
+  { id: 'q-other-colonist', anywhere: true, tags: ['allies'], weight: 0.6,
     text: 'One other surveyor: a cheerful botanist, alone {n} years, talks very fast.',
     log: 'You are not alone: a botanist who has lived here for years comes over for dinner and talks for six hours straight.', n: [3, 14],
     meet: "The botanist drops by with cuttings and six hours of news. You learn the name of every plant within a mile.",

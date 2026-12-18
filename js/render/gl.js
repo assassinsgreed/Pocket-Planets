@@ -3,6 +3,7 @@
 // lighting with a hard-ish terminator, and ordered dithering to a reduced palette.
 import { bodyScale, buildTextures, hex } from './texture.js';
 import { propModels, propColor, propOutline, hasProps, isSplit, crackNormal, SPLIT_GAP } from './features.js';
+import { hasShape, shapeModel, shapePose } from './shapes.js';
 
 const VS = `
 attribute vec3 aPos;
@@ -68,8 +69,13 @@ void main() {
     col = uColor * lit;
   } else if (uMode < 5.5) {              // prop outlines: unlit
     col = uColor;
-  } else {                               // props: day side by position, facets by face normal
+  } else if (uMode < 6.5) {              // props: day side by position, facets by face normal
     col = uColor * lit * (0.45 + 0.55 * clamp(vFace * 0.5 + 0.5, 0.0, 1.0));
+  } else {                               // shapes: lit by the face toward you, either side
+    float face = gl_FrontFacing ? vFace : -vFace;
+    float fl = clamp(smoothstep(-0.3, 0.4, face) * 0.85 + 0.15, 0.0, 1.0);
+    if (uMode < 7.5) { vec4 t = texture2D(uTex, uv); col = t.rgb * max(fl, t.a * 1.1); }
+    else col = uColor * fl;
   }
   // ordered dither + colour quantisation
   float d = bayer4(gl_FragCoord.xy) - 0.5;
@@ -128,6 +134,8 @@ function ringMesh(seg, inner, outer) {
   return { pos: new Float32Array(pos), uv: new Float32Array(uv), idx: new Uint16Array(idx) };
 }
 
+// Shapes reach SHAPE_EXTENT (1.15) where a sphere reaches 1, so they are drawn a little smaller.
+const SHAPE_SCALE = 0.92;
 const LIGHT = (() => { const v = [-0.62, 0.38, 0.68]; const l = Math.hypot(...v); return v.map(x => x / l); })();
 // Tidally locked worlds are lit from the side, like a half moon, with their day side (u = 0)
 // turned to the light and no spin: day, twilight band and night are all in view.
@@ -162,7 +170,7 @@ export function createGLRenderer(size = 128) {
   const MOON = upload(sphereMesh(7, 5));
   const RING = upload(ringMesh(28, 1.35, 2.05));
   // Prop triangles change every frame: positions and face normals, refilled per draw.
-  const PROP = { pos: gl.createBuffer(), nrm: gl.createBuffer() };
+  const PROP = { pos: gl.createBuffer(), nrm: gl.createBuffer(), uv: gl.createBuffer() };
 
   const bind = b => {
     gl.bindBuffer(gl.ARRAY_BUFFER, b.pos); gl.enableVertexAttribArray(aPos); gl.vertexAttribPointer(aPos, 3, gl.FLOAT, false, 0, 0);
@@ -182,6 +190,24 @@ export function createGLRenderer(size = 128) {
     gl.bindBuffer(gl.ARRAY_BUFFER, PROP.nrm); gl.bufferData(gl.ARRAY_BUFFER, nrm, gl.DYNAMIC_DRAW);
     gl.enableVertexAttribArray(aNrm); gl.vertexAttribPointer(aNrm, 3, gl.FLOAT, false, 0, 0);
     gl.disableVertexAttribArray(aUv);
+    gl.drawArrays(gl.TRIANGLES, 0, tris.length * 3);
+  };
+  // Draws a shape's textured { a, b, c, n, uv } triangles.
+  const drawTexTris = tris => {
+    const uv = new Float32Array(tris.length * 6);
+    tris.forEach((tr, i) => { uv.set(tr.uv[0], i * 6); uv.set(tr.uv[1], i * 6 + 2); uv.set(tr.uv[2], i * 6 + 4); });
+    gl.bindBuffer(gl.ARRAY_BUFFER, PROP.uv); gl.bufferData(gl.ARRAY_BUFFER, uv, gl.DYNAMIC_DRAW);
+    const pos = new Float32Array(tris.length * 9), nrm = new Float32Array(tris.length * 9);
+    tris.forEach(({ a, b, c, n }, i) => {
+      pos.set(a, i * 9); pos.set(b, i * 9 + 3); pos.set(c, i * 9 + 6);
+      nrm.set(n, i * 9); nrm.set(n, i * 9 + 3); nrm.set(n, i * 9 + 6);
+    });
+    gl.bindBuffer(gl.ARRAY_BUFFER, PROP.pos); gl.bufferData(gl.ARRAY_BUFFER, pos, gl.DYNAMIC_DRAW);
+    gl.enableVertexAttribArray(aPos); gl.vertexAttribPointer(aPos, 3, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, PROP.nrm); gl.bufferData(gl.ARRAY_BUFFER, nrm, gl.DYNAMIC_DRAW);
+    gl.enableVertexAttribArray(aNrm); gl.vertexAttribPointer(aNrm, 3, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, PROP.uv);
+    gl.enableVertexAttribArray(aUv); gl.vertexAttribPointer(aUv, 2, gl.FLOAT, false, 0, 0);
     gl.drawArrays(gl.TRIANGLES, 0, tris.length * 3);
   };
   const makeTex = img => {
@@ -220,6 +246,7 @@ export function createGLRenderer(size = 128) {
       propColor: propColor(v),
       propOutline: propOutline(v),
       split: isSplit(v, revealed) ? crackNormal(v) : null,
+      shape: hasShape(v),
     };
     cache.set(ck, p);
     if (cache.size > 40) { const first = cache.keys().next().value; const old = cache.get(first); gl.deleteTexture(old.surface); if (old.clouds) gl.deleteTexture(old.clouds); cache.delete(first); }
@@ -244,7 +271,7 @@ export function createGLRenderer(size = 128) {
     gl.activeTexture(gl.TEXTURE0);
     gl.uniform1i(U.tex, 0);
 
-    const sysScale = Math.min(p.rings ? 0.68 : p.moons ? 0.82 : 0.95, p.props || p.split ? 0.85 : 1);
+    const sysScale = p.shape ? SHAPE_SCALE : Math.min(p.rings ? 0.68 : p.moons ? 0.82 : 0.95, p.props || p.split ? 0.85 : 1);
     const tiltM = m4.mul(m4.rotZ(p.tilt), m4.rotX(0.18));
     const spinA = p.phase + t * p.spin;
     // Planet space: everything that turns with the surface (props, a split's halves).
@@ -264,6 +291,27 @@ export function createGLRenderer(size = 128) {
       }
       gl.uniform4f(U.clip, 0, 0, 0, 0);
     };
+
+    // An abstract world: its own triangles, seen from either side, and nothing else.
+    if (p.shape) {
+      gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.depthMask(true);
+      const m = shapeModel(planet.visual, t);
+      // The same pose the software renderer uses (some shapes rock rather than spin).
+      const pose = shapePose(planet.visual, t);
+      setModel(m4.mul(m4.scale(sysScale), m4.mul(m4.mul(m4.rotZ(pose.tilt), m4.rotX(0.18)), m4.mul(m4.rotY(pose.spin), m4.scale(p.body)))));
+      gl.bindTexture(gl.TEXTURE_2D, p.surface);
+      gl.uniform1f(U.mode, 7);
+      drawTexTris(m.tex);
+      const groups = new Map();
+      for (const tr of m.flat) { const k = `${tr.color}|${tr.glow ? 1 : 0}`; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(tr); }
+      for (const tris of groups.values()) {
+        gl.uniform1f(U.mode, tris[0].glow ? 5 : 8);
+        gl.uniform3fv(U.color, tris[0].color);
+        drawTris(tris);
+      }
+      gl.enable(gl.CULL_FACE);
+      return canvas;
+    }
 
     // planet (no back-face culling when split, so the inside of each half shows)
     gl.disable(gl.BLEND); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); gl.depthMask(true);

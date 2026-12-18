@@ -54,13 +54,17 @@ const pollLoader = day => () => {
   if (debugPoll === 'loading') return new Promise(() => {});
   return new Promise(r => setTimeout(() => r([491, 144, 362, 207]), 400));
 };
-// ?debugRare=<id> (or 1 for the first) puts that rare world in slot I of every round.
+// ?debugRare=<id> (or 1 for the first) puts that rare world in slot I of every round;
+// ?debugAbstract=<world id> (or 1 for the first) does the same for an abstract world.
 const debugRareId = isLocal && params.get('debugRare') ? (CONTENT.rares.find(r => r.id === params.get('debugRare')) || CONTENT.rares[0]).id : null;
+const abstractWorlds = CONTENT.worlds.filter(w => (w.tags || []).includes('abstract'));
+const debugAbstractId = isLocal && params.get('debugAbstract') ? (abstractWorlds.find(w => w.id === params.get('debugAbstract')) || abstractWorlds[0]).id : null;
 const withDebugMod = round => {
   const opts = {};
   if (debugMod) opts.modifier = debugMod === 'none' ? null : debugMod;
   if (debugRareId) opts.rare = { id: debugRareId, slot: 0 };
-  if (debugMod || debugRareId) round.planets = generateDay(round.seedKey, CONTENT, opts);
+  else if (debugAbstractId) opts.abstract = { id: debugAbstractId, slot: 0 };
+  if (debugMod || debugRareId || debugAbstractId) round.planets = generateDay(round.seedKey, CONTENT, opts);
   return round;
 };
 let daily = withDebugMod(startDaily(today, store));

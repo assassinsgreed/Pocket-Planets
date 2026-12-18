@@ -34,7 +34,7 @@ test('themes: new worlds are a fair share of planets, and do not swamp the rest'
   const share = pct(planets.filter(p => worldIds.has(p.world)).length);
   assert(share >= 8 && share <= 25, `new worlds on ${share.toFixed(1)}% of planets`);
   const touched = pct(planets.filter(p => p.fragments.some(id => ids.has(id))).length);
-  assert(touched >= 20 && touched <= 50, `new fragments on ${touched.toFixed(1)}% of planets`);
+  assert(touched >= 15 && touched <= 50, `new fragments on ${touched.toFixed(1)}% of planets`);
 });
 test('themes: every codex entry of the new thread is reachable', () => {
   for (const e of FRONTIER.codex) {

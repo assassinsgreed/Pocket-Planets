@@ -15,8 +15,13 @@ import { STRANGE } from './packs/strange.js';
 import { GENERAL } from './packs/general.js';
 import { FRONTIER } from './packs/frontier.js';
 import { BONDS } from './packs/bonds.js';
+import { ABSTRACT } from './packs/abstract.js';
+import { ODDITIES } from './packs/oddities.js';
 
-const PACKS = [HOT, WET, STRANGE, GENERAL, FRONTIER, BONDS];
+// Packs added after launch: every fragment in them is `fresh`, so rounds dated before
+// `newFrom` never see them (see roundContent in js/generator.js).
+const freshPack = p => Object.fromEntries(Object.entries(p).map(([k, v]) => [k, Array.isArray(v) ? v.map(f => ({ ...f, fresh: true })) : v]));
+const PACKS = [HOT, WET, STRANGE, GENERAL, FRONTIER, BONDS, freshPack(ABSTRACT), freshPack(ODDITIES)];
 const merge = (base, key) => [...base, ...PACKS.flatMap(p => p[key] || [])];
 
 export const CONTENT = {
@@ -46,4 +51,10 @@ export const CONTENT = {
   rares: RARES,
   rareChance: 0.02,
   rareFrom: '2026-12-18',
+  // Content marked `fresh` (abstract worlds, the variety pass), alternative diary lines and
+  // abstract worlds start on this date; earlier rounds generate exactly as they did before.
+  // Move it to the deploy date when shipping, as with rareFrom.
+  newFrom: '2026-12-19',
+  // The chance each planet (not the rare one) is an abstract world, from newFrom on.
+  abstractChance: 0.1,
 };

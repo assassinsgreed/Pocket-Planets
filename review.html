@@ -80,7 +80,7 @@ footer{max-width:1240px;margin:auto;padding:0 max(4vw,16px) 60px;color:var(--dim
   </div>
 </header>
 <div class="band intro">
-  <p>Planets from the live generator and renderer. Add <code>?picks=seed~slot,seed~slot</code> to review others, or <code>?rares=1</code> for the twelve rare worlds. Each shows what a player sees before picking, then the year that follows. Vote, rate what worked, and say why. Your notes save in this browser as you go.</p>
+  <p>Planets from the live generator and renderer. Add <code>?picks=seed~slot,seed~slot</code> to review others, <code>?rares=1</code> for the twelve rare worlds, or <code>?abstract=1</code> for the ten abstract worlds (each twice: a year lived, a year died). Each shows what a player sees before picking, then the year that follows. Vote, rate what worked, and say why. Your notes save in this browser as you go.</p>
   <div id="err"></div>
 </div>
 <main id="list"></main>
@@ -101,7 +101,7 @@ const { generateDay } = await import('./js/generator.js');
 const { mountPlanet } = await import('./js/render/views.js');
 const { CONTENT } = await import('./js/content/index.js');
 
-const KIND = { world: 'World', sky: 'Sky', quirk: 'Quirk', life: 'Life', twist: 'Twist', found: 'Found' };
+const KIND = { world: 'World', sky: 'Sky', quirk: 'Quirk', life: 'Life', clue: 'Sign', twist: 'Twist', found: 'Found' };
 const ASPECTS = [['look', 'How it looks'], ['name', 'Name'], ['facts', 'Facts fit together'], ['interest', 'Interesting to pick'], ['fate', 'Fate feels fair'], ['diary', 'Diary is fun to read']];
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const docId = p => p.key.replace(/[^a-z0-9]+/gi, '-');
@@ -117,7 +117,18 @@ const rareYear = (r, i) => {
   }
   return generateDay(`rare-review:${r.id}:0`, CONTENT, { rare: { id: r.id, slot: 0 } })[0];
 };
-const planets = q.get('rares') ? CONTENT.rares.map(rareYear) : PICKS.map(([seed, slot]) => generateDay(seed)[slot]);
+// ?abstract=1: every abstract world twice, a year lived and a year died, so both get read.
+const abstractYear = (w, lived) => {
+  for (let n = 0; n < 80; n++) {
+    const p = generateDay(`abstract-review-2:${w.id}:${n}`, CONTENT, { abstract: { id: w.id, slot: 0 }, modifier: null })[0];
+    if (p.fate.survived === lived) return p;
+  }
+  return generateDay(`abstract-review-2:${w.id}:0`, CONTENT, { abstract: { id: w.id, slot: 0 }, modifier: null })[0];
+};
+const ABSTRACT = CONTENT.worlds.filter(w => (w.tags || []).includes('abstract'));
+const planets = q.get('rares') ? CONTENT.rares.map(rareYear)
+  : q.get('abstract') ? ABSTRACT.flatMap(w => [abstractYear(w, true), abstractYear(w, false)])
+  : PICKS.map(([seed, slot]) => generateDay(seed)[slot]);
 const fb = {};
 for (const p of planets) fb[docId(p)] = { planet: p.key, name: p.name, verdict: '', aspects: {}, note: '' };
 
@@ -140,6 +151,7 @@ document.getElementById('list').innerHTML = planets.map((p, i) => {
     <div class="verdict ${p.fate.survived ? 'alive' : 'dead'}">${p.fate.survived ? 'Survived' : 'Died'}<small>${esc(p.fate.line)}</small></div>
     ${p.lines.some(l => l.kind === 'twist' || l.hidden) ? `<ul class="facts">${p.lines.filter(l => l.kind === 'twist' || l.hidden).map(l => `<li class="twist"><span class="kind">${l.hidden ? 'Found' : 'Twist'}</span><span>${esc(l.text)}</span></li>`).join('')}</ul>` : ''}
     <ol class="log">${p.fate.log.map(e => `<li class="${esc(e.tone)}"><span class="day">Day ${e.day}</span><span>${esc(e.text)}</span></li>`).join('')}</ol>
+    ${p.visual.shape ? `<p class="stats">Album thumbnail (fallback renderer): <canvas class="thumb" data-thumb="${i}" width="64" height="64" style="width:96px;height:96px;image-rendering:pixelated;vertical-align:middle"></canvas></p>` : ''}
     <details class="hood"><summary>Under the hood</summary>
       <p>Seed <code>${esc(p.key)}</code> · pattern <code>${esc(p.visual.pattern || '-')}</code> · lore <code>${esc(p.loreIds.join(', ') || 'none')}</code></p>
       <p>Fragments <code>${esc(p.fragments.join(', '))}</code></p>
@@ -165,6 +177,8 @@ document.getElementById('list').innerHTML = planets.map((p, i) => {
 document.getElementById('nav').innerHTML = planets.map((p, i) =>
   `<a href="#p${i + 1}" data-id="${docId(p)}"><canvas data-i="${i}"></canvas><span>${i + 1}</span><span class="tick"></span></a>`).join('');
 for (const c of document.querySelectorAll('canvas[data-i]')) mountPlanet(c, planets[+c.dataset.i]);
+const { renderSoft } = await import('./js/render/soft.js');
+for (const c of document.querySelectorAll('canvas[data-thumb]')) { const p = planets[+c.dataset.thumb]; renderSoft({ key: `thumb:${p.key}`, visual: p.visual }, 0, c.getContext('2d'), true); }
 
 // ── feedback state ──
 const statusEl = document.getElementById('status');

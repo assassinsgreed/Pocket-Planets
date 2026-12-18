@@ -100,7 +100,7 @@ hints), `js/sharecard.js` (the share PNG), `js/audio.js` (sound).
 
 ```sh
 bash scripts/test.sh          # all tests, in headless Edge/Chrome
-bash scripts/test.sh gen      # one file: core | gen | balance | state | render | game | themes | ui
+bash scripts/test.sh gen      # one file: core | gen | balance | state | render | game | themes | ui | legacy | abstract
 ```
 
 Or open `tests.html` in a browser. `scripts/shot.sh <page> <out.png> [W,H]`
@@ -116,7 +116,8 @@ then the same for modifier days, and each modifier's survival and PIP top-pick %
   - `worlds.js`, `skies.js`, `quirks.js`, `life.js`, `twists.js`: the base
     library.
   - `packs/*.js`: themed packs (volcanic, desert, ocean, forest, frozen, gas,
-    crystal, fungal, general).
+    crystal, fungal, general), plus `abstract.js` (the six shaped worlds)
+    and `oddities.js` (surreal ordinary worlds and fragments).
   - `lore.js`: Codex threads and entries, with a short lore bible at the top.
   - `rules.js`: planet-wide theme rules (for example, no aquatic life on lava
     worlds).
@@ -159,6 +160,13 @@ then the same for modifier days, and each modifier's survival and PIP top-pick %
   stay off the card and turn up in the diary as discoveries, from their `log`.
   After the pick they are listed as FOUND.
 - A world's `story` is told ahead of any other fragment's.
+- **From `newFrom` on** (older rounds keep the old rules): the killer's warnings come in
+  the last weeks before it strikes; a danger you live through, with an `escape`, shows it
+  after its last warning; a fatal year tells one other danger at most; a twist that saves
+  you gets its own line; a `late: true` twist (a reveal about the year so far) comes after
+  the middle of the year; a story is told before the closing danger's warnings; quiet days
+  go in the longest empty stretch, and any stretch over ten weeks is filled if lines are
+  left. A diary runs to 11 entries at most (9 before).
 - `{stars}` in a text is PIP's star rating on the card.
 - `fate.explain` says why, in fragment ids (the same as `lines[i].id`):
   `killedBy` (or null); `worsened: [{ danger, by }]` (a harsh danger
@@ -239,6 +247,61 @@ Trait tags (`aquatic`, `airborne`, `plants`, `ice`, `snow`, `heat`,
 keep planets coherent. Run the tests after adding content: they catch
 contradictions, unfilled `{placeholders}`, unreachable lore and balance
 drift.
+
+### New content and old rounds
+
+Records in a pack wrapped with `freshPack()` in `js/content/index.js` carry
+`fresh: true`. A round whose date is before `CONTENT.newFrom` is generated from
+a copy without them (`roundContent()` in `js/generator.js`), with no abstract
+worlds, no fresh arrival or quiet-day lines, and only the first `log` line and
+the original `story` of every fragment. So an old round never changes when
+content is added. `tests/legacy.test.js` pins hashes of old daily, endless
+and modifier rounds; if it fails, new content leaked into old rounds. Move
+`newFrom` to the release date when the content ships.
+
+A `log` may be an array (`[original, alt, alt]`) and a world may have
+`stories: [[...], ...]` besides `story`: one of each is picked per planet from
+the `variant` stream, so a world told twice reads differently.
+
+### Abstract worlds
+
+About one slot in ten (`abstractChance`, 0.1; never the rare slot) holds an
+abstract world: paper, Möbius strip, railway moons, open sky, cube, shell, ring world,
+space whale, built planet, breathing planet. The
+roll is seeded by `"<seedKey>#<slot>#abstract"` and survives rerolls. Their
+content lives in `packs/abstract.js` and every fragment there requires
+`'abstract'` plus its shape tag.
+
+**Closed rule.** On an abstract planet, a fragment joins only if it requires
+one of the abstract tags (`ABSTRACT_TAGS` in `js/generator.js`) or carries
+`anywhere: true`. Use `anywhere` for twists and quirks that make sense on any
+world, a paper one included (no lava, no seabed, no weather). Generic arrival
+and quiet-day lines are only partly closed: the sky world counts as no dry land,
+but a few generic lines about rocks and hills can still appear on a cube or paper
+world. Arrivals accept `requiresAny`, but no line uses it yet.
+
+**Shapes.** A world whose `visual.shape` is set is drawn from a mesh in
+`js/render/shapes.js` (`shapeModel(visual, t)`: textured and flat triangles in
+body space, within `SHAPE_EXTENT`) instead of a sphere. GL draws them with
+shader modes 7 (textured) and 8 (flat), double-sided; the software renderer
+rasterises them with a z-buffer. The patterns `paper`, `grid`, `puffs`,
+`quilt` and `ripples` were added for them and for the oddities. The shell, ring and whale
+rock gently rather than turn right round (`shapePose`), so they always show the side that
+reads. The breathing planet scales itself by `breath(t)` (between 0.75 and 1) inside
+`shapeModel`. A world's `visual.variants` (a list of looks) gives each planet one of them, or the
+world's own, by seed. A fragment's `visual.birds` (a colour) puts a small flock round a
+shaped world; `visual.heat` makes the cube's tiles glow. An abstract planet's nickname
+comes only from its shape's names (`names` in `packs/abstract.js`), and it always has
+one: never an alien name.
+
+Abstract dangers are weighted up (`DANGER_WEIGHT`), and a few worlds' on their own, so each
+world survives about as often as an ordinary one; `tests/abstract.test.js` holds them within
+six points. A danger's `hurt` line is said, between its warnings, when an earlier danger
+left you with a lasting cost (an aftermath): the old injury catching up with you.
+
+To look at one: `?date=<newFrom or later>&debugAbstract=w-mobius` in the game,
+or `review.html?abstract=1` for every abstract world, lived and died, with the
+diary.
 
 ## Crew poll (Firestore)
 

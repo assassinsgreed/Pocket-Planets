@@ -44,4 +44,14 @@ export const MODIFIERS = [
   { id: 'm-clearance-sale', title: 'Clearance Sale',
     text: 'Brightwell is clearing old stock. Nothing on these planets quite matches.',
     tuning: { themeBoost: 0.5 } },
+  // Added with the abstract worlds: rounds before newFrom never get it.
+  { id: 'm-abstract-week', title: 'Abstract Week', fresh: true,
+    text: "Brightwell has found some very odd lots. A third of today's worlds are not round.",
+    tuning: { abstractChance: 0.33, abstractMin: 1 } },
+  { id: 'm-cosy-week', title: 'Cosy Week', fresh: true,
+    text: 'Brightwell is featuring its cosiest worlds this week. Slippers not provided.',
+    weigh: [{ cats: ['worlds'], tags: ['furniture', 'quilt', 'velvet', 'rooms', 'wax', 'sleepy'], by: 6 }] },
+  { id: 'm-long-nights', title: 'Long Nights', fresh: true,
+    text: 'The sector is in its long-night season. Pack a torch, and then a second torch.',
+    weigh: [{ cats: ['skies', 'quirks'], tags: ['dark', 'drowsy'], by: 5 }] },
 ];

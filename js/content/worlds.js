@@ -4,7 +4,8 @@ export const WORLDS = [
   {
     id: 'w-glass-dunes', tags: ['sand', 'hot', 'desert', 'noisy'], temp: [35, 70],
     text: 'Dunes of {colour} glass that chime in a wind that never stops.',
-    log: 'The dunes play a new tune all night. You catch yourself humming it at breakfast.',
+    stories: [["A dune near the dome has started playing a tune you almost recognise.", "It is the song your gran used to whistle while she cooked. You cannot think how the dunes would know it.", "On the last night of the month, every dune plays it together, slowly, the whole way through. You sing the words you remember."]],
+    log: ['The dunes play a new tune all night. You catch yourself humming it at breakfast.', "A dune slides a little in the night and plays a long, falling note, like a sigh.", "You find a dune that only plays one note. You sit on it and hum the harmony."],
     story: [
       'The wind drops for the first time since you landed. The dunes go silent, and the silence is enormous.',
       'Three days of silence. You catch yourself tapping a spoon on a dune, just to hear it ring.',
@@ -17,7 +18,7 @@ export const WORLDS = [
     id: 'w-floorless-sea', tags: ['ocean', 'aquatic', 'bottomless'], temp: [4, 22],
     text: 'One ocean, {n} km deep, with no seabed. Sonar just keeps going.',
     omens: ['Your floating dome tilts one degree to the left. You put a marble on the floor and watch it roll.', 'One of the float pumps starts coughing up seawater. You bail with a saucepan until midnight.', 'Everything you own has slid into one corner of the dome, and so have you.'],
-    log: 'You drop a torch over the side to see how deep it goes. You watch it glow for an hour.', n: [400, 900],
+    log: ['You drop a torch over the side to see how deep it goes. You watch it glow for an hour.', "A fish the size of a bus swims under the dome, very deep, and keeps going down.", "You lower a microphone on a long cable. From far below comes a sound like a door closing."], n: [400, 900],
     danger: 'harsh', window: [40, 140], counters: ['islands', 'outpost', 'gas'],
     death: 'your floating dome developed a slow, philosophical lean, then a fast one, and sank with you in it.',
     survive: 'you never once looked straight down.',
@@ -30,7 +31,8 @@ export const WORLDS = [
   {
     id: 'w-hollow-fungal', tags: ['fungal', 'hollow', 'temperate'], temp: [12, 28],
     text: 'A soft fungal crust over a hollow core. It gives a little underfoot.',
-    log: 'You jump up and down on the crust for fun. Something far below jumps back.',
+    stories: [["A little round door has appeared in the crust near the dome, the size of a dinner plate.", "Something knocks on the little door from below, three times, politely.", "You knock back three times. The little door opens a crack and a mushroom on a long stalk pops out and waves. You wave back."]],
+    log: ['You jump up and down on the crust for fun. Something far below jumps back.', "A puff of spores rises from a crack in the crust and smells, briefly, of warm bread.", "You put your ear to the crust. Far below, something is snoring, very slowly."],
     story: [
       'You knock twice on the crust. A moment later, from very far down, two knocks come back.',
       'A patch of crust beside the dome sags overnight into a soft bowl. You sleep with your boots on.',
@@ -43,7 +45,7 @@ export const WORLDS = [
     id: 'w-coral', tags: ['reef', 'temperate'], temp: [15, 30],
     text: 'One living coral, still growing. Whatever stays still becomes part of it.',
     omens: ['You wake to find a thin pink crust over your boots. It snaps off, but it was not there last night.', 'The coral has grown around the dome door overnight. You chip your way out, and it is harder than yesterday.'],
-    log: 'You watch the reef grow a new branch in the dawn light. It sounds like ice cracking.',
+    log: ['You watch the reef grow a new branch in the dawn light. It sounds like ice cracking.', "A shoal of tiny fish lives in the coral by the door. They come out to watch you brush your teeth.", "The reef flowers overnight, a billion pink specks. By noon they are gone."],
     danger: 'harsh', window: [220, 330], counters: ['caves', 'allies'],
     death: 'the coral grew over your boots, then over the rest of you.',
     survive: 'you moved camp every week and kept one step ahead of the reef.',
@@ -57,7 +59,7 @@ export const WORLDS = [
     id: 'w-iron-tundra', tags: ['frozen', 'ice'], temp: [-95, -40],
     text: 'Humming magnetic permafrost. Compasses point at you.',
     omens: ['The heater starts making a ticking noise. It is fine. It is probably fine.', "The heater's thermostat needle has swung round to point at you, like everything else here. The dome is colder.", 'Frost forms on the inside of the dome. The heater ticks once an hour now.'],
-    log: 'You hang a spoon from a string. It swings round and points straight at your chest.',
+    log: ['You hang a spoon from a string. It swings round and points straight at your chest.', "Your cutlery creeps toward you across the table at dinner, one hum at a time.", "The aurora here is green and hums along with the ground, in tune."],
     danger: 'harsh', window: [140, 250], counters: ['warmth', 'caves'],
     death: 'the heater ran out of opinions, and you froze solid in the magnetic cold.',
     survive: 'you never once let the heater go quiet.',
@@ -71,7 +73,7 @@ export const WORLDS = [
     id: 'w-lava-lattice', tags: ['lava', 'scorching', 'heat'], temp: [60, 140],
     text: 'A black crust of hexagonal plates floating on magma, glowing like a giant hob.',
     omens: ['The ground under the dome feels warm through your boots. Warmer than yesterday.', 'The plate under the dome has tilted. Bright orange light seeps through the crack on one side.'],
-    log: 'You cook an egg on a flat rock. It is the best egg you have ever eaten.',
+    log: ['You cook an egg on a flat rock. It is the best egg you have ever eaten.', "You watch the cracks between the plates glow brighter at dusk, like a city at night.", "A plate a long way off tilts and slides under with a slow, satisfied gulp."],
     danger: 'harsh', window: [20, 110], counters: ['highlands', 'gas'],
     death: 'the plate under your dome sank into the magma, very slowly and then very quickly, with you aboard.',
     survive: 'you picked a thick plate and stayed on it.',
@@ -84,7 +86,8 @@ export const WORLDS = [
   {
     id: 'w-crystal-spires', tags: ['crystal', 'temperate'], temp: [0, 25],
     text: 'Skyscraper-tall quartz spires that ring a chord at sunrise.',
-    log: 'You sit at the foot of a spire at sunrise and feel the chord in your teeth.',
+    stories: [["A new spire is growing beside the dome, as thin as a pencil.", "The new spire is taller than you now, and it rings at sunrise with a note nobody else is singing.", "At midsummer the whole chord shifts to make room for the new note. The sunrise sounds better than ever."]],
+    log: ['You sit at the foot of a spire at sunrise and feel the chord in your teeth.', "Rain runs down the spires and they ring all through the shower, like wind chimes.", "You find a spire small enough to hug. It hums against your chest."],
     story: [
       'One spire near the dome rings flat at sunrise. The whole chord sounds wrong, and it puts you on edge all day.',
       'You climb to the flat spire and find a hairline crack running up it. It hums against your palm like a sore tooth.',
@@ -96,7 +99,8 @@ export const WORLDS = [
   {
     id: 'w-gas-reef', tags: ['gas', 'islands', 'cold', 'shifting'], temp: [-15, 20],
     text: "No surface: just spongy stone islands drifting in a gas giant's sky.",
-    log: 'Your island drifts past another one. You wave at a rock on it, from habit.',
+    stories: [["Your island has a passenger: a small, furry thing asleep in the hollow by the dome.", "The furry thing wakes, eats a whole packet of biscuits, and goes back to sleep on your coat.", "When your island drifts past a bigger one, the furry thing yawns, hops across, and waves a paw. You miss it for weeks."]],
+    log: ['Your island drifts past another one. You wave at a rock on it, from habit.', "A flock of something like birds settles on your island for the night and leaves at dawn without a sound.", "You drop a pebble off the edge of the island. It does not fall far before the wind carries it off sideways."],
     story: [
       'Your island drifts alongside a bigger one, close enough to jump. You do, twice, showing off to nobody.',
       'The islands start drifting apart while you are on the wrong one. The gap is a metre, then two.',
@@ -108,7 +112,8 @@ export const WORLDS = [
   {
     id: 'w-tidal-eye', tags: ['tidally-locked', 'temperate'], temp: [-5, 35],
     text: 'Tidally locked. Noon desert on one side, midnight ice on the other. You live between.',
-    log: 'You walk an hour toward the day side, just to feel the sun on your face.',
+    stories: [["You find a weather vane at the edge of the twilight, very old, pointing at the day side.", "Overnight the vane has swung round to point at the night. Frost comes down the band like a tide.", "By morning the vane points back to the day, and the frost retreats. You oil the vane, and it squeaks thank you."]],
+    log: ['You walk an hour toward the day side, just to feel the sun on your face.', "You stand with one hand in the sunshine and one in the dark. Both hands complain.", "A long wind blows from the hot side to the cold side all day, and carries the smell of sand into the snow."],
     story: [
       'The sun has crept a finger-width higher in the sky. The twilight band is drifting, and your dome is drifting out of it.',
       'Frost on one side of the dome, sunburn on the other. You load everything onto a sledge and drag it a kilometre toward the dark.',
@@ -120,7 +125,8 @@ export const WORLDS = [
   {
     id: 'w-moss-sphere', tags: ['forest', 'water', 'temperate', 'plants', 'drowsy'], temp: [14, 30],
     text: 'Knee-deep, warm, damp moss from pole to pole.',
-    log: 'You find a dry patch of moss and sleep outdoors. It is like sleeping on a big warm animal.',
+    stories: [["The moss around the dome has turned gold in one perfect circle.", "The circle grows a little every day. Nothing else changes, except that you sleep better inside it.", "By the end of the month the circle covers a whole field, and fireflies come and dance over it every night."]],
+    log: ['You find a dry patch of moss and sleep outdoors. It is like sleeping on a big warm animal.', "You lie face down in the moss and smell rain that has not fallen yet.", "The moss has grown up the side of the dome overnight and tucked itself round the door, like a blanket."],
     story: [
       'You lose a boot in the moss. You dig for an hour and find three other boots, none of them yours.',
       'The three boots have walked off in the night. A trail of flattened moss leads away from the dome, and back.',
@@ -132,7 +138,8 @@ export const WORLDS = [
   {
     id: 'w-salt-flat', tags: ['salt', 'hot', 'desert', 'disorienting'], temp: [25, 55],
     text: 'One perfectly flat salt plain. The horizon never gets closer.',
-    log: 'You walk toward the horizon all day. When you look back, the dome is still right there.',
+    stories: [["A mirage appears on the horizon: a little town, with a church and a bandstand.", "The mirage is there every afternoon now, a bit clearer each time. You can hear the band.", "On the last day of summer the band plays your favourite song, faint and sweet, then the town fades for good."]],
+    log: ['You walk toward the horizon all day. When you look back, the dome is still right there.', "The salt is so white at noon you have to wear two pairs of sunglasses.", "You write your name in the salt with a stick. In the morning it has crusted over, neat as a signpost."],
     story: [
       'You lay out a line of tins, one every hundred paces, to measure the horizon. It is exactly as far away as it was.',
       'In the morning your line of tins points a different way. The dome is nowhere to be seen, and everything is white.',
@@ -144,7 +151,8 @@ export const WORLDS = [
   {
     id: 'w-ink-ocean', tags: ['ocean', 'ink', 'temperate'], temp: [8, 26],
     text: 'Black, inky seas that write sentences on the beach.',
-    log: 'A wave writes something on the sand that looks a lot like your name.',
+    stories: [["The waves write half a poem on the beach, and stop mid-line.", "The next morning there is another line, and a crossed-out word. The sea is struggling.", "You write a rhyme in the sand with a stick. The sea takes it, and the next morning the poem is finished."]],
+    log: ['A wave writes something on the sand that looks a lot like your name.', "The tide goes out and leaves a full stop on the beach the size of a dinner table.", "You dip your finger in the sea and write HELLO on a rock. A wave comes up and underlines it."],
     story: [
       'The waves write the same sentence on the beach every morning: "THE TIDE IS COMING." It is a very low tide.',
       'The sentence is longer today: "THE TIDE IS COMING. MOVE THE DOME." The handwriting looks rushed.',
@@ -156,7 +164,8 @@ export const WORLDS = [
   {
     id: 'w-bone-plains', tags: ['bones', 'rock', 'temperate'], temp: [0, 30],
     text: 'Plains of white ribs from something enormous. Long dead. Probably.',
-    log: 'You camp in the shade of a rib. At night you swear you hear a slow, huge heartbeat.',
+    stories: [["Moss has begun to grow along one rib, green and soft, in the shape of a long, closed eye.", "The moss eye has eyelashes now, made of tiny white flowers.", "At dawn the flowers open all at once, and for a moment the whole plain looks awake. Then it looks peaceful again."]],
+    log: ['You camp in the shade of a rib. At night you swear you hear a slow, huge heartbeat.', "Wind blows through the ribs and they hum, low and long, like an organ in an empty church.", "You find a tooth the size of a wardrobe and use it as a table."],
     story: [
       'The slow heartbeat under the ribs is faster tonight. You lie awake counting it.',
       "A rib near the dome has shifted a hand's width overnight. You leave it a polite note.",
@@ -168,7 +177,8 @@ export const WORLDS = [
   {
     id: 'w-terraced', tags: ['tenants', 'rock', 'temperate'], temp: [5, 28], lore: '#tenants', weight: 0.6,
     text: 'Mountains cut into perfect terraces by the Former Tenants. For what?',
-    log: 'You climb fourteen terraces and find a single carved step that leads nowhere.',
+    stories: [["Someone has carved a little figure on the terrace below yours. It is holding a mug, like you.", "There are two figures now, side by side, each holding a mug.", "The two figures are sitting on a carved bench, looking out at the view. You sit on your own bench and do the same."]],
+    log: ['You climb fourteen terraces and find a single carved step that leads nowhere.', "Rain runs down the terraces in a thousand little waterfalls, all at the same speed.", "You find a carved stone hand on a terrace, palm up, with a fresh flower in it."],
     story: [
       'You plant beans on a terrace. Overnight someone, or something, weeds the row next to yours.',
       'Every terrace has been raked and weeded except yours. A row of small carved stones appears at the end of it, like a warning.',
@@ -181,7 +191,7 @@ export const WORLDS = [
     id: 'w-brightwell-estate', tags: ['brightwell', 'outpost', 'temperate'], temp: [10, 24], lore: '#brightwell', weight: 0.6,
     text: 'A half-terraformed Brightwell Estate. The lawns are green paint on grey rock.',
     omens: ['A terraformer on your street coughs and goes quiet. A sticker on it says WARRANTY: 12 MONTHS.', 'The air tastes thin and stale. Half the terraformers on the estate have stopped.'],
-    log: 'You mow the painted lawn out of habit. The mower makes a lovely noise.',
+    log: ['You mow the painted lawn out of habit. The mower makes a lovely noise.', "A sprinkler pops up out of the painted lawn and waters it with green paint.", "You find the show home: perfect furniture, a bowl of plastic fruit, and a family photo of strangers."],
     danger: 'harsh', window: [200, 320],
     death: "the terraformers' warranty expired, and you suffocated on the painted lawn.",
     survive: 'you kept the terraformers running with tape and spite.',
@@ -194,7 +204,8 @@ export const WORLDS = [
   {
     id: 'w-mirror', tags: ['mirror', 'rock', 'hot', 'slippery', 'disorienting'], temp: [20, 50],
     text: 'Ground like polished obsidian. Your reflection lags half a second behind.',
-    log: 'You wave at your reflection. It waves back, a little late, and a little reluctantly.',
+    stories: [["Your reflection starts dressing differently: a scarf, then a hat. You do not own a hat.", "Your reflection is carrying a little suitcase now. It looks as if it is going somewhere.", "One morning your reflection waves goodbye and walks off across the plain, out of step with you, smiling. A new one arrives that evening, a little shy."]],
+    log: ['You wave at your reflection. It waves back, a little late, and a little reluctantly.', "At noon the whole plain reflects the sky so perfectly that you seem to be walking on air.", "You catch your reflection smiling when you are not. It stops when it sees you looking."],
     story: [
       'Your reflection is a full second behind now. You stop doing anything sudden near the ground.',
       'You trip over a rock. Your reflection, a second later, does not.',
@@ -206,7 +217,8 @@ export const WORLDS = [
   {
     id: 'w-jelly', tags: ['organic', 'temperate'], temp: [18, 32],
     text: 'A wobbling clear gel, with rocks and old survey drones frozen inside.',
-    log: 'You spot a drone suspended deep in the gel. Its little light is still blinking.',
+    stories: [["A bubble rises through the gel near the dome, very slowly, the size of a beach ball.", "The bubble has reached halfway. Inside it is a little cloud of trapped air, and something buzzing.", "The bubble pops at the surface, and an ancient bee climbs out, cross and dusty, and flies off to find a flower."]],
+    log: ['You spot a drone suspended deep in the gel. Its little light is still blinking.', "The gel wobbles at sunset, every inch of it at once, like a pudding being carried to a table.", "You find an old boot hanging in the gel, mid-step, as if someone were walking down."],
     story: [
       'The blinking drone in the gel has risen closer to the surface. It is about the depth of a swimming pool now.',
       'The drone is close enough to read: SURVEY UNIT 9. Its light is blinking slower, and slower.',
@@ -219,7 +231,7 @@ export const WORLDS = [
     id: 'w-storm-ball', tags: ['storms', 'rock', 'cold'], temp: [-30, 5],
     text: 'Wrapped in a four-billion-year-old hurricane that never changes direction.',
     omens: ['A gust tears a panel off the outer wall and it is gone in a blink.', 'The outer wall is down to its last layer of panels. The whole dome flexes inward with every gust.'],
-    log: 'You press your ear to the wall and listen to the hurricane. It is almost restful.',
+    log: ['You press your ear to the wall and listen to the hurricane. It is almost restful.', "In the eye of a gust, for just a moment, everything is still, and you can hear a bird.", "You find the hurricane has stripped a hillside down to a smooth, pale stone, perfect for lying on."],
     danger: 'harsh', window: [30, 160], counters: ['caves', 'eye'],
     death: 'you stepped outside into the hurricane for one second, and it carried you off.',
     survive: 'you lived where the wind could not reach.',
@@ -232,7 +244,8 @@ export const WORLDS = [
   {
     id: 'w-garden', tags: ['garden', 'forest', 'water', 'food', 'temperate', 'plants'], temp: [16, 26],
     text: 'Green, temperate, fruit on every branch. Exactly like a postcard of Earth.',
-    log: 'You eat an apple straight from a tree. It tastes exactly like an apple. Too exactly.',
+    stories: [["A garden gate stands in the middle of a field, with no fence on either side.", "You walk through the gate instead of around it, just to be polite. On the other side the air smells of rain.", "You walk through it every morning after that. Nothing changes, except that it feels like coming home."]],
+    log: ['You eat an apple straight from a tree. It tastes exactly like an apple. Too exactly.', "A robin lands on your boot. It is exactly like a robin. It sings exactly like a robin.", "The roses by the dome smell exactly as roses should. You check the leaves for a label."],
     story: [
       'Every tree on the planet drops its fruit on the same afternoon, at the same moment, with one big thud.',
       'You find a seam in the grass, straight as a ruler. Under the turf there is a sheet of grey rock.',
@@ -244,7 +257,8 @@ export const WORLDS = [
   {
     id: 'w-rust-canyons', tags: ['canyons', 'rock', 'hot', 'shade'], temp: [15, 45],
     text: 'Endless rust canyons, some deep enough to have their own weather.',
-    log: 'You watch a tiny rainstorm happen at the bottom of a canyon, far below your feet.',
+    stories: [["You find steps cut into the canyon wall, worn smooth by old feet, leading down.", "The steps go down for a whole day. At the bottom, a little room is cut into the rock, with a window onto the canyon's weather.", "You sit at the window and watch a storm happen right outside, at eye level. Then you climb back up, very slowly, very pleased."]],
+    log: ['You watch a tiny rainstorm happen at the bottom of a canyon, far below your feet.', "A canyon echo takes nine seconds to come back. You fit a whole sentence into it.", "The rust at the bottom of a canyon is wet and soft, like brown snow."],
     story: [
       'The canyon below the dome fills up with its own little cloud. By evening it is raining down there, very seriously.',
       'The canyon rain does not stop for a week. The water creeps up the walls toward the rim, and your dome.',
@@ -257,7 +271,7 @@ export const WORLDS = [
     id: 'w-snowglobe', tags: ['frozen', 'ice', 'snow'], temp: [-50, -15],
     text: 'Snow falls in slow spirals here, forever, and never lands.',
     omens: ['The cold is getting in through the seams. You wear your coat to bed.', 'You can see your breath indoors now. The heater rattles and gives up for an hour at a time.'],
-    log: 'You lie in the snow that never lands and watch it spiral over you for hours.',
+    log: ['You lie in the snow that never lands and watch it spiral over you for hours.', "A single snowflake hangs in front of your nose all afternoon. You name it Derek.", "You walk through the falling snow and it parts around you like a curtain, then closes behind."],
     danger: 'harsh', window: [120, 260], counters: ['warmth', 'caves'],
     death: 'the cold was patient, and you were not. You froze in bed with your coat on.',
     survive: 'you found warmth and guarded it like treasure.',
@@ -270,7 +284,8 @@ export const WORLDS = [
   {
     id: 'w-honeycomb', tags: ['caves', 'warmth', 'hollow', 'temperate'], temp: [8, 22],
     text: 'A crust of warm, hexagonal caves, each the size of a cathedral.',
-    log: 'You explore a new cave and shout your name. It echoes back for a full minute.',
+    stories: [["You find a cave where every wall is covered in tiny painted handprints.", "Deeper in, the handprints get bigger, as if whoever made them grew up here.", "In the last cave there is one handprint, fresh and wet. You put your own beside it and leave quietly."]],
+    log: ['You explore a new cave and shout your name. It echoes back for a full minute.', "A cave drips honey-coloured water into a pool that rings like a bell.", "The walls between two caves are so thin you can see the lamp on the far side, glowing amber."],
     story: [
       'You shout into a new cave. The echo comes back a moment early.',
       'The echoes answer before you finish now. One of them says a word you were only thinking of saying.',
@@ -283,7 +298,7 @@ export const WORLDS = [
     id: 'w-volcano-field', tags: ['volcanic', 'hot', 'heat', 'ground'], temp: [30, 85],
     text: 'Ten thousand volcanoes, all smoking politely, like old men in armchairs.',
     omens: ['The nearest volcano clears its throat. Pebbles bounce on the dome roof.', 'Ash falls like grey snow all day. The nearest volcano is glowing at the top.'],
-    log: 'You name all the volcanoes you can see. It takes all afternoon.',
+    log: ['You name all the volcanoes you can see. It takes all afternoon.', "One volcano puffs out a perfect smoke ring. Another tries, and coughs.", "The ground is warm and the night air is warm, and the whole field glows faintly orange, like a fireplace."],
     danger: 'harsh', window: [50, 200], counters: ['caves', 'highlands'],
     death: 'one of the old volcanoes coughed, and buried you and the dome in ash.', survive: 'you learned which volcanoes were grumpy and kept clear.',
     escape: 'You pack up the dome and drag it two volcanoes further off. Your new neighbour only snores.',
@@ -295,7 +310,8 @@ export const WORLDS = [
   {
     id: 'w-archipelago', tags: ['ocean', 'islands', 'water', 'tropical', 'temperate'], temp: [22, 34],
     text: 'A warm shallow sea of a million islands, shaped like letters.',
-    log: 'You row to a new island shaped like a Q. Someone has drawn a smiley face on it.',
+    stories: [["The island shaped like an A has drifted next to yours, which is shaped like a T.", "An S has drifted up behind you in the night. The other islands seem to be waiting for something.", "A fourth island arrives at dawn, a little round O. Together you spell OATS, and you make porridge to celebrate."]],
+    log: ['You row to a new island shaped like a Q. Someone has drawn a smiley face on it.', "You swim from an island shaped like a B to one shaped like a D. The sea is as warm as a bath.", "A crab on the beach is carrying a little shell shaped like an exclamation mark."],
     story: [
       'From the top of your island you notice that the islands nearby spell a word: HELLO.',
       'The tide drops lower than you have ever seen it, and new islands rise out of the shallows. Now they say HELLO WHO ARE YOU.',
@@ -308,7 +324,7 @@ export const WORLDS = [
     id: 'w-glacier', tags: ['frozen', 'ice', 'snow'], temp: [-75, -25],
     text: 'One planet-sized glacier, creeping slowly toward nowhere.',
     omens: ['The cold has teeth today. Your fingers stop working after ten minutes outside.', 'Ice forms on the inside of your windows, and the heater cannot keep up.'],
-    log: 'The glacier moves a whole centimetre today. You mark it with a flag.',
+    log: ['The glacier moves a whole centimetre today. You mark it with a flag.', "You find a shell inside the ice, from a sea that dried up a million years ago.", "The glacier groans at night, low and slow, like an old house settling."],
     danger: 'harsh', window: [130, 260], counters: ['warmth', 'caves'],
     death: 'the cold crept in faster than the glacier ever moved, and you froze in your bed.', survive: 'you kept one warm room and never left it for long.',
     escape: 'You stop going out for longer than five minutes, and do your chores in short, brisk dashes. Your fingers thaw by evening.',
@@ -320,7 +336,8 @@ export const WORLDS = [
   {
     id: 'w-jungle', tags: ['forest', 'plants', 'tropical', 'hot', 'water', 'dark'], temp: [28, 45],
     text: 'A jungle so dense that sunlight takes three days to reach the floor.',
-    log: 'A ray of sunlight finally reaches the jungle floor near your dome. You sit in it.',
+    stories: [["A vine has grown over the dome door in the night, with one perfect red flower on it.", "The vine is back, thicker, every time you cut it. The flower turns to follow you round the room.", "You give up and train the vine round the doorframe. It seems delighted, and flowers all summer."]],
+    log: ['A ray of sunlight finally reaches the jungle floor near your dome. You sit in it.', "Something in the canopy drops a fruit on the dome every morning at the same time, like an alarm clock.", "You find a flower as big as a dustbin lid, smelling faintly of strawberry jam."],
     story: [
       'A beam of sunlight starts down through the canopy. By your count it will reach the floor on Thursday.',
       'Thursday comes, but the light does not. Something big has settled in the canopy right over the dome and is sitting on your sunbeam.',
@@ -332,7 +349,8 @@ export const WORLDS = [
   {
     id: 'w-swamp', tags: ['swamp', 'water', 'plants', 'tropical', 'temperate', 'slippery'], temp: [18, 36],
     text: 'One warm swamp, pole to pole. Smells of soup and old socks.',
-    log: 'You get used to the smell. You are not sure that is a good thing.',
+    stories: [["The swamp gives up an old bottle, green glass, with a curl of paper inside.", "The note says, in faded ink: \"Dear whoever. The soup smell is the best part. You will see.\"", "You realise one evening that you like the soup smell. You write a note of your own and throw the bottle back in."]],
+    log: ['You get used to the smell. You are not sure that is a good thing.', "A fat frog sits on the dome roof every evening and sings a single, very confident note.", "You find a tree growing upside down out of the swamp, roots in the air, perfectly content."],
     story: [
       'A patch of swamp near the dome starts to bubble. The smell goes from soup to stronger soup.',
       'The bubbling is right under the dome now. One corner of the floor goes soft, and the kettle tilts.',
@@ -344,7 +362,8 @@ export const WORLDS = [
   {
     id: 'w-red-desert', tags: ['desert', 'sand', 'hot', 'ground'], temp: [20, 60],
     text: 'Red dust, red rocks, red sky. You will be the only blue thing here.',
-    log: 'You find a pebble that is slightly less red than the others. You keep it on your shelf.',
+    stories: [["A single green shoot has come up through the red dust by the door.", "You water it with your tea leftovers. It grows a leaf, then another.", "By the end of the month it has a tiny blue flower. You and the flower are the only blue things here, and that seems right."]],
+    log: ['You find a pebble that is slightly less red than the others. You keep it on your shelf.', "At sunset the red sky turns purple for exactly one minute. You set an alarm so you never miss it.", "A dust devil dances past the dome, red and spinning, and drops a small red rock on the doorstep."],
     story: [
       'You find a blue pebble, the only other blue thing on the planet. You put it on the shelf next to your mug.',
       'The blue pebble is gone in the morning. Small, careful footprints in the dust lead off toward the hills.',
@@ -356,7 +375,8 @@ export const WORLDS = [
   {
     id: 'w-giant-trees', tags: ['forest', 'plants', 'temperate', 'highlands'], temp: [6, 24],
     text: 'Trees so tall they poke out of the air. The squirrels wear helmets.',
-    log: 'A squirrel in a tiny helmet stops to stare at you, then carries on climbing.',
+    stories: [["A squirrel in a tiny helmet waves a tiny flag at you from a branch.", "There are squirrels on every branch now, waving flags in turn, a message passing up the tree.", "A tiny parachute lands on the dome with a note: \"WELCOME. MIND THE ACORNS.\" You put up a little flag of your own."]],
+    log: ['A squirrel in a tiny helmet stops to stare at you, then carries on climbing.', "A leaf falls from far above and takes all morning to land. It is the size of a tablecloth.", "You climb the lowest branch, a day's walk up, and can see the curve of the planet from it."],
     story: [
       'A squirrel in a tiny helmet drops an acorn the size of a melon on the dome. You decide it was an accident.',
       'It was not an accident. There are six squirrels now, and they have brought more acorns.',
@@ -368,7 +388,8 @@ export const WORLDS = [
   {
     id: 'w-iron-ball', tags: ['metal', 'rock', 'ground', 'hot', 'fragile'], temp: [15, 50],
     text: 'A ball of iron, rusting in the rain. Smells like a handful of coins.',
-    log: 'It rains all day. The whole planet turns a deeper shade of orange.',
+    stories: [["Lightning strikes a hill near the dome and leaves it magnetic. Your spoons fly off the table toward it.", "You go out to the hill and find every lost nail, coin and bolt from miles around stuck to it.", "Among the clutter is the lucky coin you lost before you left Earth. You have no idea how it got here."]],
+    log: ['It rains all day. The whole planet turns a deeper shade of orange.', "You tap a rock with your spoon and it rings like a church bell for a full minute.", "The rust dust gets into everything. Your toast is orange, and so, it turns out, are you."],
     story: [
       'Rust has crept up the legs of the dome. You scrub it off, and by morning it is back, thicker.',
       'A dome leg gives way with a crunch, and the whole dome sits down on one side. Your mug slides off the table.',
@@ -380,7 +401,8 @@ export const WORLDS = [
   {
     id: 'w-pink-erg', tags: ['desert', 'sand', 'hot', 'ground', 'disorienting'], temp: [25, 55],
     text: 'Rolling dunes of pink sand, every one exactly the same height.',
-    log: 'You climb a dune to see further. The view is the same dune, many times.',
+    stories: [["One dune on the horizon is slightly taller than the others.", "The tall dune is a little closer every morning. It is creeping toward the dome, very politely.", "It stops a metre from the door and stays there. You find it makes a very good windbreak."]],
+    log: ['You climb a dune to see further. The view is the same dune, many times.', "The wind combs every dune into the same perfect ripple, and then combs it again.", "The pink sand gets into your tea. It tastes faintly of strawberries. You stop minding."],
     story: [
       'You walk out four hundred dunes, counting. On the way back you count four hundred and one.',
       'You are lost for an afternoon among identical dunes. Any one of them could be the one with your dome behind it.',
@@ -392,7 +414,8 @@ export const WORLDS = [
   {
     id: 'w-paddy-steps', tags: ['water', 'plants', 'food', 'highlands', 'temperate'], temp: [14, 28],
     text: 'Green hills stepped like stairs, every step a shallow, still pool.',
-    log: 'You count the steps up your hill. Two hundred and twelve, each one full of frogs.',
+    stories: [["A heron, very tall and very grave, starts standing on the step below yours every morning.", "The heron catches a frog, looks at you, and puts it back.", "By the end of the summer the heron and the frogs are fine, and so are you, and the steps are very peaceful."]],
+    log: ['You count the steps up your hill. Two hundred and twelve, each one full of frogs.', "Every pool on the hill reflects the sunset at once, like a staircase made of fire.", "A frog swims up to the edge of your step and watches you eat your lunch, very closely."],
     story: [
       'The frogs on your step stop singing all at once. In the silence you can hear water running somewhere it should not.',
       'The step above the dome has cracked, and its pool is draining into yours. Your floor is very wet, and very full of frogs.',
@@ -404,7 +427,8 @@ export const WORLDS = [
   {
     id: 'w-storm-giant', tags: ['gas', 'islands', 'cold', 'shifting'], temp: [-20, 10],
     text: 'A striped gas giant with storms wider than worlds. You live on a raft of cloud.',
-    log: 'A storm the size of a moon drifts past on the horizon. It takes all week.',
+    stories: [["A bird made of mist lands on your raft and preens its foggy feathers.", "The mist bird brings a friend, then five more. Your raft is a nesting ground now.", "The chicks hatch in a puff of fog and fly off together. Your raft feels lighter, and a bit lonely."]],
+    log: ['A storm the size of a moon drifts past on the horizon. It takes all week.', "Your raft of cloud bumps into another raft. Nobody is on it. You wave anyway.", "Lightning far below lights up the cloud layers like the inside of a lampshade."],
     story: [
       'A storm the size of a moon has turned in its path. It is coming toward your raft, very slowly.',
       'You can see lightning inside the storm now, flickering in the dark like a distant town. Your raft rocks all night.',
@@ -416,7 +440,8 @@ export const WORLDS = [
   {
     id: 'w-ice-rifts', tags: ['frozen', 'ice', 'slippery'], temp: [-80, -30],
     text: 'A blue ice shell split by rifts so deep you can hear an ocean below.',
-    log: 'You lie on the ice by a rift and listen to the hidden sea sigh.',
+    stories: [["A light is moving under the ice, far below, very slow and very blue.", "The light stops under the dome and stays there all night, glowing up through the floor.", "In the morning it moves off, and where it was there is a perfect round window of clear ice, with the sea below."]],
+    log: ['You lie on the ice by a rift and listen to the hidden sea sigh.', "Sunlight comes down a rift in a blue column, and you stand in it and turn blue too.", "You drop a coin into a rift and count. You lose count before it lands."],
     story: [
       'The hidden sea sighs louder tonight. A new crack opens near the dome with a noise like a gunshot.',
       'The crack is wider in the morning. You can see dark water at the bottom, and something pale turning over in it.',
@@ -428,7 +453,8 @@ export const WORLDS = [
   {
     id: 'w-cryovolcanoes', tags: ['frozen', 'ice', 'snow', 'slippery'], temp: [-110, -60],
     text: 'Ice volcanoes that puff out snow instead of ash. The craters are full of slush.',
-    log: 'An ice volcano erupts nearby. Fresh snow for a mile around, perfect for sledging.',
+    stories: [["A tiny new ice volcano has popped up right outside the door, the size of a molehill.", "It erupts every morning at breakfast, a little puff of snow, perfectly on time.", "You start setting your clock by it. When you leave, it erupts twice, like a goodbye."]],
+    log: ['An ice volcano erupts nearby. Fresh snow for a mile around, perfect for sledging.', "You make a snowman from volcano snow. It is fizzy and slightly warm.", "A little ice volcano no bigger than a teapot puffs away beside the dome. You call it the kettle."],
     story: [
       'The ice volcano nearest the dome has gone quiet. The slush in its crater is freezing solid.',
       'The ground under the dome starts to hum. The quiet volcano is building up to something, and it is very close.',
@@ -440,7 +466,8 @@ export const WORLDS = [
   {
     id: 'w-scaled', tags: ['organic', 'warmth', 'temperate', 'shifting'], temp: [16, 32],
     text: 'The ground is plated with overlapping green scales, warm to the touch.',
-    log: 'One of the scales near your dome has shifted overnight. You decide not to mention it.',
+    stories: [["A single scale has come loose near the dome. It is the size of a door and shines like a beetle.", "You prop the loose scale up as a windbreak. The next morning a new scale has grown in its place, pale and soft.", "By the end of the month the new scale has hardened, green and gleaming. You keep the old one as a souvenir, and a very good table."]],
+    log: ['One of the scales near your dome has shifted overnight. You decide not to mention it.', "The scales ripple in the sun, all together, like a cat stretching.", "You lie on the warm scales after lunch. Far below, something slow and enormous breathes out."],
     story: [
       'The scales around the dome have started to lift, very slightly, all on the same side, like hackles.',
       'A scale lifts right under the dome in the night and tips the bed. You sleep at an angle and dream of falling.',
@@ -452,7 +479,8 @@ export const WORLDS = [
   {
     id: 'w-lantern-moor', tags: ['moor', 'plants', 'cold', 'ground', 'luring'], temp: [-5, 15],
     text: 'Wet moorland. Each night a line of small lights walks out across it, and back by dawn.',
-    log: 'The lights walk out across the moor again tonight. You count them: twenty-two.',
+    stories: [["A small light comes to the dome window one night and hovers, as if waiting.", "You light your own lamp and put it in the window. The small light bobs, pleased.", "Next night it walks out with the others, and one more light joins the line: yours, on a pole, swinging."]],
+    log: ['The lights walk out across the moor again tonight. You count them: twenty-two.', "Fog lies on the moor all morning, and the lights walk out through it, blurred and golden.", "You find a lantern on the moor, cold and empty, as if one of the lights had put it down for a rest."],
     story: [
       'You follow the lights at a distance. They stop at a ring of standing stones, wait an hour, and walk home.',
       'One of the lights is missing tonight. The others wait at the stones until dawn.',
@@ -464,7 +492,8 @@ export const WORLDS = [
   {
     id: 'w-paper-hills', tags: ['rock', 'temperate', 'ground'], temp: [5, 25],
     text: 'Hills of pale rock that splits into thin sheets. Some sheets have handwriting on them.',
-    log: 'A sheet of rock says, in neat handwriting, "Do not go up the north hill." You do not.',
+    stories: [["A sheet of rock blows to the door with a single word on it: \"HELLO\".", "You write \"HELLO\" back on a sheet and leave it on the hill. In the morning someone has added \"WHO?\"", "You write a whole letter about yourself. The reply arrives a week later, a full sheet, kind and curious. You keep up the letters all year."]],
+    log: ['A sheet of rock says, in neat handwriting, "Do not go up the north hill." You do not.', "The wind lifts a sheet of rock and it flutters down like a leaf, writing on both sides.", "You find a sheet with a drawing of a cat on it. Underneath: \"Biscuit. Good cat. Missed.\""],
     story: [
       'You split a sheet off a boulder. The handwriting is a shopping list: eggs, rope, a lamp.',
       'Deeper into the hill, the sheets get older. Same handwriting, describing a crooked little dome a lot like yours.',
@@ -476,7 +505,8 @@ export const WORLDS = [
   {
     id: 'w-ankle-sea', tags: ['ocean', 'aquatic', 'tenants', 'temperate'], temp: [6, 24], lore: '#tenants', weight: 0.6,
     text: 'An ankle-deep sea covers the whole planet. Road markings are painted on the bottom.',
-    log: 'You follow a painted line along the sea floor for an hour. It ends at a give-way sign.',
+    stories: [["A tiny traffic light blinks on the sea floor near the dome: red, then green.", "Fish queue at the light when it is red. When it goes green, they all swim on.", "One evening the light stays green for an hour, and every fish in the sea swims past the dome in a long silver parade."]],
+    log: ['You follow a painted line along the sea floor for an hour. It ends at a give-way sign.', "A painted zebra crossing runs along the sea floor. You stop at it, out of habit.", "You find a traffic cone standing upright in the sea, perfectly still, like a lighthouse."],
     story: [
       'A current runs along the painted road today, ankle-deep and quick. Your empty tins sail off along it, in lane.',
       'The current is stronger. It tugs at your boots and pulls the dome off its pegs, sideways, toward a roundabout.',
@@ -488,7 +518,8 @@ export const WORLDS = [
   {
     id: 'w-orchard', tags: ['garden', 'forest', 'plants', 'food', 'temperate'], temp: [10, 26],
     text: 'The whole planet is one old orchard, planted in perfect rows. The fruit is still ripening.',
-    log: 'You eat a pear straight off the tree. It is the best pear of your life.',
+    stories: [["You find a name carved into the bark of an old tree: \"MAREN, 41\".", "On the next tree: \"MAREN, 42\". On the next: \"MAREN, 43\". Every tree, a year.", "On the last tree in the row there is no number, only \"WELCOME\". You carve your own name under it."]],
+    log: ['You eat a pear straight off the tree. It is the best pear of your life.', "Blossom falls like snow along the rows, and you walk home with petals in your hair.", "A wasp the size of a sparrow eats a fallen plum and then lies on its back, very happy."],
     story: [
       'A ladder is leaning against a tree at the end of your row. It was not there yesterday.',
       'Someone has been picking. A whole row is bare, and the ladder is three rows closer to the dome.',
@@ -500,7 +531,7 @@ export const WORLDS = [
   {
     id: 'w-breathing-plain', tags: ['organic', 'ground', 'temperate'], temp: [10, 26],
     text: 'A warm, smooth plain that rises and falls, slowly, like something asleep.',
-    log: 'You lie on the warm ground and let it lift you up and down. You sleep better than you have in years.',
+    log: ['You lie on the warm ground and let it lift you up and down. You sleep better than you have in years.', "You time the plain's breathing with a watch. Once every four minutes, in and out.", "At dawn the whole plain breathes out, and a warm wind rolls past the dome smelling of grass."],
     omens: ['The breathing is faster tonight. Your dome rocks like a boat at anchor.', 'A long shudder runs across the plain, and the ground lets out a breath that knocks you flat.'],
     danger: 'harsh', window: [120, 300], counters: ['highlands', 'outpost'],
     death: 'the plain coughed, and flung you and the dome off into the distance.',
@@ -514,7 +545,8 @@ export const WORLDS = [
   {
     id: 'w-catalogue-ice', tags: ['frozen', 'ice'], temp: [-80, -30],
     text: 'Under the clear ice, objects lie in numbered rows: chairs, boots, a piano, a boat.',
-    log: 'You walk the rows above the ice, reading numbers. Somewhere under you is a piano, number 77.',
+    stories: [["You find a gap in the rows: number 2,201 is missing.", "You find a bent spoon in the dust by the dome. Scratched on the handle: 2,201.", "You leave the spoon on the ice over the gap. In the morning it is under the ice, in its place, and the row is complete."]],
+    log: ['You walk the rows above the ice, reading numbers. Somewhere under you is a piano, number 77.', "You find item 312 under the ice: a bicycle, with a basket of flowers, still fresh.", "The numbers under the ice go up to six figures. Every number has a thing, and every thing has a label."],
     story: [
       'You chip out item 4,118. It is a teacup. You are not sure what you expected.',
       'Fresh ice has formed overnight over a new row. The first thing in it is a SunnyDome™ door handle.',
@@ -526,7 +558,8 @@ export const WORLDS = [
   {
     id: 'w-signal-mesas', tags: ['desert', 'sand', 'hot', 'canyons', 'shade'], temp: [25, 55],
     text: 'Red mesas topped with huge mirrors that flash messages to each other every evening.',
-    log: 'At sunset the mirrors flash at each other for an hour, then stop, all at once.',
+    stories: [["One mirror has stopped flashing. The others flash at it, again and again.", "You climb its mesa and find the mirror covered in dust. You spend all day polishing it.", "At sunset it flashes again, bright as a star. Every other mirror flashes back, the same thing, over and over. You think it means thank you."]],
+    log: ['At sunset the mirrors flash at each other for an hour, then stop, all at once.', "A storm rolls through and the mirrors flash it from mesa to mesa, faster than the lightning.", "You climb a mesa and look into a mirror as big as a house. Your reflection is tiny and very surprised."],
     story: [
       'You copy the flashes into a notebook. It is the same nine-flash sequence, over and over.',
       'Tonight the message changes. The mesa nearest you flashes it twice, slowly, aimed right at your dome.',
@@ -538,7 +571,7 @@ export const WORLDS = [
   {
     id: 'w-foundry', tags: ['lava', 'scorching', 'heat', 'metal', 'tenants'], temp: [70, 150],
     text: 'A planet-sized foundry. Lava runs in straight channels. Something is still casting bells.',
-    log: 'You count the bells stacked by a channel: four hundred and twelve, every one the same.',
+    log: ['You count the bells stacked by a channel: four hundred and twelve, every one the same.', "A bell is cast somewhere in the foundry and rung once, to test it. The note goes on for an hour.", "You warm your hands at a lava channel. It is like a fireplace a mile long."],
     omens: ['A fresh bell rolls out of a chute and rings once as it lands. The ground rings back.', 'The channels are running fuller. Lava laps at the edge of your path, and the bells will not stop ringing.'],
     danger: 'harsh', window: [80, 260], counters: ['caves', 'outpost'],
     death: 'the foundry needed the space where you were standing, and cast you into a bell.',
@@ -552,7 +585,8 @@ export const WORLDS = [
   {
     id: 'w-cloud-harbour', tags: ['gas', 'islands', 'cold'], temp: [-25, 5],
     text: 'A gas giant with a harbour floating in its clouds, moored to nothing, and empty.',
-    log: 'The harbour creaks all night. You sleep in the harbourmaster’s hammock.',
+    stories: [["You light the harbour lamp, for something to do. It burns all night.", "The next night, far out in the clouds, a light flashes back. Then another.", "At dawn a little boat of woven cloud drifts into the harbour and moors itself neatly. There is a basket of fresh bread inside."]],
+    log: ['The harbour creaks all night. You sleep in the harbourmaster’s hammock.', "Gulls made of cloud wheel round the harbour lamps at dusk, crying in whispers.", "You find a chalkboard on the quay: TIDE HIGH AT 4. There is no sea. The tide comes anyway, of cloud."],
     story: [
       'You find a logbook in the harbourmaster’s office. The last entry reads: "Ship expected."',
       'A foghorn sounds from deep in the clouds. There is no foghorn on the harbour.',

@@ -37,10 +37,11 @@ export function makeName(rng, tags, names) {
   }
   // Surveyor nicknames: what the place is like, as a place name ("Cinder Reach").
   const themes = Object.keys(names.byTag).filter(t => tags.includes(t));
-  if (themes.length && rng.chance(0.3)) {
+  // Abstract worlds always take one: their shape is the most remarkable thing about them.
+  if (themes.length && (tags.includes('abstract') || rng.chance(0.3))) {
     const word = rng.pick(names.byTag[rng.pick(themes)]);
     const form = rng.pick(names.forms);
-    return form.replace('{w}', word).replace('{p}', rng.pick(names.place));
+    return form.replace('{w}', word).replace('{p}', rng.pick(names.place.filter(p => p !== word)));
   }
   // A bare name reads as a place; numbers and numerals read as a catalogue entry.
   const s = alienName(rng, names.syllables);

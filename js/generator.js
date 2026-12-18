@@ -7,6 +7,44 @@ import { makeName } from './names.js';
 
 const has = (tags, t) => tags.includes(t);
 
+// ── Start dates ──────────────────────────────────────────────────────────────
+// Content added after launch is marked `fresh: true`. A round dated before
+// `content.newFrom` is generated without it (and without alternative lines or abstract
+// worlds), so a day someone may already have played never changes under them.
+const dateOf = key => { const m = /\d{4}-\d\d-\d\d/.exec(key); return m ? m[0] : null; };
+/** True when a round (by seed key) predates the newest content. */
+export function isLegacy(seedKey, content = CONTENT) {
+  const d = dateOf(seedKey);
+  return !!(d && content.newFrom && d < content.newFrom);
+}
+const POOLS = ['worlds', 'skies', 'quirks', 'life', 'twists', 'modifiers', 'rares'];
+const legacyCache = new WeakMap();
+/** The content a round is generated from: everything, or for an older round, what existed then. */
+export function roundContent(seedKey, base = CONTENT) {
+  if (base.legacy || !isLegacy(seedKey, base)) return base;
+  let c = legacyCache.get(base);
+  if (!c) {
+    c = { ...base, legacy: true, abstractChance: 0 };
+    for (const k of POOLS) if (Array.isArray(base[k])) c[k] = base[k].filter(f => !f.fresh);
+    legacyCache.set(base, c);
+  }
+  return c;
+}
+// A fragment may offer alternative diary lines (`log: [...]`) and stories (`stories: [[...]]`,
+// besides `story`). One of each is chosen per planet; an older round always gets the first.
+function chooseVariant(f, rng, legacy) {
+  const multiLog = Array.isArray(f.log), multiStory = f.stories && f.stories.length;
+  if (!multiLog && !multiStory) return f;
+  const out = { ...f };
+  if (multiLog) out.log = legacy ? f.log[0] : rng.pick(f.log);
+  if (multiStory && !legacy) {
+    const all = [...(f.story ? [f.story] : []), ...f.stories];
+    out.story = rng.pick(all);
+  }
+  delete out.stories;
+  return out;
+}
+
 function breaksRule(f, tags, rules) {
   const ft = f.tags || [];
   for (const r of rules) {
@@ -17,7 +55,20 @@ function breaksRule(f, tags, rules) {
   return false;
 }
 
+// Abstract worlds are closed: on a planet tagged `abstract`, a fragment joins only if it was
+// written for that world (it requires one of the planet's abstract tags, or `abstract` itself)
+// or is marked `anywhere`. Abstract worlds' own fragments require their tags, so they never
+// reach ordinary planets.
+export const ABSTRACT_TAGS = ['abstract', 'paper', 'mobius', 'railway', 'skyworld', 'cube', 'shell', 'ring', 'whale', 'built', 'breathing'];
+const isAbstract = f => (f.tags || []).includes('abstract');
+function closedOut(f, tags) {
+  if (!has(tags, 'abstract') || f.anywhere) return false;
+  const wants = [...(f.requires || []), ...(f.requiresAny || [])];
+  return !wants.some(t => ABSTRACT_TAGS.includes(t) && has(tags, t));
+}
+
 function compatible(f, tags, chosen, rules = []) {
+  if (closedOut(f, tags)) return false;
   if ((f.requires || []).some(t => !has(tags, t))) return false;
   if (breaksRule(f, tags, rules)) return false;
   if (f.requiresAny && !f.requiresAny.some(t => has(tags, t))) return false;
@@ -68,7 +119,8 @@ const FAVOUR = 8;
  * One planet. `opts.rare` (a record from content.rares) fixes its world, sky, twist and
  * name; its quirks and lifeform are drawn as usual.
  */
-export function generatePlanet(seedKey, slot, { reroll = 0, excludeWorlds = [], rare = null } = {}, content = CONTENT) {
+export function generatePlanet(seedKey, slot, { reroll = 0, excludeWorlds = [], rare = null, abstract = false } = {}, content = CONTENT) {
+  content = roundContent(seedKey, content);
   const key = `${seedKey}#${slot}.${reroll}`;
   const rng = createRng(key);
   const pickRng = rng.fork('pick');
@@ -79,7 +131,13 @@ export function generatePlanet(seedKey, slot, { reroll = 0, excludeWorlds = [], 
   const add = f => { chosen.push(f); for (const t of f.tags || []) if (!has(tags, t)) tags.push(t); return f; };
 
   // A rare world's core goes in first, so everything drawn after it fits.
-  const world = add(rare ? rare.world : pick(content.worlds, f => !excludeWorlds.includes(f.id)));
+  // An abstract slot draws an abstract world, or a given one (`abstract` as an id); with none
+  // left unused this round, it falls back to an ordinary world.
+  const unused = f => !excludeWorlds.includes(f.id);
+  const abstractWorld = !rare && abstract
+    ? (typeof abstract === 'string' ? content.worlds.find(f => f.id === abstract) : pick(content.worlds, f => isAbstract(f) && unused(f)))
+    : null;
+  const world = add(rare ? rare.world : abstractWorld || pick(content.worlds, f => !isAbstract(f) && unused(f)));
   const sky = add(rare ? rare.sky : pick(content.skies));
   if (rare) add(rare.twist);
   const favoured = f => rare && (rare.favour || []).some(t => (f.tags || []).includes(t));
@@ -102,7 +160,9 @@ export function generatePlanet(seedKey, slot, { reroll = 0, excludeWorlds = [], 
   // The core went in first; the rest of the code expects the usual order (world, sky, quirks, life, twist).
   if (rare) { chosen.splice(chosen.indexOf(twist), 1); chosen.push(twist); }
 
-  const name = rare ? rare.name : makeName(rng.fork('name'), tags, content.names);
+  // An abstract world is nicknamed for its shape, never for a quirk (no "Old Candle" on paper).
+  const nameTags = has(tags, 'abstract') ? tags.filter(t => ABSTRACT_TAGS.includes(t)) : tags;
+  const name = rare ? rare.name : makeName(rng.fork('name'), nameTags, content.names);
   // PIP's star rating is fixed first, so a fragment that quotes it ({stars}) agrees with the card.
   const ctx = { name, stars: pipStars(chosen, life, twist, rng.fork('stars')) };
   const textRng = rng.fork('text');
@@ -140,7 +200,12 @@ export function generatePlanet(seedKey, slot, { reroll = 0, excludeWorlds = [], 
     : has(tags, 'slow-spin') ? statRng.int(200, 900) : statRng.int(9, 70);
 
   const visual = { seed: hashString(key) };
-  for (const f of chosen) if (f.visual) { const { features, ...rest } = f.visual; Object.assign(visual, rest); }
+  for (const f of chosen) if (f.visual) {
+    const { features, variants, ...rest } = f.visual;
+    // A world with `variants` (abstract worlds) wears one of them, or its own look, by seed.
+    const look = variants && variants.length ? [{}, ...variants][visual.seed % (variants.length + 1)] : {};
+    Object.assign(visual, rest, look);
+  }
   visual.spin = has(tags, 'fast-spin') ? 0.5 : has(tags, 'slow-spin') || has(tags, 'tidally-locked') ? 0.08 : 0.2;
   // A tidally locked world keeps its day side to its sun: drawn without spin, day side lit.
   if (has(tags, 'tidally-locked')) visual.locked = true;
@@ -151,7 +216,10 @@ export function generatePlanet(seedKey, slot, { reroll = 0, excludeWorlds = [], 
   const brochure = fillTemplate([bRng.pick(b.openers), pitch(world), pitch(sky), bRng.pick(b.closers)].filter(Boolean).join(' '), bRng, ctx);
   const pip = { stars: ctx.stars, comment: fillTemplate(bRng.pick(b.pip), bRng, ctx) };
 
-  const fate = evaluateFate(chosen, tags, rng.fork('fate'), ctx, { harshRisk: content.harshRisk ?? 0, twistId: twist && twist.id, hiddenIds });
+  // Alternative lines are chosen on their own stream, so nothing else on the planet moves.
+  const vRng = rng.fork('variant');
+  const told = chosen.map(f => chooseVariant(f, vRng, !!content.legacy));
+  const fate = evaluateFate(told, tags, rng.fork('fate'), ctx, { harshRisk: content.harshRisk ?? 0, twistId: twist && twist.id, hiddenIds, legacy: !!content.legacy });
   // A hidden quirk the diary had no room to reveal goes back on the card.
   const revealed = new Set(fate.log.filter(e => e.tone === 'found').map(e => e.id));
   for (const l of lines) if (l.hidden && !revealed.has(l.id)) delete l.hidden;
@@ -180,7 +248,7 @@ const MODIFIER_CHANCE = 0.35;
 const CATS = ['worlds', 'skies', 'quirks', 'life', 'twists'];
 
 function modifierFor(seedKey, content) {
-  const mods = content.modifiers || [];
+  const mods = roundContent(seedKey, content).modifiers || [];
   const rng = createRng(`${seedKey}#modifier`);
   if (!mods.length || !rng.chance(MODIFIER_CHANCE)) return null;
   return rng.pick(mods);
@@ -228,15 +296,31 @@ function rareFor(seedKey, content, forced) {
  * forces none; by default the seed key decides. `opts.rare` ({ id, slot }) forces a rare world.
  */
 export function generateDay(seedKey, base = CONTENT, opts = {}) {
+  base = roundContent(seedKey, base);
   const mod = opts.modifier !== undefined
     ? (base.modifiers || []).find(m => m.id === opts.modifier) || null
     : modifierFor(seedKey, base);
   const content = applyModifier(base, mod);
   const r = rareFor(seedKey, content, opts.rare);
+  // Which slots are abstract worlds: one seeded roll each, never the rare slot. The roll
+  // belongs to the slot, so the survivor fix below keeps a slot abstract or ordinary.
+  // `opts.abstract` ({ id, slot }) forces one.
+  // `abstractMin` (a modifier's promise, as in Abstract Week) makes a seeded non-rare slot
+  // abstract when none rolled.
+  const rolled = [0, 1, 2, 3].map(slot => {
+    if (r && r.slot === slot) return false;
+    if (opts.abstract && opts.abstract.slot === slot) return opts.abstract.id;
+    return createRng(`${seedKey}#${slot}#abstract`).chance(content.abstractChance ?? 0);
+  });
+  if (content.abstractMin && !rolled.some(Boolean)) {
+    const open = [0, 1, 2, 3].filter(slot => !(r && r.slot === slot));
+    rolled[createRng(`${seedKey}#abstract-min`).pick(open)] = true;
+  }
+  const abstractOf = slot => rolled[slot];
   const planets = [];
   for (let slot = 0; slot < 4; slot++) {
     const rare = r && r.slot === slot ? r.rare : null;
-    planets.push(generatePlanet(seedKey, slot, { excludeWorlds: planets.map(p => p.world), rare }, content));
+    planets.push(generatePlanet(seedKey, slot, { excludeWorlds: planets.map(p => p.world), rare, abstract: abstractOf(slot) }, content));
   }
   const survivors = () => planets.filter(p => p.fate.survived).length;
   const fix = wantSurvive => {
@@ -245,7 +329,7 @@ export function generateDay(seedKey, base = CONTENT, opts = {}) {
     if (r && slot === r.slot) slot = (slot + 1) % 4;
     const others = planets.filter((_, i) => i !== slot).map(p => p.world);
     for (let reroll = 1; reroll < 200; reroll++) {
-      const p = generatePlanet(seedKey, slot, { reroll, excludeWorlds: others }, content);
+      const p = generatePlanet(seedKey, slot, { reroll, excludeWorlds: others, abstract: abstractOf(slot) }, content);
       if (p.fate.survived === wantSurvive) { planets[slot] = p; return; }
     }
   };
