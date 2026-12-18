@@ -98,11 +98,11 @@ header.top nav { display: flex; gap: 8px; flex-wrap: wrap; }
 .dots { display: none; }
 .planet-card { min-width: 0; display: flex; flex-direction: column; gap: 12px; padding: 14px 14px 12px; position: relative; }
 .planet-card .top { display: grid; grid-template-columns: 130px 1fr; gap: 14px; align-items: center; }
-.planet-card .head { min-width: 0; }
+.planet-card .head { min-width: 0; container-type: inline-size; }
 .planet-card .head button { margin-top: 4px; }
 .planet-card canvas, .detail canvas, .journey canvas { image-rendering: pixelated; image-rendering: crisp-edges; width: 100%; max-width: 224px; aspect-ratio: 1; display: block; }
 .planet-card .label { font-family: 'PressStart', monospace; font-size: 12px; color: var(--gold); margin: 0 22px 8px 0; line-height: 1.5; display: flex; flex-wrap: wrap; column-gap: 10px; align-items: baseline; }
-.planet-card .stars { color: var(--pip); font-family: 'VT323', monospace; font-size: 22px; letter-spacing: 1px; }
+.planet-card .stars { color: var(--pip); font-family: 'VT323', monospace; font-size: clamp(12px, 18cqi, 22px); line-height: 1; letter-spacing: 0; white-space: nowrap; overflow: hidden; }
 .planet-card .pip { color: var(--pip); font-size: 19px; margin-bottom: 6px; }
 .planet-card .statsline { font-family: 'PressStart', monospace; font-size: 10px; color: var(--dim); margin: 2px 0 8px; line-height: 1.8; }
 .planet-card .facts { border-top: 2px solid #2a2258; padding-top: 10px; }
@@ -161,8 +161,27 @@ header.top nav { display: flex; gap: 8px; flex-wrap: wrap; }
 .solar-body > .slot { grid-area: 1 / 1; min-width: 0; }
 .solar-body > .slot:not(.shown) { visibility: hidden; }
 .solar-body > .slot:has(> .hint) { align-self: center; }
+/* with nothing hovered or chosen the panel is only as tall as the hint, not the tallest card:
+   the stats bar and footer are pinned to the screen's bottom, so it growing moves nothing */
+.solar-body:has(> .slot.shown > .hint) > .slot:not(.shown) { display: none; }
 .solar-panel .hint { margin: 0; color: var(--dim); text-align: center; padding: 30px 0; }
 .solar-panel .sheet-close { display: none; }
+/* wide screens: solar.js caps the panel's height to the screen; the picture, name and
+   Live here stay put and only the facts scroll, behind a chunky bevelled scrollbar */
+@media (min-width: 721px) {
+  .solar-body { flex: 1 1 auto; min-height: 0; grid-template-rows: minmax(0, 1fr); }
+  .solar-body > .slot, .solar-panel .details { display: flex; flex-direction: column; min-height: 0; }
+  .solar-panel .details { flex: 1 1 auto; }
+  .solar-panel .facts { flex: 0 1 auto; min-height: 60px; overflow-y: auto; overscroll-behavior: contain; padding-right: 8px; }
+}
+.solar-panel .facts::-webkit-scrollbar { width: 14px; }
+.solar-panel .facts::-webkit-scrollbar-track { background: var(--lo); border: 2px solid; border-color: #000 #2a2258 #2a2258 #000; }
+.solar-panel .facts::-webkit-scrollbar-thumb { background: var(--panel-2); border: 3px solid; border-color: var(--hi) var(--lo) var(--lo) var(--hi); min-height: 28px; }
+.solar-panel .facts::-webkit-scrollbar-thumb:hover { background: #2c2268; }
+.solar-panel .facts::-webkit-scrollbar-button { display: none; }
+@supports not selector(::-webkit-scrollbar) {
+  .solar-panel .facts { scrollbar-color: var(--hi) var(--lo); }
+}
 
 /* the short facts list, on pick cards and in the reveal */
 .facts { margin: 0; padding-left: 0; list-style: none; }
@@ -468,3 +487,21 @@ header.top nav button.icon.off-by-fx { opacity: 0.6; }
 .album-tabs button { min-height: 44px; }
 .after .newlore { flex-basis: 100%; justify-content: center; margin-top: 0; }
 .incident.new { border-left-color: var(--gold); }
+
+/* rare worlds: gold sparkles, badge, title, album frame */
+.spark { position: absolute; width: 6px; height: 6px; margin: -3px 0 0 -3px; background: var(--gold); box-shadow: 0 0 0 2px #7a3a00;
+  pointer-events: none; z-index: 2; animation: spark-twinkle 1.8s steps(3) infinite; opacity: 0; }
+.spark::before, .spark::after { content: ''; position: absolute; background: #fff6c8; }
+.spark::before { left: 2px; top: -6px; width: 2px; height: 18px; }
+.spark::after { top: 2px; left: -6px; width: 18px; height: 2px; }
+@keyframes spark-twinkle { 0%, 100% { opacity: 0; transform: scale(.4); } 40% { opacity: 1; transform: scale(1); } 70% { opacity: .5; transform: scale(.7); } }
+body:not(.fx) .spark { animation: none; opacity: 1; transform: scale(.8); }
+@media (prefers-reduced-motion: reduce) { .spark { animation: none; opacity: 1; transform: scale(.8); } }
+.rare-wrap { position: relative; display: inline-block; }
+.solar-map .orbit-planet.rare .orbit-name { color: var(--gold); }
+.rare-badge { display: inline-block; font-family: 'PressStart', monospace; font-size: 10px; line-height: 1.4; color: #1a1000; background: var(--gold);
+  padding: 4px 6px; box-shadow: 2px 2px 0 #7a3a00; margin-bottom: 6px; }
+.rare-title { font-family: 'PressStart', monospace; font-size: 12px; line-height: 1.6; color: var(--gold); margin: 4px 0 6px; text-transform: uppercase; }
+.rare-count { font-family: 'PressStart', monospace; font-size: 10px; color: var(--gold); margin: -4px 0 10px; }
+.album-tile.rare { border-color: var(--gold); box-shadow: 0 0 0 3px #7a3a00, inset 0 0 0 2px #fff3b0; }
+.chip.rare-chip { background: #2a2000; color: var(--gold); border-color: var(--gold); }

@@ -302,3 +302,38 @@ test('register view: the new incident is starred and marked', () => {
   assert(row.textContent.startsWith('★ #031'), row.textContent);
   assert(!renderRegister(grouped([egg])).querySelector('.incident.new'));
 });
+
+import { sparkles, rareBadge, rareTitle } from '../js/ui/rare.js';
+test('rare: four twinkling sparkles, a badge, and a title', () => {
+  const s = sparkles();
+  assertEq(s.length, 4);
+  assert(s.every(x => x.classList.contains('spark') && x.getAttribute('aria-hidden') === 'true'));
+  assertEq(rareBadge().textContent, '★ RARE WORLD');
+  assertEq(rareTitle({ id: 'rare-ark', title: 'The Ark That Never Left' }).textContent, 'The Ark That Never Left');
+});
+test('album: rare tiles are gold and the heading counts rare worlds', () => {
+  const modal = document.createElement('dialog');
+  document.body.append(modal);
+  const e = (key, rare) => ({ key, name: key, date: '2026-12-22', mode: 'daily', round: null, slot: 0, visual: { seed: 1, palette: ['#000', '#444', '#888'] },
+    stats: {}, survived: true, day: 365, line: 'x', modifier: null, rare, facts: [], log: [] });
+  try {
+    openAlbum(modal, [e('a', { id: 'rare-ark', title: 'The Ark That Never Left' }), e('b', null)], grouped([]), { rares: { found: 1, total: 12 } });
+    assert(modal.textContent.includes('RARE WORLDS 1/12'), modal.textContent);
+    assert(modal.querySelector('[data-key="a"]').classList.contains('rare'));
+    assert(!modal.querySelector('[data-key="b"]').classList.contains('rare'));
+  } finally { modal.close(); modal.remove(); }
+});
+test('solar map: a rare world sparkles and says so', () => {
+  const box = document.createElement('div');
+  box.style.width = '600px';
+  document.body.append(box);
+  const planets = [10, 60, -30, 20].map((tempC, i) => ({ name: `P${i}`, stats: { tempC }, rare: i === 1 ? { id: 'rare-ark', title: 'T' } : null }));
+  const map = mountSolarMap(box, planets, { details: () => document.createElement('div'), mount: () => () => {}, seed: 'x' });
+  try {
+    const btns = box.querySelectorAll('.orbit-planet');
+    assert(btns[1].classList.contains('rare'));
+    assertEq(btns[1].querySelectorAll('.spark').length, 4);
+    assertEq(btns[1].getAttribute('aria-label'), 'Planet II: P1, a rare world');
+    assertEq(btns[0].querySelectorAll('.spark').length, 0);
+  } finally { map.destroy(); box.remove(); }
+});

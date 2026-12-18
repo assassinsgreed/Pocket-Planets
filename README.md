@@ -10,6 +10,7 @@ Each day, you must pick from one of four planets to survive a year on. After cho
 - Daily modifiers on about a third of days, which shake up what turns up.
 - A planet album of every world you've lived on, with its diary, and Codex hints for what to look for next.
 - An Incident Register of every way you've died, in daily or endless.
+- Rare worlds: about one planet in 200 is a hand-written world that sparkles on the map. Pick one to collect it.
 - A crew poll after each daily pick: see how everyone else chose (needs a connection).
 - A pixel-art share card, crunchy synthesised sound, and offline play once installed as an app.
 - Plays on phones (swipe between planets) and with a keyboard (1–4, Enter, Space).

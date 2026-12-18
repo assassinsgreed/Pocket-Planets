@@ -3,6 +3,7 @@
 // Geometry lives in orbits.js; this file only builds and moves the DOM.
 import { h, clear } from './dom.js';
 import { orbitOrder, orbitLayout, orbitPositions, startAngle } from './orbits.js';
+import { sparkles } from './rare.js';
 
 const ROMAN = ['I', 'II', 'III', 'IV'];
 const HINT = 'Select a planet to see it up close.';
@@ -27,8 +28,9 @@ export function mountSolarMap(container, planets, { details, mount, seed = '', m
   const buttons = planets.map((p, i) => {
     const canvas = h('canvas', { class: 'planet', 'aria-hidden': 'true' });
     unmounts.push(mount(canvas, p));
-    const b = h('button', { type: 'button', class: 'orbit-planet', 'aria-label': `Planet ${ROMAN[i]}: ${p.name}`, 'aria-pressed': 'false' },
-      canvas, h('span', { class: 'orbit-name', 'aria-hidden': 'true' }, p.name));
+    // A rare world sparkles, and its name is gold.
+    const b = h('button', { type: 'button', class: `orbit-planet${p.rare ? ' rare' : ''}`, 'aria-label': `Planet ${ROMAN[i]}: ${p.name}${p.rare ? ', a rare world' : ''}`, 'aria-pressed': 'false' },
+      canvas, p.rare ? sparkles() : null, h('span', { class: 'orbit-name', 'aria-hidden': 'true' }, p.name));
     b.addEventListener('click', () => select(i));
     b.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') preview(i); });
     b.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') preview(null); });
@@ -47,6 +49,22 @@ export function mountSolarMap(container, planets, { details, mount, seed = '', m
   function show(i) {
     const at = i ?? planets.length;
     slots.forEach((s, j) => s.classList.toggle('shown', j === at));
+    fitPanel();
+  }
+  // On wide screens the panel ends where the stats bar and footer begin, so the page fits the
+  // screen; a long card's facts scroll inside it. (Not below 320px: then the page scrolls.)
+  function fitPanel() {
+    if (getComputedStyle(panel).position === 'fixed') { panel.style.maxHeight = ''; return; }
+    const main = container.closest('main');
+    const wrap = main && main.parentElement;
+    if (!wrap) return;
+    const after = [...wrap.children].slice([...wrap.children].indexOf(main) + 1).filter(e => e.offsetParent);
+    const below = after.length
+      ? wrap.getBoundingClientRect().bottom - Math.min(...after.map(e => e.getBoundingClientRect().top))
+      : parseFloat(getComputedStyle(wrap).paddingBottom) || 0;
+    const top = panel.getBoundingClientRect().top + scrollY;
+    const room = innerHeight - top - below - (parseFloat(getComputedStyle(main).marginBottom) || 0);
+    panel.style.maxHeight = `${Math.max(320, Math.floor(room))}px`;
   }
   function preview(i) {
     previewing = i;
@@ -94,6 +112,7 @@ export function mountSolarMap(container, planets, { details, mount, seed = '', m
     });
     for (const b of buttons) b.style.width = b.style.height = `${layout.planetR * 2}px`;
     if (!panel.classList.contains('open')) sizeSheet();
+    fitPanel();
     place();
   }
   const a0 = startAngle(seed);
@@ -119,6 +138,7 @@ export function mountSolarMap(container, planets, { details, mount, seed = '', m
   raf = requestAnimationFrame(frame);
   const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(relayout) : null;
   if (ro) ro.observe(container); else addEventListener('resize', relayout);
+  addEventListener('resize', fitPanel);         // a shorter window, same width
   relayout();
   show(null);
 
@@ -130,6 +150,7 @@ export function mountSolarMap(container, planets, { details, mount, seed = '', m
     destroy() {
       cancelAnimationFrame(raf);
       if (ro) ro.disconnect(); else removeEventListener('resize', relayout);
+      removeEventListener('resize', fitPanel);
       unmounts.forEach(u => u());
       clear(container);
     },

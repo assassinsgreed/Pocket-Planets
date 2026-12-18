@@ -80,7 +80,7 @@ footer{max-width:1240px;margin:auto;padding:0 max(4vw,16px) 60px;color:var(--dim
   </div>
 </header>
 <div class="band intro">
-  <p>Planets from the live generator and renderer. Add <code>?picks=seed~slot,seed~slot</code> to review others. Each shows what a player sees before picking, then the year that follows. Vote, rate what worked, and say why. Your notes save in this browser as you go.</p>
+  <p>Planets from the live generator and renderer. Add <code>?picks=seed~slot,seed~slot</code> to review others, or <code>?rares=1</code> for the twelve rare worlds. Each shows what a player sees before picking, then the year that follows. Vote, rate what worked, and say why. Your notes save in this browser as you go.</p>
   <div id="err"></div>
 </div>
 <main id="list"></main>
@@ -99,6 +99,7 @@ if (location.protocol === 'file:') {
 }
 const { generateDay } = await import('./js/generator.js');
 const { mountPlanet } = await import('./js/render/views.js');
+const { CONTENT } = await import('./js/content/index.js');
 
 const KIND = { world: 'World', sky: 'Sky', quirk: 'Quirk', life: 'Life', twist: 'Twist', found: 'Found' };
 const ASPECTS = [['look', 'How it looks'], ['name', 'Name'], ['facts', 'Facts fit together'], ['interest', 'Interesting to pick'], ['fate', 'Fate feels fair'], ['diary', 'Diary is fun to read']];
@@ -108,7 +109,15 @@ const docId = p => p.key.replace(/[^a-z0-9]+/gi, '-');
 const q = new URLSearchParams(location.search);
 const PICKS = q.get('picks') ? q.get('picks').split(',').map(s => { const [seed, slot] = s.split('~'); return [seed, +slot]; })
   : [['round4:1', 0], ['round4:5', 0], ['round4:6', 0], ['round4:7', 1], ['round4:8', 0]];
-const planets = PICKS.map(([seed, slot]) => generateDay(seed)[slot]);
+// ?rares=1: every rare world once, alternating a year lived and a year died, so both endings get read.
+const rareYear = (r, i) => {
+  for (let n = 0; n < 60; n++) {
+    const p = generateDay(`rare-review:${r.id}:${n}`, CONTENT, { rare: { id: r.id, slot: 0 } })[0];
+    if (p.fate.survived === (i % 2 === 0)) return p;
+  }
+  return generateDay(`rare-review:${r.id}:0`, CONTENT, { rare: { id: r.id, slot: 0 } })[0];
+};
+const planets = q.get('rares') ? CONTENT.rares.map(rareYear) : PICKS.map(([seed, slot]) => generateDay(seed)[slot]);
 const fb = {};
 for (const p of planets) fb[docId(p)] = { planet: p.key, name: p.name, verdict: '', aspects: {}, note: '' };
 
@@ -121,7 +130,7 @@ document.getElementById('list').innerHTML = planets.map((p, i) => {
   <div class="view"><canvas data-i="${i}" aria-label="${esc(p.name)}, rotating"></canvas></div>
   <div>
     <div class="num">Planet ${i + 1} of ${planets.length}</div>
-    <h2>${esc(p.name)}</h2>
+    <h2>${esc(p.name)}</h2>${p.rare ? `<div class="pip">★ RARE WORLD · ${esc(p.rare.title)}</div>` : ''}
     <div class="pip">PIP ${stars(p.pip.stars)} “${esc(p.pip.comment)}”</div>
     <div class="stats">${esc(stats(p))}</div>
     <h3>On the pick card</h3>

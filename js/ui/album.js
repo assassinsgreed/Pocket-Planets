@@ -5,6 +5,7 @@ import { h, clear } from './dom.js';
 import { renderSoft } from '../render/soft.js';
 import { entryWhen } from '../album.js';
 import { renderRegister } from './register.js';
+import { rareBadge, rareTitle } from './rare.js';
 
 const PAGE = 24;
 const KIND = { world: 'WORLD', sky: 'SKY', quirk: 'QUIRK', life: 'LIFE', twist: 'TWIST', found: 'FOUND', clue: 'SIGN' };
@@ -35,9 +36,10 @@ function painter() {
  * @param {HTMLDialogElement} modal
  * @param {object[]} entries newest first
  * @param {object} grouped the Incident Register, from groupRegister (js/register.js)
- * @param {{tab?: 'planets'|'incidents', highlight?: string}} [opts] highlight: a new incident to star and scroll to
+ * @param {{tab?: 'planets'|'incidents', highlight?: string, rares?: {found: number, total: number}}} [opts]
+ *   highlight: a new incident to star and scroll to; rares: the rare-world collection count
  */
-export function openAlbum(modal, entries, grouped, { tab = 'planets', highlight = null } = {}) {
+export function openAlbum(modal, entries, grouped, { tab = 'planets', highlight = null, rares = null } = {}) {
   clear(modal);
   const paint = painter();
   const panel = h('div', { class: 'panel album' });
@@ -56,7 +58,7 @@ export function openAlbum(modal, entries, grouped, { tab = 'planets', highlight 
     const c = h('canvas', { class: 'planet', 'aria-hidden': 'true' });
     c.entry = e;
     if (io) io.observe(c); else paint({ canvas: c, entry: e });
-    return h('button', { type: 'button', class: `album-tile ${e.survived ? 'alive' : 'dead'}`, 'data-key': e.key, onclick: () => showEntry(e),
+    return h('button', { type: 'button', class: `album-tile ${e.survived ? 'alive' : 'dead'}${e.rare ? ' rare' : ''}`, 'data-key': e.key, onclick: () => showEntry(e),
       'aria-label': `${e.name}, ${entryWhen(e)}: ${e.survived ? 'survived' : `died on day ${e.day}`}` },
     c, h('span', { class: 'n' }, e.name), h('span', { class: 'w' }, entryWhen(e)),
     h('span', { class: 'v' }, e.survived ? '✓ LIVED' : `✗ DAY ${e.day}`));
@@ -82,6 +84,7 @@ export function openAlbum(modal, entries, grouped, { tab = 'planets', highlight 
     clear(panel).append(
       tabs('planets'),
       h('h2', {}, `ALBUM · ${entries.length}`),
+      rares ? h('div', { class: 'rare-count' }, `RARE WORLDS ${rares.found}/${rares.total}`) : null,
       h('p', {}, entries.length ? 'Every planet you have lived on, newest first. Pick one to read its year again.'
         : 'Every planet you live on, daily or endless, ends up here with its diary. Go and pick one!'),
       grid, h('div', { class: 'actions' }, more, close));
@@ -97,7 +100,9 @@ export function openAlbum(modal, entries, grouped, { tab = 'planets', highlight 
       h('div', { class: 'album-entry' },
         h('div', {}, big),
         h('div', {},
+          e.rare ? rareBadge() : null,
           h('div', { class: 'name' }, e.name),
+          e.rare ? rareTitle(e.rare) : null,
           h('div', { class: 'when' }, entryWhen(e)),
           e.modifier ? h('div', { class: 'mod' }, `★ ${e.modifier}`) : null,
           h('div', { class: `verdict-small ${e.survived ? 'alive' : 'dead'}` }, e.survived ? 'YOU SURVIVED' : 'YOU DIED'),

@@ -20,6 +20,7 @@ Debug switches, which only work on `localhost` or `127.0.0.1`:
 | `?debugEndless=1` / `=0..3` | start endless mode (and auto-pick) |
 | `?debugModifier=m-solar-maximum` / `=none` | give today's rounds that modifier (ids in `js/content/modifiers.js`), or none |
 | `?debugAlbum=1` | open the album (an empty one is filled with past days) |
+| `?debugRare=rare-ark` / `=1` | put that rare world (ids in `js/content/rares.js`; 1 = the first) in slot I of every round |
 | `?debugRegister=1` | open the album's Incidents tab (an empty register shows past days' deaths, unsaved) |
 | `?debugShare=1` | open the share card after the pick (use with `debugPick`) |
 | `?sw=1` | register the service worker (it is off on local servers) |
@@ -79,6 +80,13 @@ hints), `js/sharecard.js` (the share PNG), `js/audio.js` (sound).
   entry per killer, with a count). The register's catalogue is every fragment that can
   kill (`danger` harsh/lethal, or `dooms`), from `js/register.js`, so new content
   raises its total by itself. It is the album's second tab (`js/ui/register.js`).
+- **Rare worlds** (`js/content/rares.js`): about one round in fifty has one (`rareChance`
+  in `js/content/index.js`), never before `rareFrom`, so a day already played can't change.
+  Move `rareFrom` to the deploy date when shipping. Each has a fixed world, sky, twist and
+  name; quirks and lifeform are drawn, with quirks giving its `favour` tags weighted ×8, so
+  a visit can end either way (a test holds each to 15–85% survived). Picking one collects
+  it in `pp.rares`; the UI marks it with gold sparkles (`js/ui/rare.js`). Review them with
+  `review.html?rares=1`.
 - **Codex goals** come from the content: the themes (world tags, or a
   fragment's `requires`) and kinds of the fragments linked to a thread. A new
   theme tag needs a phrase in `THEMES` in `js/codex.js` to be named.

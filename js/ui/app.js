@@ -18,6 +18,7 @@ import { albumEntry } from '../album.js';
 import { generateDay } from '../generator.js';
 import { codexGoals } from '../codex.js';
 import { groupRegister, incidentNo, killers } from '../register.js';
+import { sparkles, rareBadge, rareTitle } from './rare.js';
 import { shareCardBlob } from '../sharecard.js';
 import { mountSolarMap } from './solar.js';
 import { pollPanel } from './poll.js';
@@ -53,8 +54,13 @@ const pollLoader = day => () => {
   if (debugPoll === 'loading') return new Promise(() => {});
   return new Promise(r => setTimeout(() => r([491, 144, 362, 207]), 400));
 };
+// ?debugRare=<id> (or 1 for the first) puts that rare world in slot I of every round.
+const debugRareId = isLocal && params.get('debugRare') ? (CONTENT.rares.find(r => r.id === params.get('debugRare')) || CONTENT.rares[0]).id : null;
 const withDebugMod = round => {
-  if (debugMod) round.planets = generateDay(round.seedKey, CONTENT, { modifier: debugMod === 'none' ? null : debugMod });
+  const opts = {};
+  if (debugMod) opts.modifier = debugMod === 'none' ? null : debugMod;
+  if (debugRareId) opts.rare = { id: debugRareId, slot: 0 };
+  if (debugMod || debugRareId) round.planets = generateDay(round.seedKey, CONTENT, opts);
   return round;
 };
 let daily = withDebugMod(startDaily(today, store));
@@ -188,10 +194,13 @@ function renderPick() {
 function cardBody(p, i, onfocus) {
   return [
     h('div', { class: 'top' },
-      planetCanvas(p, `Planet ${ROMAN[i]}: ${p.name}`),
+      p.rare ? h('div', { class: 'rare-wrap' }, planetCanvas(p, `Planet ${ROMAN[i]}: ${p.name}, a rare world`), sparkles()) : planetCanvas(p, `Planet ${ROMAN[i]}: ${p.name}`),
       h('div', { class: 'head' },
-        h('div', { class: 'label' }, h('span', {}, `${ROMAN[i]} · ${p.name}`), h('span', { class: 'stars', 'aria-label': `PIP rating ${p.pip.stars} of 5` }, stars(p))),
-        h('div', { class: 'pip' }, `PIP: "${p.pip.comment}"`),
+        p.rare ? rareBadge() : null,
+        h('div', { class: 'label' }, h('span', {}, `${ROMAN[i]} · ${p.name}`)),
+        h('div', { class: 'pip' },
+          h('div', { class: 'stars', 'aria-label': `PIP rating ${p.pip.stars} of 5` }, stars(p)),
+          h('div', {}, `PIP: "${p.pip.comment}"`)),
         h('div', { class: 'statsline' }, fmtStats(p)),
         h('button', { type: 'button', class: 'gold', onclick: () => doPick(i), onfocus }, 'Live here'))),
     facts(p, { twist: false }),
@@ -277,19 +286,19 @@ function renderPickList() {
 
 function doPick(i) {
   play('land');
-  const { newLore, newIncident, fresh } = commitPick(current, i, store);
+  const { newLore, newIncident, newRare, fresh } = commitPick(current, i, store);
   // Counted once, in the background: the diary never waits on the network.
   if (current.mode === 'daily' && fresh && !isLocal) sendPick(current.seedKey, i);
   // Into the album it goes (once: a reload that re-picks finds it already there).
   try { store.addToAlbum(albumEntry(current, today)); } catch (e) { console.warn('album: not saved', e); }
   newLore.forEach(id => sessionNewLore.add(id));
-  renderJourney(newLore, newIncident);
+  renderJourney(newLore, newIncident, newRare);
 }
 
 // ── your year, one diary entry at a time ───────────────────────────────────
 // The diary is a single page you leaf through with Back and Next. Past the last entry
 // comes the verdict, with the whole year listed underneath as a summary.
-function renderJourney(newLore, newIncident = null) {
+function renderJourney(newLore, newIncident = null, newRare = null) {
   resetScreen(); header();
   const i = current.picked;
   const p = current.planets[i];
@@ -354,7 +363,7 @@ function renderJourney(newLore, newIncident = null) {
   };
   const forward = () => { if (atEnd()) finish(); else show(at + 1); };
   const backward = () => { if (at > 0) show(at - 1); };
-  const onward = () => { renderReveal(false, newLore, newIncident); scrollTo({ top: 0 }); };
+  const onward = () => { renderReveal(false, newLore, newIncident, newRare); scrollTo({ top: 0 }); };
   next.onclick = () => {
     if (pressBusy) { pressBusy = false; return; }
     if (done) onward(); else if (!busy) forward();
@@ -392,7 +401,7 @@ function renderJourney(newLore, newIncident = null) {
 }
 
 // ── reveal ─────────────────────────────────────────────────────────────────
-function renderReveal(animate, newLore = [], newIncident = null) {
+function renderReveal(animate, newLore = [], newIncident = null, newRare = null) {
   resetScreen(); header();
   const picked = current.picked;
   const fate = current.planets[picked].fate;
@@ -440,6 +449,8 @@ function renderReveal(animate, newLore = [], newIncident = null) {
     chips.push(h('button', { type: 'button', class: 'chip', onclick: openCodex, title: titles.map(e => e.title).join(' · ') }, label));
   }
   const incident = newIncident && killers().find(k => k.id === newIncident);
+  if (newRare) chips.push(h('button', { type: 'button', class: 'chip rare-chip', onclick: () => showAlbum('planets') },
+    `RARE FOUND: ${Object.keys(store.rares()).length}/${CONTENT.rares.length}`));
   if (incident) chips.push(h('button', { type: 'button', class: 'chip incident-chip', onclick: () => openRegister(undefined, newIncident) }, `NEW INCIDENT: ${incidentNo(incident.num)}`));
   if (chips.length) {
     setTimeout(() => play('codex'), 250);
@@ -461,7 +472,9 @@ function detail(p, i, typing) {
   const el = h('div', { class: 'detail' },
     h('div', {}, planetCanvas(p, `Planet ${ROMAN[i]}: ${p.name}`, { revealed: true })),
     h('div', {},
+      p.rare ? rareBadge() : null,
       h('div', { class: 'name' }, `${ROMAN[i]} · ${p.name}`, isPick ? h('span', { class: 'yours-badge' }, 'YOUR PICK') : null),
+      p.rare ? rareTitle(p.rare) : null,
       h('div', { class: 'pip' }, pipText(p)),
       brochure,
       h('div', { class: 'statsline' }, fmtStats(p)),
@@ -495,7 +508,7 @@ async function share() {
   const planet = daily.planets[rec.slot];
   const modifier = (planet.modifier && planet.modifier.title) || null;
   const text = shareText({ dayNo: dayNumber(today), slot: rec.slot, survived: rec.survived, deathDay: rec.deathDay, streak: st.streak, rate: st.rate,
-    url: location.origin + location.pathname, name: planet.name, modifier });
+    url: location.origin + location.pathname, name: planet.name, modifier, rare: planet.rare && planet.rare.title });
   const card = { planet, name: planet.name, dayNo: dayNumber(today), survived: rec.survived, deathDay: rec.deathDay, streak: st.streak, modifier, site: location.host };
   let blob = null;
   try { blob = await shareCardBlob(card); } catch (e) { console.warn('share card failed', e); }
@@ -561,7 +574,8 @@ function openCodex() {
 }
 $('#btn-codex').addEventListener('click', openCodex);
 // The album, on its Planets tab or (openRegister) its Incident Register tab.
-const showAlbum = (tab, record = store.register(), highlight = null) => openAlbum(modal, store.album(), groupRegister(record), { tab, highlight });
+const rareCount = () => ({ found: CONTENT.rares.filter(r => store.rares()[r.id]).length, total: CONTENT.rares.length });
+const showAlbum = (tab, record = store.register(), highlight = null) => openAlbum(modal, store.album(), groupRegister(record), { tab, highlight, rares: rareCount() });
 const openRegister = (record, highlight) => showAlbum('incidents', record, highlight);
 $('#btn-album').addEventListener('click', () => showAlbum('planets'));
 
