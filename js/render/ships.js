@@ -3,11 +3,11 @@
 // into its own low-res canvas (hard pixel edges, flat shading, ordered dithering, lit from the
 // sun), then copied to one overlay canvas behind the planets. Off when motion is off.
 import { createRng } from '../rng.js';
+import { toView } from '../ui/orbits.js';
 
 const SCALE = 2;                  // CSS px per drawn pixel
 const SHIP_PX = 9;                // a ship's length in drawn pixels
 const BOX = 24;                   // each ship's own canvas, drawn pixels square
-const SIN_E = 0.5, COS_E = Math.sqrt(3) / 2;   // the map plane's tilt (orbits.js TILT = 0.5)
 const SPEED = [34, 52];           // CSS px per second
 const TURN = 2.4;                 // radians per second
 const LOOK = 44;                  // how far ahead a ship watches for planets, CSS px
@@ -167,14 +167,16 @@ export function stepShips(ships, dt, w, h, obstacles) {
 }
 
 // ── drawing ──
-const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + 0.5) / 16);
+export const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + 0.5) / 16);
 
-/** Rasterizes one ship into img (BOX×BOX ImageData), centred, lit from the direction (lx, ly). */
-export function drawShip(img, s, lx, ly) {
+/** Rasterizes one ship into img (BOX×BOX ImageData), centred, lit from the direction (lx, ly),
+ *  seen from above the map's plane as steeply as its tilt (ring height / width) says. */
+export function drawShip(img, s, lx, ly, tilt = 0.5, heading = s.heading) {
   const data = img.data, W = img.width;
+  const SIN_E = tilt, COS_E = Math.sqrt(Math.max(0, 1 - tilt * tilt));
   data.fill(0);
   // Heading is on screen; the plane is squashed by the tilt, so undo that for the yaw.
-  const yaw = Math.atan2(Math.sin(s.heading) / SIN_E, Math.cos(s.heading));
+  const yaw = Math.atan2(Math.sin(heading) / SIN_E, Math.cos(heading));
   const cy = Math.cos(yaw), sy = Math.sin(yaw), cb = Math.cos(s.bank), sb = Math.sin(s.bank);
   const L = norm([lx, ly / SIN_E, 0.7]);
   const toWorld = ([x, y, z]) => {
@@ -206,12 +208,12 @@ export function drawShip(img, s, lx, ly) {
   }
 }
 
-function put(data, W, x, y, c) {
+export function put(data, W, x, y, c) {
   if (x < 0 || y < 0 || x >= W || y >= W) return;
   const i = (y * W + x) * 4;
   data[i] = c[0]; data[i + 1] = c[1]; data[i + 2] = c[2]; data[i + 3] = 255;
 }
-function fillTri(data, W, [a, b, c], shade) {
+export function fillTri(data, W, [a, b, c], shade) {
   const area = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
   if (area === 0) return;
   const x0 = Math.max(0, Math.min(a[0], b[0], c[0])), x1 = Math.min(W - 1, Math.max(a[0], b[0], c[0]));
@@ -225,7 +227,9 @@ function fillTri(data, W, [a, b, c], shade) {
 }
 
 /**
- * Adds the ships' overlay canvas to map. update(dt, layout, obstacles) moves and draws them;
+ * Adds the ships' overlay canvas to map. update(dt, layout, view, obstacles) moves and draws
+ * them: they fly in layout (the map at its starting tilt, where obstacles are too) and are
+ * drawn on the plane as view (the same map, tipped by a drag) shows it, so they stay on it.
  * hide() clears them away while motion is off.
  */
 export function mountShips(map, seed) {
@@ -240,8 +244,8 @@ export function mountShips(map, seed) {
   const img = sctx.createImageData(BOX, BOX);
   let ships = null, w = 0, h = 0, shown = false, acc = 0;
 
-  function update(dt, layout, obstacles) {
-    if (!layout) return;
+  function update(dt, layout, view, obstacles) {
+    if (!layout || !view) return;
     if (layout.w !== w || layout.h !== h) {
       w = layout.w; h = layout.h;
       canvas.width = Math.ceil(w / SCALE); canvas.height = Math.ceil(h / SCALE);
@@ -254,11 +258,16 @@ export function mountShips(map, seed) {
     if (acc < 1 / 30) return;                     // redraw at a chunky 30 fps
     acc = 0;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
+    // From the starting tilt to the view's, as the planets go (orbits.js toView): the plane
+    // shrinks outside the sun's clearance, and its depth axis stretches or squashes with the tilt.
     for (const s of [...ships].sort((a, b) => a.y - b.y)) {
       if (s.away > 0) continue;
-      drawShip(img, s, layout.cx - s.x, layout.cy - s.y);
+      const { x, y } = toView(layout, view, s.x, s.y);
+      const ahead = toView(layout, view, s.x + Math.cos(s.heading), s.y + Math.sin(s.heading));
+      const heading = Math.atan2(ahead.y - y, ahead.x - x);
+      drawShip(img, s, view.cx - x, view.cy - y, view.tilt, heading);
       sctx.putImageData(img, 0, 0);
-      ctx.drawImage(sprite, Math.round(s.x / SCALE - BOX / 2), Math.round(s.y / SCALE - BOX / 2));
+      ctx.drawImage(sprite, Math.round(x / SCALE - BOX / 2), Math.round(y / SCALE - BOX / 2));
     }
   }
   function hide() {

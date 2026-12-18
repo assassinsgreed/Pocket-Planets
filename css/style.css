@@ -19,6 +19,9 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; min-height: 100%; }
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+/* the body is the screen: the header on top, frozen, and the page scrolling in #scroller under it */
+body { height: 100vh; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
+#scroller { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; }
 body {
   background: var(--bg);
   color: var(--text);
@@ -39,16 +42,13 @@ a { color: var(--pip); }
 .nowrap { white-space: nowrap; }
 
 .wrap {
-  max-width: 1040px; margin: 0 auto; padding: 16px;
+  /* 80% of a desktop screen (never under the old 1040px, capped on ultrawides) */
+  max-width: clamp(1040px, 80vw, 1680px); margin: 0 auto; padding: 22px 16px 16px;
   padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right));
-  /* at least a screen tall, with the stats bar and footer pinned to its bottom: when the
-     screen above changes height (a different card in the panel), they stay put */
-  box-sizing: border-box; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column;
+  box-sizing: border-box; min-height: 100%; display: flex; flex-direction: column;
 }
+/* the header, the scroller and the footer share the screen; the page's column ends at main */
 .wrap > main { margin-bottom: 18px; }
-.wrap > #stats { margin-top: auto; }
-/* with no stats bar (Endless), the footer takes the push itself */
-.wrap > #stats[hidden] + footer { margin-top: auto; }
 
 /* ── panels & buttons ─────────────────────────────────────────────────── */
 .panel {
@@ -84,19 +84,43 @@ button:disabled { opacity: 0.5; cursor: default; }
 /* a full-width band in the buttons' blue, with a bevel line under it. The border-image paints
    past the column's edges to the screen's, without adding width (no sideways scroll). */
 header.top {
-  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
-  margin: -16px 0 22px; padding: 14px 0 16px;
+  flex: none; position: relative; z-index: 30; /* above the phone's map sheet */
+  padding: 0 16px; padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right));
   border-image: linear-gradient(to bottom, var(--panel-2) calc(100% - 6px), var(--hi) 0 calc(100% - 3px), #000 0) fill 0 / 0 / 0 100vmax;
+}
+/* the header's contents line up with the page's column below */
+header.top .bar {
+  max-width: calc(clamp(1040px, 80vw, 1680px) - 32px); margin: 0 auto;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  padding: 14px 0 16px;
 }
 header.top .sub { font-family: 'PressStart', monospace; font-size: 10px; color: var(--dim); margin-top: 6px; }
 header.top nav { display: flex; gap: 8px; flex-wrap: wrap; }
-.intro { text-align: center; margin: 4px 0 16px; color: var(--dim); }
+/* the pick screen's briefing bar: welcome, modifier, Map/List toggle (and, in endless, the run so far) */
+.intro-card { position: relative; margin: 16px 0 14px; padding: 16px 14px 10px; }
+/* Map/List: two small tabs on the card's top edge, at the right (the run tab takes the left) */
+.intro-card .view-toggle { position: absolute; top: -13px; right: 14px; margin: 0; }
+.intro-card .view-toggle button { min-width: 0; padding: 4px 10px; font-size: 9px; line-height: 1.4; border-width: 2px; }
+.intro-card .view-toggle button + button { margin-left: -2px; }
+@media (max-width: 720px) {
+  /* small on the edge like the run tab, but with a full-size tap area round each one */
+  .intro-card .view-toggle button { position: relative; min-height: 0; padding: 4px 10px; font-size: 9px; }
+  .intro-card .view-toggle button::after { content: ''; position: absolute; inset: -12px -2px; }
+  /* room for both tabs on a narrow phone, even with a long run */
+  .intro-card .run-word { display: none; }
+}
+.intro { margin: 0; color: var(--dim); line-height: 1.25; }
 .intro b { color: var(--gold); font-weight: normal; }
+/* the endless run, as a tab sitting on the briefing card's top edge */
+.run-tab { position: absolute; top: -9px; left: 14px; white-space: nowrap; padding: 2px 8px;
+  font-family: 'PressStart', monospace; font-size: 9px; line-height: 1.4; color: var(--pip); background: var(--panel); border: 2px solid var(--pip); }
 .mode-banner { font-family: 'PressStart', monospace; font-size: 10px; color: var(--pip); text-align: center; margin-bottom: 10px; }
-/* the round's daily modifier */
-.modifier { max-width: 760px; margin: 0 auto 16px; padding: 8px 12px; text-align: center; background: #2a0d2a; border: 2px dashed #ff8ad8; color: #f3c9e6; }
-.modifier .mt { font-family: 'PressStart', monospace; font-size: 11px; color: #ff8ad8; margin-bottom: 4px; line-height: 1.5; }
+/* the round's modifier: the title as a tag, the text under it */
+.modifier { max-width: 760px; margin: 0 auto 14px; padding: 5px 10px; text-align: center; background: #2a0d2a; border-left: 3px solid #ff8ad8; color: #f3c9e6; line-height: 1.25; }
+.modifier .mt { display: block; margin-bottom: 4px; font-family: 'PressStart', monospace; font-size: 9px; color: #ff8ad8; text-transform: uppercase; }
+.modifier .mx { display: block; }
 .modifier .mt::before { content: '★ '; }
+.intro-card .modifier, .result-card .modifier { max-width: none; margin: 8px 0 0; text-align: inherit; }
 
 /* ── pick grid ────────────────────────────────────────────────────────── */
 .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
@@ -124,17 +148,24 @@ header.top nav { display: flex; gap: 8px; flex-wrap: wrap; }
 .view-toggle button { min-width: 88px; }
 .view-toggle button + button { margin-left: -3px; }
 .view-toggle button[aria-pressed="true"] { background: #4a3300; color: var(--gold); border-color: #ffdf80 #2a1a00 #2a1a00 #ffdf80; }
-.solar { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 16px; align-items: start; }
+/* the map stops growing at ~770px (orbits.js), so on wide screens the extra room goes to the card */
+.solar { display: grid; grid-template-columns: minmax(0, 1fr) clamp(380px, 36%, 600px); gap: 16px; align-items: start; }
 .solar-stage { min-width: 0; display: flex; justify-content: center; }
-.solar-map { position: relative; margin: 0 auto; }
-.solar-map .ring { position: absolute; border: 2px dashed #3a3170; border-radius: 50%; box-sizing: border-box; pointer-events: none; }
-.solar-map .ships { position: absolute; left: 0; top: 0; z-index: 1; pointer-events: none; image-rendering: pixelated; image-rendering: crisp-edges; }
-.solar-map .ring.chosen { border-color: #8a6a1a; border-style: solid; }
+.solar-map { position: relative; margin: 0 auto; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.solar-map.turning, .solar-map.turning .orbit-planet { cursor: grabbing; }
+.solar-map .orbits { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+/* orbits are ellipses (orbits.js): a 2px dash whatever the tilt squashes them to */
+.solar-map .ring { fill: none; stroke: #3a3170; stroke-width: 2; stroke-dasharray: 6 6; vector-effect: non-scaling-stroke; }
+.solar-map .ships, .solar-map .comet { position: absolute; left: 0; top: 0; z-index: 1; pointer-events: none; image-rendering: pixelated; image-rendering: crisp-edges; }
+.solar-map .ring.chosen { stroke: #8a6a1a; stroke-dasharray: none; }
 /* a chunky pixel sun: hard-edged bands, no smooth gradient */
 .solar-map .sun {
-  position: absolute; border-radius: 50%; z-index: 1;
-  background: radial-gradient(circle, #fff6c8 0 30%, #ffd25a 30% 55%, #ff9a2a 55% 78%, #c4501a 78% 100%);
-  box-shadow: 0 0 0 4px rgba(255, 160, 40, 0.25), 0 0 0 10px rgba(255, 120, 30, 0.12), 0 0 30px 8px rgba(255, 170, 60, 0.35);
+  /* between the far planets (z-index 2-6) and the near ones (8-12), for a map tipped flat */
+  position: absolute; border-radius: 50%; z-index: 7;
+  /* each day's sun has its own kind, size and spots (orbits.js systemShape; solar.js paints it) */
+  background: var(--sun-disc, radial-gradient(circle, #fff6c8 0 30%, #ffd25a 30% 55%, #ff9a2a 55% 78%, #c4501a 78% 100%));
+  --g: var(--sun-glow, 255, 160, 40);
+  box-shadow: 0 0 0 4px rgba(var(--g), 0.25), 0 0 0 10px rgba(var(--g), 0.12), 0 0 30px 8px rgba(var(--g), 0.35);
 }
 .solar-map .orbit-planet {
   position: absolute; left: 0; top: 0; padding: 0; min-height: 0; border: none; background: transparent;
@@ -169,7 +200,7 @@ header.top nav { display: flex; gap: 8px; flex-wrap: wrap; }
 .solar-body > .slot:not(.shown) { visibility: hidden; }
 .solar-body > .slot:has(> .hint) { align-self: center; }
 /* with nothing hovered or chosen the panel is only as tall as the hint, not the tallest card:
-   the stats bar and footer are pinned to the screen's bottom, so it growing moves nothing */
+   the footer is pinned to the screen's bottom, so it growing moves nothing */
 .solar-body:has(> .slot.shown > .hint) > .slot:not(.shown) { display: none; }
 .solar-panel .hint { margin: 0; color: var(--dim); text-align: center; padding: 30px 0; }
 .solar-panel .sheet-close { display: none; }
@@ -181,13 +212,15 @@ header.top nav { display: flex; gap: 8px; flex-wrap: wrap; }
   .solar-panel .details { flex: 1 1 auto; }
   .solar-panel .facts { flex: 0 1 auto; min-height: 60px; overflow-y: auto; overscroll-behavior: contain; padding-right: 8px; }
 }
-.solar-panel .facts::-webkit-scrollbar { width: 14px; }
-.solar-panel .facts::-webkit-scrollbar-track { background: var(--lo); border: 2px solid; border-color: #000 #2a2258 #2a2258 #000; }
-.solar-panel .facts::-webkit-scrollbar-thumb { background: var(--panel-2); border: 3px solid; border-color: var(--hi) var(--lo) var(--lo) var(--hi); min-height: 28px; }
-.solar-panel .facts::-webkit-scrollbar-thumb:hover { background: #2c2268; }
-.solar-panel .facts::-webkit-scrollbar-button { display: none; }
+/* every scrollbar in the game wears the same chunky bevelled look */
+::-webkit-scrollbar { width: 14px; height: 14px; }
+::-webkit-scrollbar-track { background: var(--lo); border: 2px solid; border-color: #000 #2a2258 #2a2258 #000; }
+::-webkit-scrollbar-thumb { background: var(--panel-2); border: 3px solid; border-color: var(--hi) var(--lo) var(--lo) var(--hi); min-height: 28px; min-width: 28px; }
+::-webkit-scrollbar-thumb:hover { background: #2c2268; }
+::-webkit-scrollbar-button { display: none; }
+::-webkit-scrollbar-corner { background: var(--lo); }
 @supports not selector(::-webkit-scrollbar) {
-  .solar-panel .facts { scrollbar-color: var(--hi) var(--lo); }
+  * { scrollbar-color: var(--hi) var(--lo); }
 }
 
 /* the short facts list, on pick cards and in the reveal */
@@ -303,7 +336,9 @@ header.top nav { display: flex; gap: 8px; flex-wrap: wrap; }
 
 /* ── stats ────────────────────────────────────────────────────────────── */
 #stats[hidden] { display: none; }
-#stats { margin-top: 18px; display: flex; gap: 18px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+/* Daily's stats bar, just under the header */
+/* it hangs off the header: pulled up over the header's bottom margin, no top edge of its own */
+#stats { margin: -22px 0 22px; border-top: 0; padding: 8px 16px; display: flex; gap: 18px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
 #stats .nums { display: flex; gap: 20px; flex-wrap: wrap; }
 #stats .num b { display: block; font-family: 'PressStart', monospace; font-size: 16px; color: var(--gold); font-weight: normal; }
 #stats .num span { font-size: 18px; color: var(--dim); }
@@ -357,7 +392,28 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; box-si
 .album .log-head.alive { color: var(--good); }
 .album .log-head.dead { color: var(--bad); }
 .album .log li { grid-template-columns: 92px 1fr; }
-.codex-thread { margin-bottom: 18px; }
+/* a dialog's ✕: floated into the top corner, and stuck there as the panel scrolls */
+.modal-close { float: right; position: sticky; top: 0; z-index: 2; min-width: 44px; min-height: 44px; margin: -6px -8px 4px 10px; padding: 4px; font-family: system-ui, sans-serif; font-size: 18px; line-height: 1; }
+/* a modal's pinned header (album): tabs or a back button on the left, the ✕ on the right.
+   It reaches over the panel's padding so nothing scrolls past above it. */
+.modal-head { position: sticky; top: -14px; z-index: 3; display: flex; gap: 6px;
+  margin: -14px -16px 12px; padding: 6px 6px 0; background: var(--panel); border-bottom: 3px solid var(--lo); }
+/* the tabs, the back button and the ✕ all sit on the rule like tabs, one height */
+.modal-head > * { margin-bottom: -3px; }
+.modal-head > .tabs { flex: 1; min-width: 0; gap: 6px; }
+.modal-head .modal-close { float: none; position: static; margin: 0 0 -3px auto; flex: none; min-height: 0; }
+dialog .panel { scroll-padding-top: 70px; }
+/* the album keeps one size whichever tab or page it shows */
+dialog .panel.album { height: 82vh; height: 82dvh; }
+.codex-thread { margin-bottom: 8px; }
+.codex-thread[open] { margin-bottom: 18px; }
+.codex-thread summary { list-style: none; cursor: pointer; min-height: 32px; display: flex; align-items: center; padding: 4px 0; }
+.codex-thread summary::-webkit-details-marker { display: none; }
+.codex-thread summary::before { content: '▶'; font-size: 9px; color: var(--pip); margin-right: 8px; }
+.codex-thread[open] summary::before { content: '▼'; }
+.codex-thread summary:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.codex-thread summary h3 { flex: 1; margin: 0; }
+.codex-thread[open] summary { margin-bottom: 6px; }
 .codex-thread h3 { display: flex; justify-content: space-between; color: var(--gold); }
 .codex-entry { margin: 0 0 10px; padding: 8px 10px; background: #0d0a24; border-left: 3px solid var(--hi); }
 .codex-entry .t { font-family: 'PressStart', monospace; font-size: 10px; color: var(--pip); margin-bottom: 4px; }
@@ -369,7 +425,8 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; box-si
 
 /* the header's band, mirrored: bevel line on top, flush with the screen's bottom */
 footer {
-  margin: 26px 0 -16px; padding: 16px 0 calc(14px + env(safe-area-inset-bottom));
+  flex: none; position: relative; z-index: 30;
+  margin: 0; padding: 12px 16px calc(10px + env(safe-area-inset-bottom));
   text-align: center; font-size: 17px; color: var(--dim);
   border-image: linear-gradient(to bottom, #000 3px, var(--hi) 0 6px, var(--panel-2) 0) fill 0 / 0 / 0 100vmax;
 }
@@ -391,6 +448,8 @@ body.fx .fuzz::after {
 body.fx main, body.fx header, body.fx #stats, body.fx dialog {
   text-shadow: 1px 0 rgba(255, 40, 90, 0.28), -1px 0 rgba(40, 200, 255, 0.28), 0 0 3px rgba(200, 190, 255, 0.25);
 }
+canvas.planet.turnable { cursor: grab; touch-action: none; }
+canvas.planet.turnable:active { cursor: grabbing; }
 body.fx canvas.planet { filter: blur(0.35px) saturate(1.1); }
 
 @media (max-width: 720px) {
@@ -430,9 +489,12 @@ body.fx canvas.planet { filter: blur(0.35px) saturate(1.1); }
   /* 44px tap targets; nothing in the pixel font below 10px */
   button, .btn { font-size: 10px; padding: 8px 10px; min-height: 44px; }
   .tabs button { font-size: 10px; padding: 8px 10px; }
-  header.top { gap: 10px; margin: -10px 0 16px; padding: 10px 0 12px; }
-  footer { margin-bottom: -10px; padding: 12px 0 calc(10px + env(safe-area-inset-bottom)); }
-  header.top > div { min-width: 0; }
+  .wrap { padding-top: 16px; }
+  #stats { margin-top: -16px; margin-bottom: 16px; }
+  header.top { padding: 0 10px; padding-left: max(10px, env(safe-area-inset-left)); padding-right: max(10px, env(safe-area-inset-right)); }
+  header.top .bar { gap: 10px; padding: 10px 0 12px; }
+  footer { padding: 8px 10px calc(6px + env(safe-area-inset-bottom)); font-size: 15px; }
+  header.top .bar > div { min-width: 0; }
   header.top nav { width: 100%; gap: 4px; flex-wrap: nowrap; }
   header.top nav button { flex: 1 1 auto; padding: 8px 3px; white-space: nowrap; }
   /* the diary's buttons stay on screen, under a long summary too */
@@ -446,6 +508,7 @@ body.fx canvas.planet { filter: blur(0.35px) saturate(1.1); }
   .journey .skip .wide { display: none; }
   .detail { gap: 10px; }
   #stats .nums { gap: 14px; }
+  #stats { margin-top: -16px; }
   .detail { grid-template-columns: 1fr; }
   .detail canvas { max-width: 200px; margin: 0 auto; }
   h1 { font-size: 16px; }
@@ -480,14 +543,48 @@ header.top nav button.icon.off-by-fx { opacity: 0.6; }
 @media (max-width: 400px) { header.top nav { flex-wrap: wrap; } }
 
 /* ── crew poll (daily reveal) ───────────────────────────────────────────── */
-.poll { max-width: 520px; margin: 0 auto 24px; }
-.poll .poll-title { text-align: center; }
+/* the reveal's result card: on the daily, the verdict and the crew poll side by side, split by a
+   rule; the planets get the full width below. Endless has the verdict and Next alone. */
+.result-card { display: grid; grid-template-columns: minmax(0, 1fr) clamp(380px, 36%, 600px); gap: 24px; align-items: center; margin-bottom: 24px; }
+/* Endless: full width, like the planets below. Run and verdict | why | Next, in one row. */
+.result-card.solo { grid-template-columns: minmax(0, 1fr) auto; gap: 28px; }
+.result-card.solo .verdict { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 28px; align-items: center; text-align: left; }
+.result-card.solo .v-head { text-align: center; padding-right: 28px; border-right: 2px solid var(--lo); }
+.result-card.solo .verdict .big { margin: 4px 0 2px; }
+.result-card.solo .why-sum { margin: 8px 0 0; max-width: none; }
+.result-card.solo .after { margin: 0; }
+.result-card .verdict { margin-bottom: 0; }
+.result-card .after { margin: 14px 0 4px; }
+.result-card .mode-banner { margin-bottom: 4px; }
+.reveal-side { align-self: stretch; display: flex; flex-direction: column; justify-content: center; border-left: 2px solid var(--lo); padding-left: 20px; }
+.reveal-main { min-width: 0; }
+.poll { margin: 0; }
+/* title and the day's total share one line (they stack, centred, if there's no room) */
+.poll-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 16px; border-bottom: 2px solid var(--lo); padding-bottom: 8px; }
+.poll-head .poll-title { margin: 0; }
+.poll-head .poll-total:empty { display: none; }
+@media (max-width: 860px) { .poll-head { justify-content: center; text-align: center; } }
+.reveal-side .poll-table .poll-bar-cell { width: 24%; }
+.reveal-side .poll-table .poll-pct { width: 3.8em; }
+.reveal-side .poll-table { margin-top: 4px; }
+.reveal-side .poll-table td { padding: 3px 4px; }
+.poll-actions { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px 16px; margin-top: 8px; padding-top: 8px; border-top: 2px solid var(--lo); text-align: center; }
+@media (max-width: 860px) {
+  /* one column: verdict, then the poll and Share (under a rule), then the planets */
+  .result-card { grid-template-columns: minmax(0, 1fr); gap: 16px; margin-bottom: 20px; }
+  .reveal-side { border-left: none; padding-left: 0; border-top: 2px solid var(--lo); padding-top: 14px; }
+  .result-card.solo { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .result-card.solo .verdict { grid-template-columns: minmax(0, 1fr); gap: 8px; text-align: center; }
+  .result-card.solo .v-head { padding-right: 0; border-right: none; }
+  .poll { max-width: 520px; margin: 0 auto; width: 100%; box-sizing: border-box; }
+}
 .poll-status { font-family: 'PressStart', monospace; font-size: 10px; color: var(--dim); text-align: center; margin: 8px 0; line-height: 1.6; }
 .poll-status.lost { color: var(--bad); }
 .poll-table { width: 100%; table-layout: fixed; border-collapse: collapse; margin: 8px 0 0;
   font-family: 'PressStart', monospace; font-size: 10px; color: var(--text); }
 .poll-table th, .poll-table td { padding: 6px 4px; white-space: nowrap; vertical-align: middle; text-align: left; }
-.poll-table th { color: var(--dim); font-weight: normal; font-size: 8px; border-bottom: 2px solid var(--lo); }
+/* the column heads (#, Planet, Picks) are plain from the rows: kept for screen readers only */
+.poll-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .poll-table .poll-label { width: 4.6em; }
 .poll-table .poll-name { overflow: hidden; text-overflow: ellipsis; }
 .poll-table .poll-bar-cell { width: 28%; }
@@ -497,10 +594,9 @@ header.top nav button.icon.off-by-fx { opacity: 0.6; }
 .poll-fill { display: block; height: 100%; background: var(--hi); }
 .poll-row.mine { color: var(--gold); }
 .poll-row.mine .poll-fill { background: var(--gold); }
-.poll-total { font-family: 'PressStart', monospace; font-size: 10px; color: var(--dim); text-align: center; margin: 12px 0 0; }
+.poll-total { font-family: 'PressStart', monospace; font-size: 10px; color: var(--dim); margin: 0; }
 
 /* incident register (album tab) */
-.album-tabs { margin-bottom: 12px; }
 .incident { margin: 0 0 10px; padding: 8px 10px; background: #1a0a14; border-left: 3px solid var(--bad); }
 .incident .t { display: flex; justify-content: space-between; gap: 8px; font-family: 'PressStart', monospace; font-size: 10px; line-height: 1.6; color: var(--bad); margin-bottom: 4px; overflow-wrap: anywhere; }
 .incident .times { color: var(--gold); white-space: nowrap; }

@@ -49,7 +49,7 @@ export function helpPages() {
           fact('sky danger-harsh', 'SKY', 'Thunderstorms roll in every evening.', ['worse', 'MADE IT WORSE'])),
         h('p', {}, 'Some creatures could go either way. The rest of the planet decides: they warm to some things and take against others, ',
           'and a friend will step in when you need one. Afterwards the planet shows what ', b('WON IT OVER'), ' or ', b('PUT IT OFF'), '.'),
-        h('p', {}, 'Tap the diary, or press ', b('Space'), ', to read the next entry. ', b('Back'), ' (or ', b('←'), ') turns back a page.'),
+        h('p', {}, 'Tap the diary, or press ', b('Space'), ', to read the next entry. ', b('Prev'), ' (or ', b('←'), ') turns back a page.'),
       ],
     },
     {
@@ -64,7 +64,7 @@ export function helpPages() {
       title: 'Daily modifiers',
       body: [
         h('p', {}, 'On about a third of days (and endless rounds), something in the sector changes. A ', b('modifier'), ' banner says what:'),
-        h('div', { class: 'modifier' }, h('div', { class: 'mt' }, 'TODAY: Solar Maximum'), h('div', { class: 'mx' }, 'The local suns are at their busiest. Expect stormier skies.')),
+        h('div', { class: 'modifier' }, h('span', { class: 'mt' }, 'Solar Maximum'), ' ', h('span', { class: 'mx' }, 'The local suns are at their busiest. Expect stormier skies.')),
         h('p', {}, 'A modifier changes what turns up, or the odds. It is the same for everyone that day, and every day still has a planet you can survive.'),
       ],
     },

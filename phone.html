@@ -24,7 +24,7 @@
   f.onload = () => setTimeout(() => {
     const d = f.contentDocument;
     if (click) for (const sel of click.split('|')) d.querySelector(sel)?.click();
-    if (scroll) f.contentWindow.scrollTo(0, scroll === 'end' ? 1e6 : +scroll);
+    if (scroll) (d.getElementById('scroller') || f.contentWindow).scrollTo(0, scroll === 'end' ? 1e6 : +scroll);
     const over = d.documentElement.scrollWidth - d.documentElement.clientWidth;
     const p = document.createElement('p');
     p.id = 'overflow';

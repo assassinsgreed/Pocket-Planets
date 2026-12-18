@@ -6,11 +6,17 @@ import { h, clear } from './dom.js';
 import { ROMAN } from '../share.js';
 import { percentages } from '../poll.js';
 
-export function pollPanel({ yourSlot, names = [], load }) {
+// `actions` (the share button, the countdown) sit under the counts whatever the poll does:
+// a lost connection still leaves them there. card: false leaves off the panel frame, for a
+// poll that sits inside another card.
+export function pollPanel({ yourSlot, names = [], load, actions = [], card = true }) {
   const status = h('p', { class: 'poll-status' }, 'Receiving transmission…');
-  const body = h('div', { class: 'poll-body' }, status);
-  const el = h('section', { class: 'poll panel', 'aria-live': 'polite' },
-    h('h2', { class: 'poll-title' }, 'BRIGHTWELL CREW POLL'), body);
+  const body = h('div', { class: 'poll-body', 'aria-live': 'polite' }, status);
+  // the head of the poll carries the day's total beside the title, to keep the panel short
+  const totalEl = h('p', { class: 'poll-total' });
+  const el = h('section', { class: card ? 'poll panel' : 'poll' },
+    h('div', { class: 'poll-head' }, h('h2', { class: 'poll-title' }, 'BRIGHTWELL CREW POLL'), totalEl), body,
+    actions.length ? h('div', { class: 'poll-actions' }, ...actions) : null);
 
   let loading;
   try { loading = Promise.resolve(load()); } catch (e) { loading = Promise.reject(e); }
@@ -42,8 +48,8 @@ export function pollPanel({ yourSlot, names = [], load }) {
           h('th', { scope: 'col', class: 'poll-bar-cell' }, h('span', { class: 'sr' }, 'Bar')),
           h('th', { scope: 'col', class: 'poll-pct' }, 'Picks'),
           h('th', { scope: 'col', class: 'poll-you' }, h('span', { class: 'sr' }, 'Yours')))),
-        h('tbody', {}, ...rows)),
-      h('p', { class: 'poll-total' }, `${total.toLocaleString()} ${total === 1 ? 'colonist' : 'colonists'} today`));
+        h('tbody', {}, ...rows)));
+    totalEl.textContent = `${total.toLocaleString()} ${total === 1 ? 'colonist' : 'colonists'} today`;
   }).catch(e => {
     console.warn('poll: not loaded', e);
     status.textContent = 'Connection to Brightwell Interstellar lost.';

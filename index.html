@@ -16,8 +16,8 @@
 <body class="fx">
   <canvas id="stars" aria-hidden="true"></canvas>
   <div class="fuzz" aria-hidden="true"></div>
-  <div class="wrap">
-    <header class="top">
+  <header class="top">
+    <div class="bar">
       <div>
         <h1>POCKET PLANETS <small class="ver"><!--VERSION-->dev<!--/VERSION--></small></h1>
         <div class="sub" id="dayline">BRIGHTWELL INTERSTELLAR</div>
@@ -30,15 +30,20 @@
         <button id="btn-fx" type="button" aria-pressed="true">FX: On</button>
         <button id="btn-sound" class="icon" type="button" aria-pressed="true" aria-label="Sound"></button>
       </nav>
-    </header>
-    <main id="screen" aria-live="polite"></main>
+    </div>
+  </header>
+  <!-- the page scrolls between the header and footer, which stay put: the scrollbar runs only between them -->
+  <div id="scroller">
+  <div class="wrap">
     <section id="stats" class="panel" aria-label="Your stats"></section>
-    <footer>
-      Inspired by HelmetSimulations' planet shorts · made with Claude ·
-      fonts VT323 &amp; Press Start 2P (OFL) ·
-      <span class="built"><!--BUILT-->unpublished build<!--/BUILT--></span>
-    </footer>
+    <main id="screen" aria-live="polite"></main>
   </div>
+  </div>
+  <footer>
+    Inspired by HelmetSimulations' planet shorts · made with Claude ·
+    fonts VT323 &amp; Press Start 2P (OFL) ·
+    <span class="built"><!--BUILT-->unpublished build<!--/BUILT--></span>
+  </footer>
   <dialog id="modal"></dialog>
   <noscript><p class="wrap">Pocket Planets needs JavaScript to dream up its planets.</p></noscript>
   <script type="module" src="js/ui/app.js"></script>

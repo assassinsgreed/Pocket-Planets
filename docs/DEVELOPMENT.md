@@ -60,14 +60,36 @@ hints), `js/sharecard.js` (the share PNG), `js/audio.js` (sound).
     from the bottom that never moves the page: its height is fixed as it opens, to
     the space under the map, and the card scrolls inside it). Hover
     previews, click or tap chooses, Live here in the panel picks. The geometry is
-    in `js/ui/orbits.js`: the innermost ring clears the sun, so no planet passes
-    behind it; inner rings go round faster (`LAPS`, 2–5 minutes a lap), so planets
-    sometimes pass in front of one another, the nearer drawn on top. A test checks
+    in `js/ui/orbits.js`: seen from straight above, every orbit clears the sun (tilted, an
+    inner planet may pass in front of it or partly behind it); inner rings go round faster (`LAPS`, 2–5 minutes a lap), so planets
+    sometimes pass in front of one another, the nearer drawn on top. Each day's
+    `systemShape(seed)` (its own random stream, cosmetic only) makes the orbits ellipses
+    (eccentricity 0.3–0.6, or nearly round one day in seven) with the sun at a focus, pointing
+    roughly one way so they nest, with Kepler timing, and picks the sun: yellow, orange, red,
+    white or blue, its size, sometimes spots. `fitOrbits` nests them so none comes within
+    `MIN_GAP` of the next all the way round, rounding them all off until the outermost fits. A test checks
     the sun clearance and bounds at several widths. FX off or reduced motion stops them.
+    Dragging anywhere on the map (planets included) works like dragging a planet: sideways
+    turns the system about the sun, up and down tips it (`tiltedLayout`, from 10° to straight
+    down; steeper, the system shrinks to fit the same box, but only outside the sun's
+    clearance, so rings are drawn as SVG paths and ships are carried by `toView`). The side you grab follows the
+    pointer, so a drag on the far side works the other way round. Tipped flat, far planets
+    pass behind the sun. The planets' globes turn and tip with the system (each map
+    planet's unmount has `.turnTo(yaw, pitch)`), so steeper shows more of their tops.
+    Every 45 s to 2 min (`COMET_GAP`, a fresh random wait each visit) a comet crosses the map
+    (`js/render/comet.js`): a jittered 20-triangle rock drawn like the ships, with a dithered
+    tail streaming away from the sun, on a path bent toward the sun but never into it. Like
+    the ships, it only runs while motion is on.
+    A drag never chooses a planet. The map takes touch drags too, so on
+    phones the page scrolls from outside it.
   - **List:** on screens up to 720px the cards are a scroll-snap carousel with
     I–IV tabs; wider, a 2×2 grid.
   - In both, keys `1`–`4` (and arrows) move between planets and focus the Live
     here button; on the map, Esc closes the phone sheet.
+- **Turning planets:** a planet in a card or panel (`planetCanvas` in `app.js`, so not
+  the map's) can be dragged round: `mountPlanet(..., { turnable: true })` in
+  `js/render/views.js`. Both renderers take the `{ yaw, pitch }` turn and keep the light
+  where it is. A drag never counts as a click (so it doesn't read the diary on).
 - **Diary:** Space/Enter anywhere, or a tap on the diary panel, reads on.
 - **Facts** are coloured by `lines[i].danger` like the diary's tones; `clue`
   lines show as SIGN. After the verdict each fact gets chips from

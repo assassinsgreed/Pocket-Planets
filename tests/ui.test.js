@@ -160,7 +160,7 @@ test('codex goals: the frontier thread points at its new worlds', () => {
   assert(/Look on /.test(g.hint), g.hint);
 });
 
-import { orbitOrder, orbitLayout, orbitPositions, LAPS, startAngle } from '../js/ui/orbits.js';
+import { orbitOrder, orbitLayout, tiltedLayout, orbitPositions, ringPath, toView, systemShape, SUNS, LAPS, startAngle, TILT, ELEVATION_MIN, ELEVATION_MAX } from '../js/ui/orbits.js';
 test('orbits: hottest planet nearest the sun, ties by slot', () => {
   const ps = [10, 60, -30, 20].map(tempC => ({ stats: { tempC } }));
   assertEq(orbitOrder(ps), [1, 3, 0, 2]);
@@ -180,24 +180,96 @@ test('orbits: slow, inner rings faster; planets start a quarter-turn apart', () 
     assert(Math.abs(d - Math.PI / 2) < 1e-6, `ring ${k} a quarter-turn on`);
   }
 });
-test('orbits: every planet stays in the map and clear of the sun, all the time', () => {
+test('orbits: every planet stays in the map and, seen from above, clear of the sun, all the time', () => {
   const a0 = startAngle('2026-12-17');
-  for (const width of [300, 360, 412, 560, 720, 1000]) {
-    const L = orbitLayout(width);
+  for (const width of [300, 360, 412, 560, 720, 1000]) for (const day of ['round', 1, 2, 3, 4, 5, 6]) {
+    const L = day === 'round' ? orbitLayout(width) : orbitLayout(width, systemShape(`2026-11-${day}`));
     assert(L.planetR * 2 >= 44, `${width}: tap target`);
     assert(L.w <= width, `${width}: fits`);
-    for (let s = 0; s < 1200; s++) {
-      const ps = orbitPositions(L, a0, s * 0.75);
+    for (let s = 0; s < 600; s++) {
+      const ps = orbitPositions(L, a0, s * 1.5);
       assertEq(ps.length, 4);
       ps.forEach((p, i) => {
         const r = L.planetR;
         assert(p.depth >= 0 && p.depth <= 1, 'depth');
         assert(p.x - r >= 0 && p.x + r <= L.w && p.y - r >= 0 && p.y + r <= L.h, `${width}: planet ${i} out of the map`);
-        assert(Math.hypot(p.x - L.cx, p.y - L.cy) >= L.sunR + r + 2, `${width}: planet ${i} touches the sun`);
+        assert(Math.hypot(p.x - L.cx, (p.y - L.cy) / L.tilt) >= L.sunR + r + 2, `${width}: planet ${i} touches the sun`);
       });
     }
   }
 });
+test('orbits: each day its own shapes and sun; orbits never cross; planets hurry near the sun', () => {
+  const shapes = Array.from({ length: 60 }, (_, d) => systemShape(`2026-12-${d}`));
+  assertEq(JSON.stringify(systemShape('2026-12-18')), JSON.stringify(systemShape('2026-12-18')), 'seeded');
+  const kinds = new Set(shapes.map(s => s.sun.kind));
+  assert(kinds.size >= 4, `sun kinds: ${[...kinds]}`);
+  assert(shapes.some(s => s.sun.spots.length) && shapes.some(s => !s.sun.spots.length), 'spots some days');
+  assert(new Set(shapes.map(s => s.sun.size.toFixed(2))).size > 20, 'sizes vary');
+  for (const s of shapes) assert(SUNS.some(k => k.kind === s.sun.kind && s.sun.size >= k.size[0] && s.sun.size <= k.size[1]), 'size in range');
+  for (const width of [300, 412, 720, 1000]) {
+    let oval = 0;
+    for (const shape of shapes) {
+      const L = orbitLayout(width, shape);
+      if (Math.min(...L.orbits.map(o => o.e)) > 0.15) oval++;
+      const rAt = ({ a, e, peri }, phi) => a * (1 - e * e) / (1 + e * Math.cos(phi - peri));
+      L.orbits.forEach((o, k) => {
+        assert(o.e >= 0 && o.e <= 0.6, `${width}: e ${o.e}`);
+        // (On the narrowest maps even round rings sit closer than that: there, only no crossing.)
+        const need = L.planetR * 0.5 * 3 <= orbitLayout(width).radii[3] - orbitLayout(width).radii[0] ? L.planetR * 0.35 : 0;
+        if (k) for (let phi = 0; phi < 2 * Math.PI; phi += 0.01) {
+          assert(rAt(o, phi) - rAt(L.orbits[k - 1], phi) >= need - 1e-6, `${width}: orbits ${k - 1} and ${k} too close at ${phi.toFixed(2)}`);
+        }
+      });
+      // The ring drawn is the path the planet takes.
+      assert(offRing(L, 2, 0.7, 40) < 1, `${width}: the planet is off its ring`);
+    }
+    if (width >= 720) assert(oval > shapes.length / 2, `${width}: most days have clearly oval orbits (${oval})`);
+  }
+  // Kepler: quicker at the nearest point than the farthest.
+  const L = orbitLayout(1000, { ...systemShape('x'), ecc: [0.45, 0.45, 0.45, 0.45] });
+  const o = L.orbits[3], speedAt = t => { const [a, b] = [t, t + 0.01].map(s => orbitPositions(L, 0, s)[3]); return Math.hypot((b.x - a.x), (b.y - a.y) / L.tilt); };
+  const at = []; for (let t = 0; t < LAPS[3]; t += 0.5) at.push({ t, d: Math.hypot(orbitPositions(L, 0, t)[3].x - L.cx, (orbitPositions(L, 0, t)[3].y - L.cy) / L.tilt) });
+  at.sort((a, b) => a.d - b.d);
+  assert(o.e > 0.2, `eccentric enough to tell: ${o.e}`);
+  assert(speedAt(at[0].t) > speedAt(at[at.length - 1].t) * 1.1, 'hurries near the sun');
+});
+// How far ring k's planet, `seconds` in, is from the ring as drawn (px).
+function offRing(V, k, a0, seconds) {
+  const p = orbitPositions(V, a0, seconds)[k];
+  const pts = [...ringPath(V, k, a0, 720).matchAll(/[ML]([-\d.]+) ([-\d.]+)/g)].map(m => [+m[1], +m[2]]);
+  return Math.min(...pts.map(([x, y], i) => {       // to the nearest segment
+    const [x2, y2] = pts[(i + 1) % pts.length], dx = x2 - x, dy = y2 - y;
+    const t = Math.max(0, Math.min(1, ((p.x - x) * dx + (p.y - y) * dy) / (dx * dx + dy * dy || 1)));
+    return Math.hypot(x + t * dx - p.x, y + t * dy - p.y);
+  }));
+}
+test('orbits: tipped any way, the system stays in the map and clear of the sun from above', () => {
+  const a0 = startAngle('2026-12-18');
+  for (const width of [300, 412, 720, 1000]) for (const day of ['round', 7, 8, 9]) {
+    const L = day === 'round' ? orbitLayout(width) : orbitLayout(width, systemShape(`2026-11-${day}`));
+    const same = tiltedLayout(L, Math.asin(TILT));
+    assertEq(same.radii.map(r => r.toFixed(6)), L.radii.map(r => r.toFixed(6)), `${width}: the start is the plain layout`);
+    assert(Math.abs(same.perspective - 0.15) < 1e-9, 'start perspective');
+    assertEq(tiltedLayout(L, -5).elevation, ELEVATION_MIN, 'no flatter than the minimum');
+    assertEq(tiltedLayout(L, 5).elevation, ELEVATION_MAX, 'no steeper than straight down');
+    for (let e = ELEVATION_MIN; e <= ELEVATION_MAX + 1e-9; e += 0.1) {
+      const V = tiltedLayout(L, e);
+      assertEq([V.w, V.h], [L.w, L.h], 'the map keeps its size');
+      for (let s = 0; s < 200; s++) {
+        orbitPositions(V, a0, s * 4.5).forEach((p, i) => {
+          const r = V.planetR;
+          assert(p.x - r >= 0 && p.x + r <= V.w && p.y - r >= 0 && p.y + r <= V.h, `${width}@${e.toFixed(1)}: planet ${i} out of the map`);
+          assert(Math.hypot(p.x - V.cx, (p.y - V.cy) / V.tilt) >= V.sunR + r + 2, `${width}@${e.toFixed(1)}: planet ${i} touches the sun`);
+        });
+      }
+      // The rings drawn are the planets' paths; ships, carried as planets are, keep clear of them.
+      assert(offRing(V, 3, a0, 33) < 1, `${width}@${e.toFixed(1)}: off its ring`);
+      const [p0] = orbitPositions(L, a0, 50), [q0] = orbitPositions(V, a0, 50), q = toView(L, V, p0.x, p0.y);
+      assert(Math.hypot(q.x - q0.x, q.y - q0.y) < 1e-6, `${width}@${e.toFixed(1)}: toView carries a planet to its place`);
+    }
+  }
+});
+
 import { mountSolarMap } from '../js/ui/solar.js';
 test('solar map: four planet buttons; choosing one fills the panel; destroy cleans up', () => {
   const box = document.createElement('div');
@@ -299,12 +371,51 @@ test('album: tabs switch between planets and incidents', () => {
     assert(!modal.textContent.includes('INCIDENT REGISTER'));
   } finally { modal.close(); modal.remove(); }
 });
+test('album: a Codex tab when given one; tabs and ✕ share the pinned header, no Close button', () => {
+  const modal = document.createElement('dialog');
+  document.body.append(modal);
+  try {
+    const codex = () => [Object.assign(document.createElement('h2'), { textContent: 'CODEX · 0/3' })];
+    openAlbum(modal, [], grouped([egg]), { tab: 'codex', codex });
+    const tab = name => [...modal.querySelectorAll('[role="tab"]')].find(b => b.textContent === name);
+    assertEq(tab('Codex').getAttribute('aria-selected'), 'true');
+    assert(modal.textContent.includes('CODEX · 0/3'));
+    for (const name of ['Planets', 'Incidents', 'Codex']) {
+      tab(name).click();
+      const head = modal.querySelector('.modal-head');
+      assert(head.querySelector('[role="tablist"]') && head.querySelector('.modal-close'), name);
+      assert(![...modal.querySelectorAll('button')].some(b => b.textContent === 'Close'), name);
+    }
+    modal.close();
+    openAlbum(modal, [], grouped([egg]));
+    assert(!tab('Codex'), 'no codex tab without a codex');
+  } finally { modal.close(); modal.remove(); }
+});
 test('register view: the new incident is starred and marked', () => {
   const el = renderRegister(grouped([egg]), { highlight: 't-moon-egg' });
   const row = el.querySelector('.incident.new');
   assert(row, 'marked');
   assert(row.textContent.startsWith('★ #031'), row.textContent);
   assert(!renderRegister(grouped([egg])).querySelector('.incident.new'));
+});
+test('register view: groups start folded; a new incident opens its group only', () => {
+  const shut = [...renderRegister(grouped([egg])).querySelectorAll('details')];
+  assertEq(shut.length, 2);
+  assert(shut.every(d => !d.open));
+  const [worlds, twists] = renderRegister(grouped([egg]), { highlight: 't-moon-egg' }).querySelectorAll('details');
+  assert(!worlds.open && twists.open);
+  assert(twists.querySelector('summary').textContent.startsWith('★ TWISTS'));
+});
+test('album: a ✕ closes it from every view', () => {
+  const modal = document.createElement('dialog');
+  document.body.append(modal);
+  try {
+    openAlbum(modal, [], grouped([egg]), { tab: 'incidents' });
+    const x = modal.querySelector('.modal-close');
+    assert(x && x.getAttribute('aria-label') === 'Close');
+    x.click();
+    assert(!modal.open);
+  } finally { modal.close(); modal.remove(); }
 });
 
 import { sparkles, rareBadge, rareTitle } from '../js/ui/rare.js';
@@ -340,4 +451,101 @@ test('solar map: a rare world sparkles and says so', () => {
     assertEq(btns[1].getAttribute('aria-label'), 'Planet II: P1, a rare world');
     assertEq(btns[0].querySelectorAll('.spark').length, 0);
   } finally { map.destroy(); box.remove(); }
+});
+
+// Synthetic pointer events, as a mouse would send them.
+const pointer = (el, type, x, y) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 7, pointerType: 'mouse', button: 0, clientX: x, clientY: y }));
+test('solar map: dragging turns the system about the sun and chooses nothing; a tap still chooses', async () => {
+  const box = document.createElement('div');
+  box.style.width = '600px';
+  document.body.append(box);
+  const planets = [10, 60, -30, 20].map((tempC, i) => ({ name: `P${i}`, stats: { tempC } }));
+  let chosen = null;
+  const map = mountSolarMap(box, planets, { details: () => document.createElement('div'), mount: () => () => {}, seed: 'x', moving: () => false, onSelect: i => { chosen = i; } });
+  try {
+    const el = box.querySelector('.solar-map'), btn = box.querySelectorAll('.orbit-planet')[0];
+    const before = [...box.querySelectorAll('.orbit-planet')].map(b => b.style.transform);
+    const r = btn.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+    pointer(btn, 'pointerdown', x, y);
+    for (let k = 1; k <= 5; k++) pointer(btn, 'pointermove', x + k * 12, y + k * 12);
+    pointer(btn, 'pointerup', x + 60, y + 60);
+    btn.click();
+    await new Promise(res => setTimeout(res, 5));
+    assertEq(chosen, null, 'the drag chose nothing');
+    const after = [...box.querySelectorAll('.orbit-planet')].map(b => b.style.transform);
+    assert(after.every((t, i) => t !== before[i]), 'every planet moved');
+    assert(!el.classList.contains('turning'), 'done turning');
+    pointer(btn, 'pointerdown', x, y); pointer(btn, 'pointerup', x + 2, y);
+    btn.click();
+    assertEq(chosen, 0, 'a tap that barely moves still chooses');
+  } finally { map.destroy(); box.remove(); }
+});
+
+test('solar map: dragging up and down tips the system; the far side works the other way round', () => {
+  const box = document.createElement('div');
+  box.style.width = '600px';
+  document.body.append(box);
+  const planets = [10, 60, -30, 20].map((tempC, i) => ({ name: `P${i}`, stats: { tempC } }));
+  const map = mountSolarMap(box, planets, { details: () => document.createElement('div'), mount: () => () => {}, seed: 'x', moving: () => false });
+  try {
+    const el = box.querySelector('.solar-map'), outer = box.querySelectorAll('.ring')[3];
+    const r = el.getBoundingClientRect(), x = r.left + r.width / 2;
+    const height = () => { const b = outer.getBoundingClientRect(); return b.height / b.width; };   // ring height / width
+    const drag = (y, dy) => { pointer(el, 'pointerdown', x, y); for (let k = 1; k <= 5; k++) pointer(el, 'pointermove', x, y + k * dy / 5); pointer(el, 'pointerup', x, y + dy); };
+    const h0 = height();
+    drag(r.bottom - 10, 60);
+    assert(height() > h0, 'pulling the near side down looks down on it more');
+    drag(r.bottom - 10, -400);
+    const flat = height();
+    assert(flat < h0 * 0.5, 'pushing it up tips it nearly edge-on');
+    drag(r.top + 4, -40);
+    assert(height() > flat, 'pushing the far side up tips it back toward you');
+    assertEq(el.style.height, `${Math.round(r.height)}px`, 'the map keeps its size');
+  } finally { map.destroy(); box.remove(); }
+});
+
+test('solar map: turning and tipping the system turns the planets with it', () => {
+  const box = document.createElement('div');
+  box.style.width = '600px';
+  document.body.append(box);
+  const planets = [10, 60, -30, 20].map((tempC, i) => ({ name: `P${i}`, stats: { tempC } }));
+  const turns = [];
+  const mount = () => { const t = { yaw: 0, pitch: 0 }; turns.push(t); const un = () => {}; un.turnTo = (yaw, pitch) => { t.yaw = yaw; t.pitch = pitch; }; return un; };
+  const map = mountSolarMap(box, planets, { details: () => document.createElement('div'), mount, seed: 'x', moving: () => false });
+  try {
+    const el = box.querySelector('.solar-map'), r = el.getBoundingClientRect();
+    const x = r.left + r.width / 2, y = r.bottom - 10;
+    assert(turns.every(t => Math.abs(t.yaw) < 1e-9 && Math.abs(t.pitch) < 1e-9), 'untouched, the planets face as they always do');
+    const drag = (dx, dy) => { pointer(el, 'pointerdown', x, y); for (let k = 1; k <= 5; k++) pointer(el, 'pointermove', x + k * dx / 5, y + k * dy / 5); pointer(el, 'pointerup', x + dx, y + dy); };
+    drag(80, 0);
+    assert(turns.every(t => t.yaw > 0 && Math.abs(t.pitch) < 1e-9), 'dragging the near side right spins them the way a planet dragged right turns');
+    drag(0, 40);
+    assert(turns.every(t => t.pitch > 0), 'looking down more steeply tips their tops toward you');
+  } finally { map.destroy(); box.remove(); }
+});
+
+import { mountPlanet } from '../js/render/views.js';
+test('planet view: a turnable planet turns when dragged, and the drag is no click', async () => {
+  const wrap = document.createElement('div'), c = document.createElement('canvas');
+  c.style.width = '128px';
+  wrap.append(c);
+  document.body.append(wrap);
+  let clicks = 0;
+  wrap.addEventListener('click', () => clicks++);
+  const un = mountPlanet(c, { key: 'ui:turn', visual: { seed: 3, palette: ['#102030', '#405060', '#a0b0c0'], pattern: 'continents' } }, { turnable: true });
+  try {
+    assert(c.classList.contains('turnable'));
+    pointer(c, 'pointerdown', 10, 10);
+    pointer(c, 'pointermove', 50, 30);
+    pointer(c, 'pointerup', 50, 30);
+    c.click();
+    await new Promise(res => setTimeout(res, 5));
+    assertEq(clicks, 0, 'the drag is swallowed');
+    c.click();
+    assertEq(clicks, 1, 'later clicks get through');
+    const plain = document.createElement('canvas');
+    const un2 = mountPlanet(plain, { key: 'ui:turn2', visual: { seed: 3, palette: ['#102030', '#405060', '#a0b0c0'], pattern: 'continents' } });
+    assert(!plain.classList.contains('turnable'), 'not turnable unless asked');
+    un2();
+  } finally { un(); wrap.remove(); }
 });

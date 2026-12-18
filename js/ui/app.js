@@ -1,5 +1,5 @@
 // Pocket Planets UI: pick → your fate → browse all four → stats & share.
-import { h, clear } from './dom.js';
+import { h, clear, fold, scrollPageTop } from './dom.js';
 import { typeInto, setTypewriter, setTypeSound, skipAll } from './typewriter.js';
 import { play, setSound } from '../audio.js';
 import { startDaily, startEndless, nextEndlessRound, commitPick } from '../game.js';
@@ -118,7 +118,7 @@ $('#btn-sound').addEventListener('click', () => {
 // revealed: draw secret story features in full (only once the year is over).
 function planetCanvas(planet, label, { revealed = false } = {}) {
   const c = h('canvas', { class: 'planet', role: 'img', 'aria-label': label });
-  const un = mountPlanet(c, planet, { revealed });
+  const un = mountPlanet(c, planet, { revealed, turnable: true });
   unmounts.push(un);
   c.reveal = un.reveal;
   return c;
@@ -180,12 +180,18 @@ const modifierOf = round => (round.planets[0] && round.planets[0].modifier) || n
 function modifierBanner(round) {
   const m = modifierOf(round);
   if (!m) return null;
+  // One strip: the title as a tag, the text under it.
   return h('div', { class: 'modifier', role: 'note' },
-    h('div', { class: 'mt' }, `${round.mode === 'daily' ? 'TODAY' : 'THIS ROUND'}: ${m.title}`), h('div', { class: 'mx' }, m.text));
+    h('span', { class: 'mt' }, h('span', { class: 'sr' }, round.mode === 'daily' ? 'Today: ' : 'This round: '), m.title),
+    ' ', h('span', { class: 'mx' }, m.text));
 }
 const logItem = (e, text = e.text) => h('li', { class: e.tone },
   h('span', { class: 'day' }, `DAY ${e.day}`), h('span', { class: 'text' }, text));
 function logList(log) { return h('ol', { class: 'log' }, log.map(e => logItem(e))); }
+
+// Endless: the run so far, at the top of the intro and result cards.
+const runBanner = () => current.mode === 'endless'
+  ? h('div', { class: 'mode-banner' }, `RUN: SURVIVED ${current.tally.survived} OF ${current.tally.played}`) : null;
 
 function header() {
   const dl = $('#dayline');
@@ -197,21 +203,26 @@ function header() {
 // ── pick screen ────────────────────────────────────────────────────────────
 function renderPick() {
   resetScreen(); header();
-  if (current.mode === 'endless') screen.append(h('div', { class: 'mode-banner' }, `RUN: SURVIVED ${current.tally.survived} OF ${current.tally.played}`));
-  screen.append(h('p', { class: 'intro' },
-    h('b', {}, 'Brightwell Interstellar thanks you for your service!'), ' Pick a planet. Survive a year. Tell us if it\'s livable.'));
+  const view = store.getSetting('pickView', 'map') === 'list' ? 'list' : 'map';
+  const setView = v => { if (v !== view) { store.setSetting('pickView', v); renderPick(); } };
+  // One full-width briefing bar: the endless run as a tab on its top edge, the intro and the
+  // modifier on the left, the Map/List toggle on the right (under them on a phone).
   const banner = modifierBanner(current);
+  screen.append(h('section', { class: `intro-card panel${current.mode === 'endless' ? ' has-run' : ''}` },
+    current.mode === 'endless'
+      ? h('div', { class: 'run-tab' }, h('span', { class: 'run-word' }, 'RUN · '), `SURVIVED ${current.tally.survived} OF ${current.tally.played}`) : null,
+    h('div', { class: 'brief' },
+      h('p', { class: 'intro' },
+        h('b', {}, 'Brightwell Interstellar thanks you for your service!'), ' Pick a planet. Survive a year. Tell us if it\'s livable.'),
+      banner),
+    h('div', { class: 'view-toggle', role: 'group', 'aria-label': 'View' },
+      ...[['map', 'Map'], ['list', 'List']].map(([v, label]) =>
+        h('button', { type: 'button', 'aria-pressed': String(view === v), onclick: () => setView(v) }, label)))));
   if (banner) {
-    screen.append(banner);
     // The alert sounds once a day, not on every visit to a pick screen (or every endless round).
     // Only marked heard if it played: on a fresh load, audio can't start before the first tap.
     if (store.getSetting('modifierHeard', null) !== today && play('modifier')) store.setSetting('modifierHeard', today);
   }
-  const view = store.getSetting('pickView', 'map') === 'list' ? 'list' : 'map';
-  const setView = v => { if (v !== view) { store.setSetting('pickView', v); renderPick(); } };
-  screen.append(h('div', { class: 'view-toggle', role: 'group', 'aria-label': 'View' },
-    ...[['map', 'Map'], ['list', 'List']].map(([v, label]) =>
-      h('button', { type: 'button', 'aria-pressed': String(view === v), onclick: () => setView(v) }, label))));
   if (view === 'map') renderPickMap(); else renderPickList();
   renderStats();
 }
@@ -333,7 +344,7 @@ function renderJourney(newLore, newIncident = null, newRare = null) {
   const page = h('ol', { class: 'log diary-page', 'aria-live': 'polite' });
   const count = h('div', { class: 'diary-count' });
   const pane = h('div', { class: 'diary-pane' }, count, page);
-  const back = h('button', { type: 'button', class: 'back' }, '◀︎ Back');
+  const back = h('button', { type: 'button', class: 'back' }, '◀︎ Prev');
   const next = h('button', { type: 'button', class: 'gold next' }, 'Next ▶︎'); // ▶ is in the pixel font (▸ isn't); FE0E stops iOS drawing it as an emoji
   const skip = h('button', { type: 'button', class: 'skip', 'aria-label': 'Skip to the end' }, 'Skip', h('span', { class: 'wide' }, ' to the end'));
   const verdict = h('div', { class: 'verdict' });
@@ -391,7 +402,7 @@ function renderJourney(newLore, newIncident = null, newRare = null) {
   };
   const forward = () => { if (atEnd()) finish(); else show(at + 1); };
   const backward = () => { if (at > 0) show(at - 1); };
-  const onward = () => { renderReveal(false, newLore, newIncident, newRare); scrollTo({ top: 0 }); };
+  const onward = () => { renderReveal(false, newLore, newIncident, newRare); scrollPageTop(); };
   next.onclick = () => {
     if (pressBusy) { pressBusy = false; return; }
     if (done) onward(); else if (!busy) forward();
@@ -433,15 +444,19 @@ function renderReveal(animate, newLore = [], newIncident = null, newRare = null)
   resetScreen(); header();
   const picked = current.picked;
   const fate = current.planets[picked].fate;
-  if (current.mode === 'endless') screen.append(h('div', { class: 'mode-banner' }, `RUN: SURVIVED ${current.tally.survived} OF ${current.tally.played}`));
 
   const big = h('div', { class: 'big' }, fate.survived ? 'YOU SURVIVED' : 'YOU DIED');
   const line = h('div', { class: 'line' });
   // Why it went that way: what killed or saved you, and whether luck came into it.
   const pickedPlanet = current.planets[picked];
   const why = [explainSummary(pickedPlanet), luckLine(pickedPlanet)].filter(Boolean);
-  screen.append(h('div', { class: `verdict ${fate.survived ? 'alive' : 'dead'}` }, big, line,
-    why.length ? h('div', { class: 'why-sum' }, ...why.map(t => h('div', {}, t))) : null));
+  const whyEl = why.length ? h('div', { class: 'why-sum' }, ...why.map(t => h('div', {}, t))) : null;
+  // Endless has no poll beside it, so the verdict spreads across the card: the run and the
+  // verdict on the left, why in the middle (Next sits to the right).
+  const verdict = current.mode === 'daily'
+    ? h('div', { class: `verdict ${fate.survived ? 'alive' : 'dead'}` }, big, line, whyEl)
+    : h('div', { class: `verdict ${fate.survived ? 'alive' : 'dead'}` },
+      h('div', { class: 'v-head' }, runBanner(), big), h('div', { class: 'v-body' }, line, whyEl, modifierBanner(current)));
 
   const tabs = h('div', { class: 'tabs', role: 'tablist' });
   const panel = h('div', { class: 'panel', role: 'tabpanel' });
@@ -463,22 +478,14 @@ function renderReveal(animate, newLore = [], newIncident = null, newRare = null)
     clear(panel).append(detail(current.planets[i], i, typing));
   };
 
-  const after = h('div', { class: 'after' });
-  if (current.mode === 'daily') {
-    after.append(h('button', { type: 'button', class: 'gold', onclick: share }, 'Share result'),
-      h('button', { type: 'button', onclick: () => goEndless() }, 'Play endless →'),
-      countdownEl());
-  } else {
-    after.append(h('button', { type: 'button', class: 'gold', onclick: () => { withDebugMod(nextEndlessRound(current, store)); renderPick(); scrollTo({ top: 0 }); } }, 'Next planets →'),
-      h('button', { type: 'button', onclick: () => goDaily() }, 'Back to daily'));
-  }
+  // Switching between Daily and Endless is the header's job; only the next step lives here.
   const chips = [];
   const titles = newLore.map(id => CONTENT.codex.find(e => e.id === id)).filter(Boolean);
   if (titles.length) {
     // One chip however many unlocked: a first play can open five, which would push the actions down.
     // The Codex stars the new entries, so the titles are there one tap away.
     const label = titles.length === 1 ? `NEW CODEX: ${titles[0].title}` : `${titles.length} NEW CODEX ENTRIES`;
-    chips.push(h('button', { type: 'button', class: 'chip', onclick: openCodex, title: titles.map(e => e.title).join(' · ') }, label));
+    chips.push(h('button', { type: 'button', class: 'chip', onclick: () => openCodex(titles.map(e => e.id)), title: titles.map(e => e.title).join(' · ') }, label));
   }
   const incident = newIncident && killers().find(k => k.id === newIncident);
   if (newRare) chips.push(h('button', { type: 'button', class: 'chip rare-chip', onclick: () => showAlbum('planets') },
@@ -488,9 +495,23 @@ function renderReveal(animate, newLore = [], newIncident = null, newRare = null)
     setTimeout(() => play('codex'), 250);
     unlockToasts(chips);
   }
-  // The actions sit right under the verdict line, above the planet tabs.
-  const poll = current.mode === 'daily' ? pollPanel({ yourSlot: picked, names: current.planets.map(p => p.name), load: pollLoader(current.seedKey) }) : '';
-  screen.append(after, poll, modifierBanner(current) || '', tabs, panel);
+  const results = h('div', { class: 'reveal-main' }, tabs, panel);
+  if (current.mode === 'daily') {
+    // Daily: one card, the verdict beside the crew poll (which carries Share and the countdown),
+    // so the planets below get the full width. On a phone the poll stacks under the verdict.
+    const poll = pollPanel({
+      yourSlot: picked, names: current.planets.map(p => p.name), load: pollLoader(current.seedKey),
+      actions: [h('button', { type: 'button', class: 'gold', onclick: share }, 'Share result'), countdownEl()],
+      card: false,
+    });
+    screen.append(h('section', { class: 'result-card panel' }, verdict, h('aside', { class: 'reveal-side' }, poll)),
+      modifierBanner(current) || '', results);
+  } else {
+    const after = h('div', { class: 'after' },
+      h('button', { type: 'button', class: 'gold', onclick: () => { withDebugMod(nextEndlessRound(current, store)); renderPick(); scrollPageTop(); } }, 'Next planets →'));
+    // Endless: the round's modifier sits in the card, under why.
+    screen.append(h('section', { class: 'result-card solo panel' }, verdict, after), results);
+  }
 
   show(picked, animate);
   if (animate) typeInto(line, fate.line, { cps: 45 }); else line.textContent = fate.line;
@@ -521,8 +542,11 @@ function detail(p, i, typing) {
 
 function countdownEl() {
   const el = h('span', { class: 'countdown' });
+  // The first tick runs before the element is on the page; later ones stop once it's gone.
+  let first = true;
   const tick = () => {
-    if (!el.isConnected) return;
+    if (!first && !el.isConnected) return;
+    first = false;
     const ms = msUntilLocalMidnight();
     if (localDateKey() !== today) { clear(el).append(h('button', { type: 'button', onclick: () => location.reload() }, 'New planets are ready')); return; }
     const s = Math.floor(ms / 1000);
@@ -582,34 +606,36 @@ function renderStats({ hideToday = false } = {}) {
     h('div', { class: 'strip', 'aria-label': 'Last 14 days' }, ...st.strip.map(x => h('i', { class: x === true ? 'w' : x === false ? 'l' : '', title: x === true ? 'survived' : x === false ? 'died' : 'not played' }))));
 }
 
-// ── codex ──────────────────────────────────────────────────────────────────
-function openCodex() {
+// ── codex: a tab of the album ─────────────────────────────────────────────
+// Each story is folded shut; opened from an unlock toast (`fresh`: the new entries' ids), the
+// stories holding them open and the first one scrolls into view.
+function codexView(fresh = []) {
   const have = new Set(store.codex());
   const goals = codexGoals(CONTENT, have);
-  clear(modal);
-  const body = h('div', { class: 'panel' }, h('h2', {}, `CODEX · ${have.size}/${CONTENT.codex.length}`),
-    h('p', {}, 'Lore you have uncovered on the planets you picked. Entries unlock in order; each story hints at where its next one turns up.'));
+  const out = [h('h2', {}, `CODEX · ${have.size}/${CONTENT.codex.length}`),
+    h('p', {}, 'Lore you have uncovered on the planets you picked. Entries unlock in order; each story hints at where its next one turns up.')];
   for (const t of CONTENT.threads) {
     const entries = CONTENT.codex.filter(e => e.thread === t.id).sort((a, b) => a.order - b.order);
     const got = entries.filter(e => have.has(e.id)).length;
-    const sec = h('div', { class: 'codex-thread' }, h('h3', {}, h('span', {}, got ? t.title : '???'), h('span', {}, `${got}/${entries.length}`)));
+    const hot = entries.some(e => fresh.includes(e.id));
+    const sec = fold(got ? t.title : '???', `${got}/${entries.length}`, { open: hot, mark: entries.some(e => sessionNewLore.has(e.id)) });
     const goal = goals.find(g => g.thread === t.id);
     for (const e of entries) {
       if (have.has(e.id)) sec.append(h('div', { class: `codex-entry${sessionNewLore.has(e.id) ? ' new' : ''}` }, h('div', { class: 't' }, (sessionNewLore.has(e.id) ? '★ ' : '') + e.title), e.text));
       else if (goal && goal.next === e.id && goal.hint) sec.append(h('div', { class: 'codex-entry locked goal' }, h('div', { class: 't' }, 'NEXT ENTRY'), goal.hint));
       else sec.append(h('div', { class: 'codex-entry locked' }, h('div', { class: 't' }, '???'), '▒▒▒▒ ▒▒▒ ▒▒▒▒▒▒ ▒▒'));
     }
-    body.append(sec);
+    out.push(sec);
   }
-  body.append(h('div', { class: 'actions' }, h('button', { type: 'button', onclick: () => modal.close() }, 'Close')));
-  modal.append(body);
-  modal.showModal();
+  return out;
 }
-$('#btn-codex').addEventListener('click', openCodex);
-// The album, on its Planets tab or (openRegister) its Incident Register tab.
+// The album, on its Planets, Incident Register or Codex tab.
 const rareCount = () => ({ found: CONTENT.rares.filter(r => store.rares()[r.id]).length, total: CONTENT.rares.length });
-const showAlbum = (tab, record = store.register(), highlight = null) => openAlbum(modal, store.album(), groupRegister(record), { tab, highlight, rares: rareCount() });
-const openRegister = (record, highlight) => showAlbum('incidents', record, highlight);
+const showAlbum = (tab, { record = store.register(), highlight = null, fresh = [] } = {}) =>
+  openAlbum(modal, store.album(), groupRegister(record), { tab, highlight, rares: rareCount(), codex: () => codexView(fresh) });
+const openRegister = (record, highlight) => showAlbum('incidents', { record, highlight });
+const openCodex = (fresh = []) => showAlbum('codex', { fresh });
+$('#btn-codex').addEventListener('click', () => openCodex());
 $('#btn-album').addEventListener('click', () => showAlbum('planets'));
 
 // ── how to play: paged, shown on the first visit and from Help ─────────────
@@ -663,13 +689,13 @@ function goEndless() {
   current = endlessRun;
   store.setSetting('mode', 'endless');
   if (current.picked != null) renderReveal(false); else renderPick();
-  scrollTo({ top: 0 });
+  scrollPageTop();
 }
 function goDaily() {
   current = daily;
   store.setSetting('mode', 'daily');
   if (daily.picked != null) renderReveal(false); else renderPick();
-  scrollTo({ top: 0 });
+  scrollPageTop();
 }
 $('#btn-endless').addEventListener('click', () => (current.mode === 'daily' ? goEndless() : goDaily()));
 

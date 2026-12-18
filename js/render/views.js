@@ -46,7 +46,7 @@ function frame(now) {
     const r = renderer;   // read each time: a lost context switches to software mid-frame
     let img = null;
     if (r) {
-      try { if (!r.gl.isContextLost()) img = r.draw(v.planet, t, v.revealed); } catch (e) { console.warn(e); }
+      try { if (!r.gl.isContextLost()) img = r.draw(v.planet, t, v.revealed, v.turn); } catch (e) { console.warn(e); }
       if (!img) useSoftRenderer('context lost');
     }
     if (img) {
@@ -55,7 +55,7 @@ function frame(now) {
     } else {
       // The fallback runs at ~11fps (a timestamp from another clock, behind the last, doesn't hold it back).
       if (motion && v.lastSoft && now - v.lastSoft >= 0 && now - v.lastSoft < 90) continue;
-      renderSoft(v.planet, t, v.ctx, v.revealed);
+      renderSoft(v.planet, t, v.ctx, v.revealed, v.turn);
       v.lastSoft = now;
     }
     v.drawn = true;
@@ -65,17 +65,83 @@ function frame(now) {
 
 function kick() { if (!raf) raf = requestAnimationFrame(frame); }
 
-// revealed: show secret story features in full (after the year). The returned
-// unmount function also has .reveal() to switch over on a live view.
-export function mountPlanet(canvas, planet, { revealed = false } = {}) {
+// Click (or tap) and drag a planet to turn it: across its width is half a turn. Up and down
+// tips it at most a quarter-turn either way. It stays where it is let go; with motion on,
+// a flick keeps it turning a moment. A drag never counts as a click on what holds the planet.
+const PITCH_MAX = Math.PI / 2;
+function makeTurnable(v) {
+  const { canvas } = v;
+  canvas.classList.add('turnable');
+  let drag = null;
+  const turnBy = (dx, dy) => {
+    const k = Math.PI / (canvas.clientWidth || RENDER_SIZE);
+    v.turn.yaw += dx * k;
+    v.turn.pitch = Math.max(-PITCH_MAX, Math.min(PITCH_MAX, v.turn.pitch + dy * k));
+    v.drawn = false;
+    kick();
+  };
+  const coast = () => {
+    if (!v.fling || !motion || !canvas.isConnected) { v.fling = null; return; }
+    const f = v.fling, now = performance.now(), dt = Math.min(50, now - f.at);
+    f.at = now;
+    f.vx *= Math.pow(0.994, dt); f.vy *= Math.pow(0.994, dt);
+    if (Math.hypot(f.vx, f.vy) < 0.02) { v.fling = null; return; }
+    turnBy(f.vx * dt, f.vy * dt);
+    requestAnimationFrame(coast);
+  };
+  canvas.addEventListener('pointerdown', e => {
+    if (e.button !== 0 || drag) return;
+    // Not the diary's "tap to read on", nor the typewriter's skip: those come with the click.
+    e.stopPropagation();
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false, vx: 0, vy: 0, at: performance.now() };
+    v.fling = null;
+    try { canvas.setPointerCapture(e.pointerId); } catch { /* not a live pointer */ }
+  });
+  canvas.addEventListener('pointermove', e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y, now = performance.now();
+    if (!drag.moved && Math.hypot(dx, dy) < 4) return;
+    drag.moved = true;
+    const dt = Math.max(1, now - drag.at);
+    drag.vx = drag.vx * 0.5 + (dx / dt) * 0.5; drag.vy = drag.vy * 0.5 + (dy / dt) * 0.5;
+    drag.x = e.clientX; drag.y = e.clientY; drag.at = now;
+    turnBy(dx, dy);
+  });
+  const end = e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const d = drag;
+    drag = null;
+    if (!d.moved) return;
+    // Swallow the click this drag would otherwise end in.
+    const swallow = ev => { ev.stopPropagation(); ev.preventDefault(); };
+    addEventListener('click', swallow, { capture: true, once: true });
+    setTimeout(() => removeEventListener('click', swallow, { capture: true }), 0);
+    if (e.type === 'pointerup' && motion && performance.now() - d.at < 80) {
+      v.fling = { vx: d.vx, vy: d.vy, at: performance.now() };
+      requestAnimationFrame(coast);
+    }
+  };
+  canvas.addEventListener('pointerup', end);
+  canvas.addEventListener('pointercancel', end);
+}
+
+// revealed: show secret story features in full (after the year). turnable: the planet can be
+// dragged round. The returned unmount function also has .reveal() to switch over on a live view,
+// and .turnTo(yaw, pitch) to set how the planet is turned (the solar map turns them all with it).
+export function mountPlanet(canvas, planet, { revealed = false, turnable = false } = {}) {
   canvas.width = canvas.height = RENDER_SIZE;
   const ctx = canvas.getContext('2d');
   ctx.imageSmoothingEnabled = false;
-  const v = { canvas, ctx, planet, revealed, drawn: false };
+  const v = { canvas, ctx, planet, revealed, drawn: false, turn: { yaw: 0, pitch: 0 } };
+  if (turnable) makeTurnable(v);
   views.add(v);
   kick();
-  const unmount = () => views.delete(v);
+  const unmount = () => { v.fling = null; views.delete(v); };
   unmount.reveal = () => { v.revealed = true; v.drawn = false; kick(); };
+  unmount.turnTo = (yaw, pitch) => {
+    if (v.turn.yaw === yaw && v.turn.pitch === pitch) return;
+    v.turn.yaw = yaw; v.turn.pitch = pitch; v.drawn = false; kick();
+  };
   return unmount;
 }
 

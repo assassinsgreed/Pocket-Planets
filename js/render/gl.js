@@ -257,8 +257,11 @@ export function createGLRenderer(size = 128) {
   const view = m4.trans(0, 0, -4.4);
   const PV = m4.mul(proj, view);
 
-  function draw(planet, t, revealed = false) {
+  // turn: { yaw, pitch } from dragging the planet, turning everything about the screen's axes
+  // while the light stays where it is.
+  function draw(planet, t, revealed = false, turn = null) {
     const p = prepare(planet, revealed);
+    const D = turn && (turn.yaw || turn.pitch) ? m4.mul(m4.rotX(turn.pitch), m4.rotY(turn.yaw)) : null;
     gl.viewport(0, 0, size, size);
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -281,7 +284,7 @@ export function createGLRenderer(size = 128) {
       return M;
     };
     const model = (s, extraSpin = 0, shift = null) => m4.mul(local(extraSpin, shift), m4.scale(s * p.body));
-    const setModel = M => { gl.uniformMatrix4fv(U.mvp, false, m4.mul(PV, M)); gl.uniformMatrix3fv(U.rot, false, m4.mat3(M)); };
+    const setModel = M => { if (D) M = m4.mul(D, M); gl.uniformMatrix4fv(U.mvp, false, m4.mul(PV, M)); gl.uniformMatrix3fv(U.rot, false, m4.mat3(M)); };
     // A split planet is drawn as two clipped halves pushed apart along the crack.
     const halves = p.split ? [1, -1].map(side => ({ side, shift: p.split.map(c => c * side * SPLIT_GAP) })) : [{ side: 0, shift: null }];
     const eachHalf = fn => {

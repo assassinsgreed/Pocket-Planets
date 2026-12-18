@@ -137,6 +137,44 @@ test('ships: draw some opaque pixels in every heading', () => {
   }
 });
 
+import { cometRock, createComet, stepComet, drawRock, closest, COMET_GAP } from '../js/render/comet.js';
+import { createRng } from '../js/rng.js';
+
+test('comet: crosses the map clear of the sun, then its tail fades and it is gone', () => {
+  for (const width of [360, 900]) {
+    const layout = orbitLayout(width);
+    const sun = { x: layout.cx, y: layout.cy, r: layout.sunR };
+    const rng = createRng(`comet-test:${width}`);
+    for (let n = 0; n < 40; n++) {
+      const c = createComet(rng, layout.w, layout.h, sun);
+      assert(closest(c, sun) >= sun.r + 20, `comet ${n} grazes the sun at width ${width}`);
+      let on = 0, t = 0;
+      while (stepComet(c, 1 / 60, sun)) {
+        t += 1 / 60;
+        if (c.x >= 0 && c.y >= 0 && c.x <= layout.w && c.y <= layout.h) on++;
+        assert(t < 12, `comet ${n} never left`);
+      }
+      assert(on > 20, `comet ${n} hardly crossed the map (${on} frames)`);
+      assert(t > 1 && t < 8, `comet ${n} took ${t.toFixed(1)}s`);
+    }
+  }
+  assert(COMET_GAP[0] === 45 && COMET_GAP[1] === 120);
+});
+test('comet: the rock is low-poly and draws opaque pixels as it tumbles', () => {
+  const rng = createRng('rock');
+  const rock = cometRock(rng);
+  assert(rock.length === 20, `${rock.length} tris`);
+  const c = { rock, axis: [0.3, 0.8, 0.5].map(v => v / Math.hypot(0.3, 0.8, 0.5)), spin: 0 };
+  const img = { width: 16, height: 16, data: new Uint8ClampedArray(16 * 16 * 4) };
+  for (let a = 0; a < 6.3; a += 0.7) {
+    c.spin = a;
+    drawRock(img, c, 1, 0);
+    let n = 0;
+    for (let i = 3; i < img.data.length; i += 4) n += img.data[i] ? 1 : 0;
+    assert(n >= 12, `spin ${a}: only ${n} pixels`);
+  }
+});
+
 // ── Abstract world shapes ────────────────────────────────────────────────────
 import { SHAPES, SHAPE_EXTENT, shapeModel } from '../js/render/shapes.js';
 import { renderSoft } from '../js/render/soft.js';
@@ -254,4 +292,24 @@ test('views: while moving, a hidden planet is drawn once and then left alone', a
     await frames(3);
     assert(inked(hidden) > 200, 'drawn again once shown');
   } finally { uns.forEach(u => u()); shown.remove(); box.remove(); }
+});
+
+// Dragging a planet in a card turns it: { yaw, pitch } changes the picture, and no turn is
+// drawn exactly as before. Both renderers, a round world (with props) and an abstract one.
+test('turning: a dragged planet is drawn turned, an unturned one as before', () => {
+  const pixels = draw => { const ctx = document.createElement('canvas').getContext('2d'); ctx.canvas.width = ctx.canvas.height = 64; draw(ctx); return ctx.getImageData(0, 0, 64, 64).data; };
+  const differ = (a, b) => { let k = 0; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) k++; return k; };
+  const round = { key: 'turn:round', visual: vis({ features: [{ name: 'towers' }] }) };
+  const shape = { key: 'turn:shape', visual: vis({ shape: SHAPES[0] }) };
+  const gl = createGLRenderer(64);
+  for (const planet of [round, shape]) {
+    const soft = turn => pixels(ctx => renderSoft(planet, 1, ctx, true, turn));
+    assertEq(differ(soft(null), soft({ yaw: 0, pitch: 0 })), 0, `${planet.key}: no turn changes nothing (software)`);
+    assert(differ(soft(null), soft({ yaw: 1, pitch: 0 })) > 100, `${planet.key}: yaw turns it (software)`);
+    assert(differ(soft(null), soft({ yaw: 0, pitch: 0.8 })) > 100, `${planet.key}: pitch tips it (software)`);
+    if (!gl) continue;
+    const viaGL = turn => pixels(ctx => ctx.drawImage(gl.draw(planet, 1, true, turn), 0, 0));
+    assertEq(differ(viaGL(null), viaGL({ yaw: 0, pitch: 0 })), 0, `${planet.key}: no turn changes nothing (WebGL)`);
+    assert(differ(viaGL(null), viaGL({ yaw: 1, pitch: 0.8 })) > 100, `${planet.key}: a turn turns it (WebGL)`);
+  }
 });

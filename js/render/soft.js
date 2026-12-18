@@ -12,14 +12,24 @@ const LOCKED_FACE = -Math.atan2(SIDE_L[2], SIDE_L[0]);
 const cache = new Map();
 const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const norm3 = a => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+// A drag's turn, as the WebGL renderer applies it: about the screen's vertical axis (yaw), then
+// its horizontal one (pitch). turnFns gives that rotation and its inverse, or null for none.
+function turnFns(turn) {
+  if (!turn || (!turn.yaw && !turn.pitch)) return null;
+  const cy = Math.cos(turn.yaw), sy = Math.sin(turn.yaw), cp = Math.cos(turn.pitch), sp = Math.sin(turn.pitch);
+  const fwd = q => { const x = cy * q[0] + sy * q[2], z = -sy * q[0] + cy * q[2]; return [x, cp * q[1] - sp * z, sp * q[1] + cp * z]; };
+  const back = q => { const y = cp * q[1] + sp * q[2], z = -sp * q[1] + cp * q[2]; return [cy * q[0] - sy * z, y, sy * q[0] + cy * z]; };
+  return { fwd, back };
+}
 
-export function renderSoft(planet, t, ctx, revealed = false) {
+export function renderSoft(planet, t, ctx, revealed = false, turn = null) {
   const size = ctx.canvas.width;
   const ck = `${planet.key}|${revealed ? 1 : 0}`;
   let tx = cache.get(ck);
   if (!tx) { tx = buildTextures(planet.visual, revealed); cache.set(ck, tx); if (cache.size > 40) cache.delete(cache.keys().next().value); }
   const v = planet.visual;
-  if (hasShape(v)) { renderShape(planet, t, ctx, tx); return; }
+  const T = turnFns(turn);
+  if (hasShape(v)) { renderShape(planet, t, ctx, tx, T); return; }
   const atmo = v.atmo ? hex(v.atmo) : null;
   const img = ctx.createImageData(size, size);
   // 0.4 leaves room for the largest body (x1.15) plus its atmosphere halo.
@@ -35,7 +45,8 @@ export function renderSoft(planet, t, ctx, revealed = false) {
     let col = null, a = 255;
     if (r2 <= 1) {
       const nz = Math.sqrt(1 - r2);
-      const lon = Math.atan2(nz, nx) + spin, lat = Math.asin(ny);
+      const q = T ? T.back([nx, ny, nz]) : [nx, ny, nz];
+      const lon = Math.atan2(q[2], q[0]) + spin, lat = Math.asin(Math.max(-1, Math.min(1, q[1])));
       const u = (((lon / (Math.PI * 2)) % 1) + 1) % 1, vv = lat / Math.PI + 0.5;
       const tx_ = Math.min(TEX_W - 1, Math.floor(u * TEX_W)), ty = Math.min(TEX_H - 1, Math.floor(vv * TEX_H));
       const ti = (ty * TEX_W + tx_) * 4, s = tx.surface.data;
@@ -64,7 +75,8 @@ export function renderSoft(planet, t, ctx, revealed = false) {
   // (The fallback does not draw a split planet apart; the painted fissure shows.)
   if (props) {
     const cs = Math.cos(spin), sn = Math.sin(spin);
-    const view = p => [p[0] * cs + p[2] * sn, p[1], p[2] * cs - p[0] * sn];
+    const spun = p => [p[0] * cs + p[2] * sn, p[1], p[2] * cs - p[0] * sn];
+    const view = T ? p => T.fwd(spun(p)) : spun;
     const fill = (A, B, C, rgb) => {
       const P = [A, B, C].map(q => [cx + q[0] * R, cy - q[1] * R]);
       const area = (P[1][0] - P[0][0]) * (P[2][1] - P[0][1]) - (P[2][0] - P[0][0]) * (P[1][1] - P[0][1]);
@@ -98,13 +110,13 @@ export function renderSoft(planet, t, ctx, revealed = false) {
 
 // An abstract world's triangles, z-buffered, with the same dithering. Turned like the WebGL
 // view (spin, then a slight tip forward, then the planet's tilt) and drawn flat (no perspective).
-function renderShape(planet, t, ctx, tx) {
+function renderShape(planet, t, ctx, tx, T = null) {
   const size = ctx.canvas.width, v = planet.visual;
   const { tilt, spin } = shapePose(v, t);
   const rotY = p => [p[0] * Math.cos(spin) + p[2] * Math.sin(spin), p[1], -p[0] * Math.sin(spin) + p[2] * Math.cos(spin)];
   const X = 0.18, rotX = p => [p[0], p[1] * Math.cos(X) - p[2] * Math.sin(X), p[1] * Math.sin(X) + p[2] * Math.cos(X)];
   const rotZ = p => [p[0] * Math.cos(tilt) - p[1] * Math.sin(tilt), p[0] * Math.sin(tilt) + p[1] * Math.cos(tilt), p[2]];
-  const turn = p => rotZ(rotX(rotY(p)));
+  const turn = T ? p => T.fwd(rotZ(rotX(rotY(p)))) : p => rotZ(rotX(rotY(p)));
   const S = size * 0.4 * bodyScale(v) * 0.86, cx = size / 2, cy = size / 2;
   const img = ctx.createImageData(size, size);
   const col = new Float32Array(size * size * 3), zbuf = new Float32Array(size * size).fill(-Infinity), hit = new Uint8Array(size * size);
