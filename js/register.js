@@ -15,12 +15,11 @@ const kills = f => f.danger === 'harsh' || f.danger === 'lethal' || !!f.dooms ||
 /** Every fragment that can kill you: { id, kind, num }, num being its incident number from 1. */
 export function killers(content = CONTENT) {
   const out = [];
-  // Rare worlds' fixed world, sky and twist sit outside the pools, filed under their kind.
-  const rare = { worlds: 'world', skies: 'sky', twists: 'twist' };
-  for (const [kind, , key] of KINDS) {
-    const core = rare[key] ? (content.rares || []).map(r => r[rare[key]]) : [];
-    for (const f of [...(content[key] || []), ...core]) if (kills(f)) out.push({ id: f.id, kind, num: out.length + 1 });
-  }
+  const push = (f, kind) => { if (kills(f)) out.push({ id: f.id, kind, num: out.length + 1 }); };
+  for (const [kind, , key] of KINDS) for (const f of content[key] || []) push(f, kind);
+  // Rare worlds' fixed cores sit outside the pools. They are numbered after everything
+  // else, so a new rare world never shifts an incident number a player already has.
+  for (const r of content.rares || []) for (const kind of ['world', 'sky', 'twist']) if (r[kind]) push(r[kind], kind);
   return out;
 }
 

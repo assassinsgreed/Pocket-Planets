@@ -450,7 +450,7 @@ function renderReveal(animate, newLore = [], newIncident = null, newRare = null)
   }
   const incident = newIncident && killers().find(k => k.id === newIncident);
   if (newRare) chips.push(h('button', { type: 'button', class: 'chip rare-chip', onclick: () => showAlbum('planets') },
-    `RARE FOUND: ${Object.keys(store.rares()).length}/${CONTENT.rares.length}`));
+    `RARE FOUND: ${rareCount().found}/${rareCount().total}`));
   if (incident) chips.push(h('button', { type: 'button', class: 'chip incident-chip', onclick: () => openRegister(undefined, newIncident) }, `NEW INCIDENT: ${incidentNo(incident.num)}`));
   if (chips.length) {
     setTimeout(() => play('codex'), 250);

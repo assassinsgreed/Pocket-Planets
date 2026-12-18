@@ -220,7 +220,7 @@ export const RARES = [
       omens: ['You find tomorrow\'s page. It says you will not sleep well. You do not.', 'You find the page for next week. It stops halfway through a sentence.'],
       escape: 'With help, you find the page where your diary stops, and write a little more on the end. The rock accepts the change.',
       aftermath: 'You spent months reading ahead in your own diary. You have stopped looking at pages.',
-      death: 'your diary ended mid-sentence, and so did',
+      death: 'your diary ended mid-sentence, and so did—',
       survive: 'you wrote the ending yourself.',
     },
   },

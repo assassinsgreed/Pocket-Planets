@@ -247,3 +247,12 @@ test('rares: the album snapshot keeps the rare title', () => {
   r.picked = 0;
   assertEq(albumEntry(r, '2027-02-04').rare, null);
 });
+test('register: rare-world killers are numbered after every normal one, so new rares never shift old numbers', () => {
+  const deadly = id => ({ id, danger: 'lethal' });
+  const content = {
+    worlds: [deadly('w1')], skies: [deadly('s1')], quirks: [deadly('q1')], life: [deadly('l1')], twists: [deadly('t1')],
+    rares: [{ world: deadly('r-w'), sky: { id: 'r-s' }, twist: deadly('r-t') }],
+  };
+  assertEq(killers(content).map(k => k.id), ['w1', 's1', 'q1', 'l1', 't1', 'r-w', 'r-t']);
+  assertEq(killers(content).find(k => k.id === 'r-w').kind, 'world');
+});
