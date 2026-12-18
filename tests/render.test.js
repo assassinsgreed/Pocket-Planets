@@ -96,3 +96,43 @@ test('features: prop face normals are perpendicular to their faces', () => {
     assert(Math.abs(d(n, sub(b, a))) < 1e-9 && Math.abs(d(n, sub(c, a))) < 1e-9, `${name}: normal not perpendicular`);
   }
 });
+
+import { SHIP_MODELS, MAX_SHIP_TRIS, createShips, stepShips, drawShip } from '../js/render/ships.js';
+import { orbitLayout, orbitPositions } from '../js/ui/orbits.js';
+
+test('ships: every model stays within the triangle budget', () => {
+  for (const m of SHIP_MODELS) assert(m.tris.length > 0 && m.tris.length <= MAX_SHIP_TRIS, `${m.name}: ${m.tris.length} tris`);
+});
+test('ships: fly for minutes without entering the sun or a planet, and keep moving', () => {
+  for (const width of [360, 900]) {
+    const layout = orbitLayout(width);
+    const obs = t => [{ x: layout.cx, y: layout.cy, r: layout.sunR + 6 },
+      ...orbitPositions(layout, 1, t).map(p => ({ x: p.x, y: p.y, r: layout.planetR * 1.15 }))];
+    const ships = createShips('test', 3, layout.w, layout.h, obs(0));
+    const start = ships.map(s => [s.x, s.y]);
+    let worst = Infinity, t = 0, seen = 0;
+    for (let i = 0; i < 60 * 240; i++) {
+      t += 1 / 60;
+      const o = obs(t);
+      stepShips(ships, 1 / 60, layout.w, layout.h, o);
+      for (const s of ships) if (!(s.away > 0)) {
+        seen++;
+        for (const b of o) worst = Math.min(worst, Math.hypot(s.x - b.x, s.y - b.y) - b.r);
+      }
+    }
+    assert(seen > 0, 'ships were never on the map');
+    assert(worst >= 0, `a ship went ${(-worst).toFixed(1)}px inside an obstacle at width ${width}`);
+    assert(ships.some((s, i) => Math.hypot(s.x - start[i][0], s.y - start[i][1]) > 20), 'ships did not move');
+  }
+});
+test('ships: draw some opaque pixels in every heading', () => {
+  const img = { width: 24, height: 24, data: new Uint8ClampedArray(24 * 24 * 4) };
+  const [ship] = createShips('draw', 3, 600, 400);
+  for (const m of SHIP_MODELS) for (let a = -3; a <= 3; a += 0.5) {
+    Object.assign(ship, { model: m, heading: a, bank: 0.3 });
+    drawShip(img, ship, 1, 0);
+    let n = 0;
+    for (let i = 3; i < img.data.length; i += 4) n += img.data[i] ? 1 : 0;
+    assert(n >= 8, `${m.name} at ${a}: only ${n} pixels`);
+  }
+});

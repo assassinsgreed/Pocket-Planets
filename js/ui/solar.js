@@ -4,6 +4,7 @@
 import { h, clear } from './dom.js';
 import { orbitOrder, orbitLayout, orbitPositions, startAngle } from './orbits.js';
 import { sparkles } from './rare.js';
+import { mountShips } from '../render/ships.js';
 
 const ROMAN = ['I', 'II', 'III', 'IV'];
 const HINT = 'Select a planet to see it up close.';
@@ -115,6 +116,12 @@ export function mountSolarMap(container, planets, { details, mount, seed = '', m
     fitPanel();
     place();
   }
+  // A few tiny ships drift between the planets: flavor only, and only while things move.
+  const ships = mountShips(map, seed);
+  function obstacles() {
+    const ps = orbitPositions(layout, a0, elapsed);
+    return [{ x: layout.cx, y: layout.cy, r: layout.sunR + 6 }, ...ps.map(p => ({ x: p.x, y: p.y, r: layout.planetR * 1.15 }))];
+  }
   const a0 = startAngle(seed);
   let elapsed = 0;
   let last = performance.now();
@@ -132,7 +139,7 @@ export function mountSolarMap(container, planets, { details, mount, seed = '', m
   function frame(now) {
     const dt = Math.min(0.25, (now - last) / 1000);
     last = now;
-    if (moving()) { elapsed += dt; place(); }
+    if (moving()) { elapsed += dt; place(); if (layout) ships.update(dt, layout, obstacles()); } else ships.hide();
     raf = requestAnimationFrame(frame);
   }
   raf = requestAnimationFrame(frame);
