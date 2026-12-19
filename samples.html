@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pocket Planets samples</title>
+<style>body { background: #07061a; color: #ece6ff; font: 15px/1.35 ui-monospace, monospace; margin: 16px; } pre { white-space: pre-wrap; }</style>
+</head>
+<body>
+<!--
+  Self-review before a review round (dev only): a plain-text batch of planets, as the player
+  would read them, with every lint flag beside its diary. Read it all, fix what fails the
+  content rules, then hand the user review.html with the link printed at the end.
+  bash scripts/samples.sh "n=30&seed=batch-7"            any planets
+  bash scripts/samples.sh "has=w-flat,qk-spill&n=12"      planets with any of these fragments (or id prefixes)
+  bash scripts/samples.sh "tag=volcanic"                  planets with this tag
+  Lived and died alternate where the sample allows, so both endings get read.
+-->
+<pre id="report">running…</pre>
+<script type="module">
+  import { generateDay } from './js/generator.js';
+  import { CONTENT } from './js/content/index.js';
+  import { lintContent, lintPlanet, overused, fragmentIndex } from './tests/lint.js';
+  import { BASELINE } from './tests/lint-baseline.js';
+  const out = document.getElementById('report');
+  try {
+    const q = new URLSearchParams(location.search);
+    const n = +(q.get('n') || 30), seed = q.get('seed') || 'samples';
+    const has = (q.get('has') || '').split(',').filter(Boolean), tag = q.get('tag');
+    const wants = p => (!has.length || p.fragments.some(id => has.some(h => id === h || id.startsWith(h)))) && (!tag || p.tags.includes(tag));
+    // Alternate a year lived and a year died, as far as the planets on offer allow.
+    const picked = [], spare = [];
+    for (let i = 0; picked.length < n && i < 4000; i++) {
+      const key = `${seed}:${i}`;
+      generateDay(key).forEach((p, slot) => {
+        if (picked.length >= n || !wants(p)) return;
+        const item = { p, ref: `${key}~${slot}` };
+        if (p.fate.survived === (picked.length % 2 === 0)) picked.push(item); else spare.push(item);
+      });
+      while (picked.length < n && spare.length && spare.some(s => s.p.fate.survived === (picked.length % 2 === 0)))
+        picked.push(spare.splice(spare.findIndex(s => s.p.fate.survived === (picked.length % 2 === 0)), 1)[0]);
+    }
+    while (picked.length < n && spare.length) picked.push(spare.shift());
+
+    const byId = fragmentIndex();
+    const contentFlags = lintContent();
+    const known = x => (BASELINE[x.rule] || []).includes(x.id);
+    const totals = {};
+    const L = [];
+    const kinds = { world: 'world', sky: 'sky', quirk: 'quirk', life: 'life', twist: 'twist', clue: 'sign' };
+    picked.forEach(({ p }, i) => {
+      const e = p.fate.explain || {};
+      L.push(`=== ${i + 1}. ${p.name} · ${p.world}${p.rare ? ' · RARE' : ''}${p.tags.includes('abstract') ? ' · abstract' : ''} · ${p.key}`);
+      L.push(p.fate.survived ? 'LIVED' : `DIED on day ${p.fate.day} (killed by ${e.killedBy || p.fate.causeId})`);
+      if (p.modifier) L.push(`modifier: ${p.modifier.title}`);
+      L.push('CARD');
+      for (const l of p.lines) L.push(`  [${l.hidden ? 'hidden ' : ''}${kinds[l.kind] || l.kind}${l.danger ? ' ' + l.danger : ''}${l.kind === 'twist' ? ', after the pick' : ''}] ${l.text}`);
+      L.push(`PIP ${p.pip.stars}/5 "${p.pip.comment}"`);
+      const why = [...(e.worsened || []).map(w => `${w.danger} worse by ${w.by}`), ...(e.saved || []).map(s => `${s.danger} saved by ${s.by}`), ...(e.bonds || []).map(b => `${b.creature} ${b.way} via ${b.by || 'coin flip'}`), e.luck].filter(Boolean);
+      if (why.length) L.push(`WHY ${why.join(' · ')}`);
+      L.push('DIARY');
+      for (const d of p.fate.log) L.push(`  ${String(d.day).padStart(3)} ${d.tone.padEnd(6)} ${d.text}`);
+      const flags = [...lintPlanet(p, byId), ...contentFlags.filter(x => p.fragments.includes(x.id)).map(x => ({ ...x, detail: `${x.id}: ${x.detail}`, known: known(x) }))];
+      for (const f of flags) totals[f.rule + (f.known ? ' (known)' : '')] = (totals[f.rule + (f.known ? ' (known)' : '')] || 0) + 1;
+      L.push(flags.length ? 'FLAGS\n' + flags.map(f => `  ! ${f.rule}${f.known ? ' (known, frozen)' : ''}: ${f.detail}`).join('\n') : 'FLAGS none');
+      L.push('CHECK BY READING: facts matter · calm→danger→death · no restating · premise plays out · distinct · voice', '');
+    });
+    const lived = picked.filter(x => x.p.fate.survived).length;
+    L.push(`=== SUMMARY: ${picked.length} planets, ${lived} lived, ${picked.length - lived} died`);
+    L.push(Object.keys(totals).length ? Object.entries(totals).map(([k, v]) => `  ${k}: ${v}`).join('\n') : '  no lint flags');
+    for (const o of overused(picked.map(x => x.p), 0.15)) L.push(`  ! repeated in ${(100 * o.share).toFixed(0)}% of this batch: ${o.text}`);
+    L.push(`REVIEW LINK: review.html?picks=${picked.map(x => x.ref).join(',')}`);
+    out.textContent = L.join('\n');
+  } catch (err) { out.textContent = `ERROR ${err && err.stack || err}`; }
+</script>
+</body>
+</html>

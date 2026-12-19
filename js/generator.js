@@ -162,7 +162,7 @@ export function generatePlanet(seedKey, slot, { reroll = 0, excludeWorlds = [], 
 
   // An abstract world is nicknamed for its shape, never for a quirk (no "Old Candle" on paper).
   const nameTags = has(tags, 'abstract') ? tags.filter(t => ABSTRACT_TAGS.includes(t)) : tags;
-  const name = rare ? rare.name : makeName(rng.fork('name'), nameTags, content.names);
+  const name = rare ? rare.name : makeName(rng.fork('name'), nameTags, content.names, { numerals: !content.legacy });
   // PIP's star rating is fixed first, so a fragment that quotes it ({stars}) agrees with the card.
   const ctx = { name, stars: pipStars(chosen, life, twist, rng.fork('stars')) };
   const textRng = rng.fork('text');

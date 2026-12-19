@@ -6,7 +6,7 @@ import { createRng } from '../rng.js';
 import { toView } from '../ui/orbits.js';
 
 const SCALE = 2;                  // CSS px per drawn pixel
-const SHIP_PX = 9;                // a ship's length in drawn pixels
+const SHIP_PX = 4.5;              // a ship's length in drawn pixels
 const BOX = 24;                   // each ship's own canvas, drawn pixels square
 const SPEED = [34, 52];           // CSS px per second
 const TURN = 2.4;                 // radians per second

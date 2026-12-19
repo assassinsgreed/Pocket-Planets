@@ -175,9 +175,7 @@ const logItem = (e, text = e.text) => h('li', { class: e.tone },
 // The header: which day or endless round this is, and the Daily | Endless toggle showing the mode.
 function header() {
   const daily = current.mode === 'daily';
-  // The company name stays whole, so a narrow screen breaks the line at the dot.
-  clear($('#dayline')).append(daily ? `DAY #${dayNumber(today)} · ` : `ENDLESS ROUND ${current.round + 1} · `,
-    h('span', { class: 'nowrap' }, 'BRIGHTWELL INTERSTELLAR'));
+  $('#dayline').textContent = daily ? `DAY #${dayNumber(today)}` : `ENDLESS ROUND ${current.round + 1}`;
   $('#btn-daily').setAttribute('aria-pressed', String(daily));
   $('#btn-endless').setAttribute('aria-pressed', String(!daily));
 }
@@ -598,9 +596,14 @@ const openCodex = (fresh = []) => showAlbum('codex', { fresh });
 $('#btn-records').addEventListener('click', () => showAlbum('planets'));
 
 // ── how to play: paged, shown on the first visit and from Help ─────────────
-// Install app: a button in the footer, always in view, shown only while the browser offers
-// to install the game (never once it's installed, nor where the browser can't).
+// Install app: a button in the header, always in view, shown only while the browser offers
+// to install the game (never once it's installed, nor where the browser can't). A download
+// arrow into a tray, then "Install app" (desktop) or "App" (phone).
+const DOWNLOAD = px([[5, 0, 2, 6], [2, 5, 8, 1], [3, 6, 6, 1], [4, 7, 4, 1], [5, 8, 2, 1], [0, 9, 1, 3], [11, 9, 1, 3], [0, 11, 12, 1]]);
 const installBtn = $('#btn-install');
+installBtn.innerHTML = icon(DOWNLOAD, false);
+installBtn.append(h('span', { class: 'long' }, 'Install app'), h('span', { class: 'short' }, 'App'));
+if (isLocal && params.has('debugInstall')) installBtn.hidden = false; // see the button without the browser's offer
 let installPrompt = null;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installPrompt = e; installBtn.hidden = false; });
 addEventListener('appinstalled', () => { installPrompt = null; installBtn.hidden = true; });

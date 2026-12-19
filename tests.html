@@ -5,13 +5,13 @@
 <pre id="results">running…</pre>
 <script type="module">
   import { run } from './tests/harness.js';
-  const files = ['core', 'gen', 'balance', 'state', 'render', 'game', 'themes', 'ui', 'poll', 'legacy', 'abstract'];
+  const files = ['core', 'gen', 'balance', 'state', 'render', 'game', 'themes', 'ui', 'poll', 'legacy', 'abstract', 'lint'];
   const only = new URLSearchParams(location.search).get('only');
   const errors = [];
   for (const f of files) {
     if (only && only !== f) continue;
     try { await import(`./tests/${f}.test.js`); }
-    catch (e) { if (!String(e).includes('Failed to fetch') || only) errors.push(`LOAD ${f}: ${e.message}`); }
+    catch (e) { errors.push(`LOAD ${f}: ${e.message}`); }
   }
   const r = await run();
   if (errors.length) {

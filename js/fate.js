@@ -18,6 +18,8 @@ const GENERIC_SURVIVE = [
 // Quiet days, for when a planet has little else to say. `by`: the latest day the line
 // still makes sense on; `excludes`: planet tags it would contradict.
 const DRY_LAND = ['ocean', 'gas', 'skyworld'];
+// Hills and rocks: not on worlds without dry land, nor on shaped worlds (paper, a cube, a ring).
+const ROCKY = [...DRY_LAND, 'abstract'];
 // Day 1. `on`: only on planets with one of these tags, and preferred there, so the
 // landing often says something about where you are; `excludes` as for quiet days.
 const ARRIVALS = [
@@ -90,7 +92,7 @@ export const GENERIC_LOG = [
   { text: 'The SunnyDome™ finishes setting itself up. It is slightly crooked, but it is yours.', by: 30 },
   { text: 'You start a diary. This is it.', by: 6 },
   { text: 'You run out of coffee. The mood in the dome changes.', from: 40 },
-  { text: 'You name the nearest hill. The hill does not respond.', excludes: DRY_LAND },
+  { text: 'You name the nearest hill. The hill does not respond.', excludes: ROCKY },
   { text: 'A supply drone arrives with forty tins of beans and a motivational poster.' },
   { text: 'You try to call home. The signal takes eleven minutes each way, so you mostly talk to yourself.' },
   { text: 'You grow a tomato. It is small and lopsided, and you are very proud of it.', from: 30 },
@@ -98,7 +100,7 @@ export const GENERIC_LOG = [
   { text: 'A quiet day. You repair a seal, eat some beans, and watch the sky.' },
   { text: 'You realise you have not spoken out loud in a week, and say hello to the dome.', from: 20 },
   { text: 'The water recycler makes a new noise. You decide not to think about it.' },
-  { text: 'You find a rock that looks a bit like your aunt. You keep it.', excludes: DRY_LAND },
+  { text: 'You find a rock that looks a bit like your aunt. You keep it.', excludes: ROCKY },
   { text: 'Brightwell sends a survey: "How likely are you to recommend this planet to a friend?"' },
   { text: 'You walk further from the dome than ever before, then hurry back before dark.', excludes: DRY_LAND },
   { text: 'You read the NutriLoaf™ ingredients for the fourth time. Ingredient seven is still just "loaf".' },

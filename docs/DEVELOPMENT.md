@@ -58,7 +58,7 @@ hints), `js/sharecard.js` (the share PNG), `js/audio.js` (sound).
   (`aria-pressed` on the mode on show, gold like Map | List) switches mode. FX and sound are
   12×12 pixel icons (a screen with a sparkle, two notes), dimmed and struck through when off, so
   all five fit one row on a 412px phone; under 400px the toggle takes a row of its own. Its subtitle
-  reads `DAY #N · BRIGHTWELL INTERSTELLAR` or `ENDLESS ROUND R · BRIGHTWELL INTERSTELLAR`.
+  reads `DAY #N` or `ENDLESS ROUND R`.
   **Records** opens the Records dialog on its Planets tab. The stats bar (`#stats`) shows in both:
   daily's played / survived % / streak / best and the last 14 days; endless's this run's rounds
   played / survived / survived % / best run (most rounds survived in one day's run, all time:
@@ -71,7 +71,8 @@ hints), `js/sharecard.js` (the share PNG), `js/audio.js` (sound).
   - **Map** (`js/ui/solar.js`): the four planets circle a sun, hottest nearest,
     with a panel beside them showing the chosen planet's card (on phones, a sheet
     from the bottom that never moves the page: its height is fixed as it opens, to
-    the space under the map, and the card scrolls inside it). Hover
+    the space under the map, and the card scrolls inside it, below a header bar
+    holding the ✕ that never scrolls). Hover
     previews, click or tap chooses, Live here in the panel picks. Each planet's label
     reads `I · NAME` like the cards (the numeral is what keys `1`–`4` go by); a long name
     is cut short with an ellipsis, never the numeral. The geometry is
@@ -119,9 +120,13 @@ hints), `js/sharecard.js` (the share PNG), `js/audio.js` (sound).
 - **Help** pages through `js/ui/help.js`, with its title and a ✕ pinned at the top like the
   Records'. However it closes, the player counts as welcomed. Every page is the same height
   (only the page text scrolls), so Prev, the dots and Next stay in one place as you click through.
-- **Install app** is a gold button at the footer's far right (under the credits on phones), shown
-  only while the browser offers to install the game (`beforeinstallprompt`), and hidden once it is
-  installed. While it shows, the credits keep equal room on both sides so they stay centred.
+- **Install app** is a gold button in the header, just left of the nav, with a 12×12 download
+  icon. It reads "Install app" from 1360px up and "App" below that, so the title, it and the nav
+  keep one row; on phones the nav has its own row and the button sits beside the title. It shows
+  only while the browser offers to install the game (`beforeinstallprompt`), and hides once it is
+  installed. `?debugInstall=1` shows it anyway, to check the layout.
+- On desktop `#scroller` reserves a scrollbar gutter on both sides, so the column stays centred
+  on the screen like the header and their edges line up.
 - **Facts** are coloured by `lines[i].danger` like the diary's tones; `clue`
   lines show as SIGN. After the verdict each fact gets chips from
   `fate.explain`, and your pick a summary and luck line.
@@ -171,8 +176,20 @@ hints), `js/sharecard.js` (the share PNG), `js/audio.js` (sound).
 
 ```sh
 bash scripts/test.sh          # all tests, in headless Edge/Chrome
-bash scripts/test.sh gen      # one file: core | gen | balance | state | render | game | themes | ui | legacy | abstract
+bash scripts/test.sh gen      # one file: core | gen | balance | state | render | game | themes | ui | poll | legacy | abstract | lint
 ```
+
+**Content lint** (`tests/lint.js`, run by `tests/lint.test.js`) checks the review rules a
+machine can: a diary line that mostly repeats its card text, an escape or survive line that
+needs a cave or outpost the planet may not have, rock and hill lines on shaped worlds, two
+dangers competing in a fatal year, and any line told in over 4% of years. Lines that broke a
+rule before it existed are listed in `tests/lint-baseline.js`: rewording them would change
+diaries already read, so that is a decision, not a fix. The baseline may only shrink.
+
+**Samples for self-review.** `bash scripts/samples.sh "n=30&seed=batch-1"` prints a batch of
+planets as plain text (the card, then the year), alternating lived and died, with the lint
+flags beside each, and ends with a `review.html?picks=...` link for the same planets. Narrow it
+with `has=<fragment ids or prefixes>` or `tag=<tag>`. Read a batch before every review round.
 
 Or open `tests.html` in a browser. `scripts/shot.sh <page> <out.png> [W,H]`
 takes a headless screenshot. The balance tests simulate 3,000 days and print
@@ -237,7 +254,9 @@ then the same for modifier days, and each modifier's survival and PIP top-pick %
   you gets its own line; a `late: true` twist (a reveal about the year so far) comes after
   the middle of the year; a story is told before the closing danger's warnings; quiet days
   go in the longest empty stretch, and any stretch over ten weeks is filled if lines are
-  left. A diary runs to 11 entries at most (9 before).
+  left. A diary runs to 11 entries at most (9 before). An alien name now and then carries
+  a numeral ("Vessa IV", 6% of alien names, after the epithet roll); never digits, and most
+  names have none (`js/names.js`).
 - `{stars}` in a text is PIP's star rating on the card.
 - `fate.explain` says why, in fragment ids (the same as `lines[i].id`):
   `killedBy` (or null); `worsened: [{ danger, by }]` (a harsh danger

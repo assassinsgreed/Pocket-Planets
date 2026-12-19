@@ -136,6 +136,13 @@ function ringMesh(seg, inner, outer) {
 
 // Shapes reach SHAPE_EXTENT (1.15) where a sphere reaches 1, so they are drawn a little smaller.
 const SHAPE_SCALE = 0.92;
+// From the camera (4.4 away, half-angle 0.35) a ball of radius ~1.5 about the centre stays in
+// frame however the system is turned or dragged; FRAME leaves a little room for vertex snapping.
+const FRAME = 1.45;
+const moonOrbit = i => 1.5 + i * 0.17;
+const moonSize = i => 0.13 + 0.04 * ((i * 7) % 3);
+// How far the outermost moon reaches (orbit, its bob of 0.25, its own radius), before sysScale.
+const moonReach = n => { let r = 0; for (let i = 0; i < n; i++) r = Math.max(r, Math.hypot(moonOrbit(i), 0.25) + moonSize(i)); return r; };
 const LIGHT = (() => { const v = [-0.62, 0.38, 0.68]; const l = Math.hypot(...v); return v.map(x => x / l); })();
 // Tidally locked worlds are lit from the side, like a half moon, with their day side (u = 0)
 // turned to the light and no spin: day, twilight band and night are all in view.
@@ -274,7 +281,8 @@ export function createGLRenderer(size = 128) {
     gl.activeTexture(gl.TEXTURE0);
     gl.uniform1i(U.tex, 0);
 
-    const sysScale = p.shape ? SHAPE_SCALE : Math.min(p.rings ? 0.68 : p.moons ? 0.82 : 0.95, p.props || p.split ? 0.85 : 1);
+    // Shrink the whole system until its outermost moon stays in frame (else moons orbit off the canvas).
+    const sysScale = p.shape ? SHAPE_SCALE : Math.min(p.rings ? 0.68 : p.moons ? 0.82 : 0.95, p.props || p.split ? 0.85 : 1, p.moons ? FRAME / moonReach(p.moons) : 1);
     const tiltM = m4.mul(m4.rotZ(p.tilt), m4.rotX(0.18));
     const spinA = p.phase + t * p.spin;
     // Planet space: everything that turns with the surface (props, a split's halves).
@@ -351,8 +359,8 @@ export function createGLRenderer(size = 128) {
       gl.uniform3fv(U.color, p.moonColor);
       for (let i = 0; i < p.moons; i++) {
         const a = p.phase * (i + 1) + t * (0.35 + i * 0.12) + i * 2.1;
-        const r = 1.55 + i * 0.22;
-        const M = m4.mul(m4.scale(sysScale), m4.mul(tiltM, m4.mul(m4.trans(Math.cos(a) * r, Math.sin(a * 0.7) * 0.25, Math.sin(a) * r), m4.scale(0.13 + 0.04 * ((i * 7) % 3)))));
+        const r = moonOrbit(i);
+        const M = m4.mul(m4.scale(sysScale), m4.mul(tiltM, m4.mul(m4.trans(Math.cos(a) * r, Math.sin(a * 0.7) * 0.25, Math.sin(a) * r), m4.scale(moonSize(i)))));
         setModel(M);
         gl.drawElements(gl.TRIANGLES, MOON.n, gl.UNSIGNED_SHORT, 0);
       }

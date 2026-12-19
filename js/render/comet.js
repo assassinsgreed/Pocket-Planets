@@ -9,7 +9,7 @@ import { BAYER, put, fillTri } from './ships.js';
 
 const SCALE = 2;                  // CSS px per drawn pixel, as the ships
 const BOX = 22;                   // the nucleus's own canvas, drawn pixels square
-const ROCK_PX = 6;                // the nucleus's radius in drawn pixels
+const ROCK_PX = 3;                // the nucleus's radius in drawn pixels
 export const COMET_GAP = [45, 120];   // seconds between comets
 const SPEED = [160, 220];         // CSS px per second
 const CLEAR = 28;                 // the least gap a comet's path keeps from the sun, CSS px
@@ -98,12 +98,12 @@ export function stepComet(c, dt, sun) {
     const heat = Math.min(1, (sun.r * 4) / d);
     c.shed += dt * PUFFS;
     for (; c.shed >= 1; c.shed--) {
-      const r = c.rng, push = r.range(14, 40) * (0.6 + heat), fan = r.range(-1, 1) * 16;
+      const r = c.rng, push = r.range(7, 20) * (0.6 + heat), fan = r.range(-1, 1) * 8;
       const hx = Math.cos(c.heading), hy = Math.sin(c.heading);
       c.puffs.push({
-        x: c.x + r.range(-3, 3), y: c.y + r.range(-3, 3), age: 0, life: r.range(0.6, 1.4) * (0.7 + heat * 0.6),
-        vx: ax / d * push - hx * 30 - hy * fan,
-        vy: ay / d * push - hy * 30 + hx * fan,
+        x: c.x + r.range(-1.5, 1.5), y: c.y + r.range(-1.5, 1.5), age: 0, life: r.range(0.6, 1.4) * (0.7 + heat * 0.6),
+        vx: ax / d * push - hx * 15 - hy * fan,
+        vy: ay / d * push - hy * 15 + hx * fan,
       });
     }
   }
@@ -154,8 +154,8 @@ function drawTail(ctx, c, layout, view) {
   if (c.t < 1) {                                   // the coma: a dithered haze round the rock, not over it
     const ox = Math.round(x / SCALE), oy = Math.round(y / SCALE);
     ctx.fillStyle = 'rgb(200,235,255)';
-    for (let dy = -8; dy <= 8; dy++) for (let dx = -8; dx <= 8; dx++) {
-      const f = 1 - Math.hypot(dx, dy) / 8.5;
+    for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) {
+      const f = 1 - Math.hypot(dx, dy) / 4.5;
       const px = ox + dx, py = oy + dy;
       ctx.fillStyle = f > 0.5 ? TAIL[0] : TAIL[1];
       if (f > 0 && f < 0.62 && f * 0.6 > BAYER[(py & 3) * 4 + (px & 3)]) ctx.fillRect(px, py, 1, 1);

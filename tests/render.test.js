@@ -133,7 +133,7 @@ test('ships: draw some opaque pixels in every heading', () => {
     drawShip(img, ship, 1, 0);
     let n = 0;
     for (let i = 3; i < img.data.length; i += 4) n += img.data[i] ? 1 : 0;
-    assert(n >= 8, `${m.name} at ${a}: only ${n} pixels`);
+    assert(n >= 4, `${m.name} at ${a}: only ${n} pixels`);
   }
 });
 

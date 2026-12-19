@@ -594,7 +594,7 @@ const livePlanet = isPick => ({
 test('detail: a live planet and its album snapshot read the same', () => {
   const canvas = () => document.createElement('canvas');
   const mine = planetDetail(planetView(livePlanet(), { isPick: true, label: 'I · Vessa' }), { canvas });
-  assert(mine.querySelector('.yours-badge .px-flag'), 'your pick is flagged');
+  assert(!mine.querySelector('.px-flag'), 'the tab flags your pick, not the detail');
   assertEq(mine.querySelector('.brochure').textContent, 'BRIGHTWELL SAYS: Sunny all year.');
   assertEq(mine.querySelector('.log-head').textContent, 'YOUR YEAR');
   assert(!mine.querySelector('.why-sum'), 'your own luck goes with the verdict');

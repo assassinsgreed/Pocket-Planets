@@ -566,9 +566,16 @@ test('fate: a diary with quiet days starts within the first three weeks', () => 
     assert(log.some(e => e.day >= 2 && e.day <= 21), `${p.key}: first entry after landing on day ${log[1] && log[1].day}`);
   }
 });
-test('alien names carry no numbers or numerals', () => {
-  for (const d of days) for (const p of d) if (!CONTENT.names.brand.some(b => p.name.startsWith(b)))
-    assert(!/\d|\s(II|III|IV|VI|IX|XII)$/.test(p.name), p.name);
+// A number in a name is the exception, not the rule: no letter blob plus digits, and a
+// numeral ("Vessa IV") on only a few names.
+test('alien names carry no digits, and a numeral only rarely', () => {
+  let names = 0, numbered = 0;
+  for (const d of days) for (const p of d) if (!CONTENT.names.brand.some(b => p.name.startsWith(b))) {
+    assert(!/\d/.test(p.name), p.name);
+    names++;
+    if (/\s(II|III|IV|VI|IX|XII)$/.test(p.name)) numbered++;
+  }
+  assert(numbered / names < 0.05, `${numbered} of ${names} names carry a numeral`);
 });
 test('tidally locked planets are drawn locked to their sun', () => {
   for (const d of days) for (const p of d) assertEq(!!p.visual.locked, p.tags.includes('tidally-locked'), p.key);

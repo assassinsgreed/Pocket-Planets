@@ -85,7 +85,7 @@ export const yearHeading = (isPick, survived) => (isPick ? 'YOUR YEAR'
  */
 export function planetView(p, { isPick, label = p.name }) {
   return {
-    name: p.name, label, rare: p.rare || null, isPick, badge: isPick, survived: !!p.fate.survived,
+    name: p.name, label, rare: p.rare || null, isPick, survived: !!p.fate.survived,
     pip: p.pip || null, brochure: p.brochure || null, stats: p.stats || null,
     // Your own pick's luck is said with the verdict; another planet's goes under its stats.
     luck: isPick ? null : luckLine(p, false),
@@ -97,7 +97,7 @@ export function planetView(p, { isPick, label = p.name }) {
 /** The detail view's input, from an album snapshot (js/album.js). Older ones lack PIP, the brochure and chips. */
 export function entryView(e) {
   return {
-    name: e.name, label: e.name, rare: e.rare || null, isPick: true, badge: false, survived: !!e.survived,
+    name: e.name, label: e.name, rare: e.rare || null, isPick: true, survived: !!e.survived,
     pip: e.pip || null, brochure: e.brochure || null, stats: e.stats || null, luck: null,
     facts: (e.facts || []).map(f => ({ ...f, chips: f.chips || [] })),
     log: e.log || [],
@@ -119,7 +119,7 @@ export function planetDetail(v, { canvas, extra = [], writeBrochure = (el, t) =>
     h('div', {}, canvas()),
     h('div', {},
       v.rare ? rareBadge() : null,
-      h('div', { class: 'name' }, v.label, v.badge ? h('span', { class: 'yours-badge' }, pickFlag(null), 'YOUR PICK') : null),
+      h('div', { class: 'name' }, v.label),
       v.rare ? rareTitle(v.rare) : null,
       ...extra,
       pipBlock(v.pip),

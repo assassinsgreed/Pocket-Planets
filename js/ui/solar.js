@@ -61,7 +61,8 @@ export function mountSolarMap(container, planets, { details, mount, seed = '', m
   // as tall as the tallest, so hovering from planet to planet never moves the page below it.
   const slots = [...planets.map((p, i) => h('div', { class: 'slot' }, details(i))), h('div', { class: 'slot' }, h('p', { class: 'hint' }, HINT))];
   const body = h('div', { class: 'solar-body' }, ...slots);
-  const panel = h('aside', { class: 'solar-panel panel planet-card', 'aria-live': 'polite' }, close, body);
+  // On phones the ✕ sits in the sheet's own header bar, above the scrolling card, never over it.
+  const panel = h('aside', { class: 'solar-panel panel planet-card', 'aria-live': 'polite' }, h('div', { class: 'sheet-head' }, close), body);
   container.append(h('div', { class: 'solar' }, h('div', { class: 'solar-stage' }, map), panel));
 
   function show(i) {

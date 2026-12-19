@@ -30,7 +30,7 @@ function alienName(rng, sy) {
   return s;
 }
 
-export function makeName(rng, tags, names) {
+export function makeName(rng, tags, names, { numerals = false } = {}) {
   if (tags.includes('brightwell') && rng.chance(0.7)) {
     const base = rng.pick(names.brand);
     return rng.chance(0.5) ? `${base} (Lot ${rng.int(2, 99)})` : base;
@@ -43,7 +43,9 @@ export function makeName(rng, tags, names) {
     const form = rng.pick(names.forms);
     return form.replace('{w}', word).replace('{p}', rng.pick(names.place.filter(p => p !== word)));
   }
-  // A bare name reads as a place; numbers and numerals read as a catalogue entry.
+  // A bare name reads as a place; numbers and numerals read as a catalogue entry, so a
+  // numeral is a rare exception ("Vessa IV"), never the pattern. Older rounds have none.
   const s = alienName(rng, names.syllables);
-  return rng.chance(0.12) ? `${s} ${rng.pick(names.epithet)}` : s;
+  if (rng.chance(0.12)) return `${s} ${rng.pick(names.epithet)}`;
+  return numerals && rng.chance(0.06) ? `${s} ${rng.pick(names.roman)}` : s;
 }
