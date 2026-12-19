@@ -114,6 +114,13 @@ header.top nav { display: flex; gap: 8px; flex-wrap: wrap; }
   /* small on the edge, but with a full-size tap area round each one */
   .intro-card .view-toggle button { position: relative; min-height: 0; padding: 4px 10px; font-size: 9px; }
   .intro-card .view-toggle button::after { content: ''; position: absolute; inset: -12px -2px; }
+  /* slimmer briefing on phones: drop the flavour headline (the header already names the round),
+     and run the modifier's title and text together on one flow */
+  .intro-card { margin: 14px 0 10px; padding: 14px 12px 8px; }
+  .intro-card .intro b { display: none; }
+  .intro-card .modifier { margin-top: 6px; padding: 4px 8px; }
+  .intro-card .modifier .mt, .intro-card .modifier .mx { display: inline; }
+  .intro-card .modifier .mt { margin: 0 6px 0 0; }
 }
 .intro { margin: 0; color: var(--dim); line-height: 1.25; }
 .intro b { color: var(--gold); font-weight: normal; }
@@ -273,9 +280,10 @@ header.top nav { display: flex; gap: 8px; flex-wrap: wrap; }
 .journey-head .sub { font-family: 'PressStart', monospace; font-size: 10px; color: var(--dim); line-height: 1.5; }
 .journey-head .hint { color: #6a62a0; margin-top: 4px; }
 .journey .diary-pane { cursor: pointer; }
-.journey .diary-count { font-family: 'PressStart', monospace; font-size: 10px; color: var(--dim); margin-bottom: 8px; }
-/* one entry at a time: the page keeps its height so the buttons don't jump about */
-.journey .diary-page li { min-height: 5.5em; margin-bottom: 0; }
+/* one entry at a time: the page keeps its height so the buttons don't jump about;
+   the "ENTRY n: DAY d" tag sits above the text, too long for the side column */
+.journey .diary-page li { min-height: 5.5em; margin-bottom: 0; grid-template-columns: 1fr; gap: 8px; }
+.journey .diary-page .day { padding-top: 0; }
 .journey .actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 16px; }
 .journey .actions .back { margin-right: auto; }
 .result-card .verdict.pop .big { animation: pop 0.25s steps(3); }

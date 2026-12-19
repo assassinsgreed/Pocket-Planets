@@ -169,8 +169,9 @@ function modifierBanner(round) {
     h('span', { class: 'mt' }, h('span', { class: 'sr' }, 'Modifier: '), m.title),
     ' ', h('span', { class: 'mx' }, m.text));
 }
-const logItem = (e, text = e.text) => h('li', { class: e.tone },
-  h('span', { class: 'day' }, `DAY ${e.day}`), h('span', { class: 'text' }, text));
+// label: an optional lead-in for the day tag, e.g. the diary's "ENTRY 1: DAY 1".
+const logItem = (e, text = e.text, label = '') => h('li', { class: e.tone },
+  h('span', { class: 'day' }, `${label}DAY ${e.day}`), h('span', { class: 'text' }, text));
 
 // The header: which day or endless round this is, and the Daily | Endless toggle showing the mode.
 function header() {
@@ -188,8 +189,8 @@ function renderPick() {
   // One full-width briefing bar: the intro and the modifier, with the Map/List toggle on its top edge.
   const banner = modifierBanner(current);
   const intro = current.mode === 'daily'
-    ? [h('b', {}, 'Brightwell Interstellar thanks you for your service!'), ' Pick a planet. Survive a year. Tell us if it\'s livable.']
-    : [h('b', {}, `Endless survey, round ${current.round + 1}.`), ' The planets keep coming: pick one, survive a year, then on to the next. The run ends at midnight.'];
+    ? [h('b', {}, 'Brightwell Interstellar thanks you for your service!'), ' Pick a planet. Survive a year.']
+    : [h('b', {}, `Endless survey, round ${current.round + 1}.`), ' Pick one, survive a year, repeat. The run ends at midnight.'];
   screen.append(h('section', { class: 'intro-card panel' },
     h('div', { class: 'brief' }, h('p', { class: 'intro' }, ...intro), banner),
     h('div', { class: 'view-toggle', role: 'group', 'aria-label': 'View' },
@@ -319,8 +320,7 @@ function renderJourney(newLore, newIncident = null, newRare = null, bestBefore =
   const p = current.planets[i];
   const { log } = p.fate;
   const page = h('ol', { class: 'log diary-page', 'aria-live': 'polite' });
-  const count = h('div', { class: 'diary-count' });
-  const pane = h('div', { class: 'diary-pane' }, count, page);
+  const pane = h('div', { class: 'diary-pane' }, page);
   const back = h('button', { type: 'button', class: 'back' }, '\u25C0\uFE0E Prev');
   const next = h('button', { type: 'button', class: 'gold next' }, 'Next \u25B6\uFE0E'); // ▶ is in the pixel font (▸ isn't); FE0E stops iOS drawing it as an emoji
   const skip = h('button', { type: 'button', class: 'skip', 'aria-label': 'Skip to the end' }, 'Skip', h('span', { class: 'wide' }, ' to the end'));
@@ -345,14 +345,14 @@ function renderJourney(newLore, newIncident = null, newRare = null, bestBefore =
   const syncButtons = () => {
     back.disabled = at <= 0;
     next.textContent = atEnd() ? 'The end \u25B6\uFE0E' : 'Next \u25B6\uFE0E';
-    count.textContent = `ENTRY ${at + 1}`; // no total: a short diary would give away a lost year
   };
   const show = async n => {
     at = n;
     const e = log[n];
     const fresh = n >= seen;
     seen = Math.max(seen, n + 1);
-    const li = logItem(e, fresh ? '' : e.text);
+    // no total in the label: a short diary would give away a lost year
+    const li = logItem(e, fresh ? '' : e.text, `ENTRY ${n + 1}: `);
     clear(page).append(li);
     syncButtons();
     pane.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
