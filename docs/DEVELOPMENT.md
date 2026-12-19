@@ -64,14 +64,17 @@ hints), `js/sharecard.js` (the share PNG), `js/audio.js` (sound).
   played / survived / survived % / best run (most rounds survived in one day's run, all time:
   setting `endlessBest`, raised at each pick) and its last 14 rounds (`results` in the saved run,
   `pp.endless`; runs saved before it resume without them). While a diary is read the stats leave
-  that pick out, so they don't give it away. A round's **modifier** strip always sits inside the
+  that pick out, so they don't give it away. Under 720px the bar is one short row: the numbers
+  stay at 16px (Press Start blurs between multiples of 8) and the 14 cells fold into two rows
+  of seven. A round's **modifier** strip always sits inside the
   screen's top card: the briefing, the diary panel (under its head), the result card (under why).
 - **Pick** has two views, Map (the default) and List, toggled above them and
   remembered in the `pickView` setting.
   - **Map** (`js/ui/solar.js`): the four planets circle a sun, hottest nearest,
     with a panel beside them showing the chosen planet's card (on phones, a sheet
     from the bottom that never moves the page: its height is fixed as it opens, to
-    the space under the map, and the card scrolls inside it, below a header bar
+    reach up to the briefing card, covering the map until ✕ closes it; the card
+    scrolls inside it, below a header bar
     holding the ✕ that never scrolls). Hover
     previews, click or tap chooses, Live here in the panel picks. Each planet's label
     reads `I · NAME` like the cards (the numeral is what keys `1`–`4` go by); a long name
@@ -111,9 +114,15 @@ hints), `js/sharecard.js` (the share PNG), `js/audio.js` (sound).
   its line types out, the survive or death sound plays) with the unlock toasts. Back on the reveal
   later (a reload, a mode switch) it is still.
 - **Reveal:** one layout in both modes. The result card is the verdict (YOU SURVIVED / YOU DIED,
-  the death or survival line, why, the modifier) | a side column split off by a rule: daily, the
-  crew poll with Share result and NEXT PLANETS IN hh:mm:ss; endless, Next planets ▶︎ and RUN ENDS
-  IN hh:mm:ss (the run ends at midnight). On narrow screens the side column stacks under the verdict.
+  the death or survival line, why, the modifier; on narrow screens the line
+  is hidden to save space, as the diary already tells it) | a side column split off by a rule: daily, the
+  crew poll with SHARE and NEXT PLANETS IN hh:mm:ss; endless, Next planets ▶︎ and RUN ENDS
+  IN hh:mm:ss (the run ends at midnight). The countdown sits beside its button, its label over
+  the time, so the row fits a phone; in daily it lines up with the poll's numerals and SHARE sits
+  at the right. On narrow screens the side column stacks under the verdict. On phones (720px
+  and under) the planet tabs below draw each planet at half width and leave out the
+  BRIGHTWELL SAYS brochure (not typed out either, so no tick sound), to save space; the
+  Records still show both.
 - **Unlock toasts** (tappable, gone after 5 s): NEW RARE WORLD REGISTERED, NEW CODEX ENTRY: title
   (or N NEW CODEX ENTRIES), NEW INCIDENT REGISTERED: #007 (`unlockLabel` in `js/ui/detail.js`).
 - **Arrows** in buttons are ▶ / ◀ followed by U+FE0E (`\u25B6\uFE0E`), so iOS never draws an emoji.
@@ -125,6 +134,9 @@ hints), `js/sharecard.js` (the share PNG), `js/audio.js` (sound).
   keep one row; on phones the nav has its own row and the button sits beside the title. It shows
   only while the browser offers to install the game (`beforeinstallprompt`), and hides once it is
   installed. `?debugInstall=1` shows it anyway, to check the layout.
+- **The version** rides on the day line under the title (DAY #3 · v0.1.0), dimmed, never in the
+  title itself, so a long release tag can't widen the title's row and push the nav or the
+  Install button onto another row.
 - On desktop `#scroller` reserves a scrollbar gutter on both sides, so the column stays centred
   on the screen like the header and their edges line up.
 - **Facts** are coloured by `lines[i].danger` like the diary's tones; `clue`
@@ -140,10 +152,11 @@ hints), `js/sharecard.js` (the share PNG), `js/audio.js` (sound).
   PICKED THIS: YOU WOULD SURVIVE / DIE. Your pick is marked by a pixel flag (`px-flag`;
   ★ is PIP's, the modifiers' and anything new).
 - **Records** (the album, Incidents and Codex tabs): each pick stores a snapshot in
-  `pp.album` (newest first, at most 300), with what the reveal showed: PIP, the brochure,
+  `pp.album` (newest first, at most 20: `ALBUM_CAP`; an older, longer save is cut down when read), with what the reveal showed: PIP, the brochure,
   the facts' chips and the why lines. Snapshots are never regenerated; older ones lack
   those and are shown without them. The grid draws still thumbnails with
-  the software renderer, so it opens no WebGL contexts.
+  the software renderer, so it opens no WebGL contexts. The tabs (or ◀ PLANETS) and the ✕
+  sit in an opaque header bar outside the scroller; only `.album-body` under it scrolls.
 - **Codex and Incident Register** record only what your own pick led to: the picked
   planet's lore (whether you lived or died), and its death, under `pp.register` (one
   entry per killer, with a count). The register's catalogue is every fragment that can

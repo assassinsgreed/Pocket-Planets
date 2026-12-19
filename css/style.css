@@ -38,7 +38,8 @@ body {
 
 h1, h2, h3, .pixel { font-family: 'PressStart', monospace; font-weight: normal; letter-spacing: 1px; }
 h1 { font-size: 22px; margin: 0; color: var(--gold); text-shadow: 3px 3px 0 #7a3a00; }
-h1 .ver { font-size: 10px; color: var(--dim); text-shadow: none; vertical-align: top; }
+/* the version rides on the day line, so a long release tag never widens the title's row */
+header.top .sub .ver { white-space: nowrap; opacity: 0.7; }
 h2 { font-size: 14px; margin: 0 0 10px; color: var(--gold); }
 h3 { font-size: 11px; margin: 0 0 6px; color: var(--dim); }
 a { color: var(--pip); }
@@ -332,6 +333,9 @@ header.top nav { display: flex; gap: 8px; flex-wrap: wrap; }
 .chip { font-family: 'PressStart', monospace; font-size: 10px; padding: 5px 8px; background: #082a33; color: var(--pip); border: 2px solid var(--pip); line-height: 1.6; }
 
 .countdown { font-family: 'PressStart', monospace; font-size: 10px; color: var(--dim); }
+/* beside a button: the label over the time, left-aligned, so both fit one row on a phone */
+.poll-actions .countdown, .side-actions .countdown { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left; line-height: 1.2; }
+.cd-time { color: var(--text); }
 .toast { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 50; font-family: 'PressStart', monospace; font-size: 11px; }
 
 /* ── stats ────────────────────────────────────────────────────────────── */
@@ -407,8 +411,12 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; box-si
 .modal-head > .tabs { flex: 1; min-width: 0; gap: 6px; }
 .modal-head .modal-close { float: none; position: static; margin: 0 0 -3px auto; flex: none; min-height: 44px; }
 dialog .panel { scroll-padding-top: 70px; }
-/* the album keeps one size whichever tab or page it shows */
-dialog .panel.album { height: 82vh; height: 82dvh; }
+/* the album keeps one size whichever tab or page it shows. Its header bar is opaque and outside the
+   scroller: only .album-body scrolls, reaching to the panel's edges so its scrollbar sits there */
+dialog .panel.album { height: 82vh; height: 82dvh; display: flex; flex-direction: column; overflow: hidden; }
+.album > .modal-head { position: static; flex: none; margin-bottom: 0; }
+.album-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  margin: 0 -16px -14px; padding: 12px 16px 14px; }
 .codex-thread { margin-bottom: 8px; }
 .codex-thread[open] { margin-bottom: 18px; }
 .codex-thread summary { list-style: none; cursor: pointer; min-height: 32px; display: flex; align-items: center; padding: 4px 0; }
@@ -453,7 +461,7 @@ body.fx .fuzz::after {
 body.fx main, body.fx header, body.fx #stats, body.fx dialog {
   text-shadow: 1px 0 rgba(255, 40, 90, 0.28), -1px 0 rgba(40, 200, 255, 0.28), 0 0 3px rgba(200, 190, 255, 0.25);
 }
-canvas.planet.turnable { cursor: grab; touch-action: none; }
+canvas.planet.turnable { cursor: grab; touch-action: pan-x pan-y; } /* the page scrolls unless a touch lands on the planet: see makeTurnable */
 canvas.planet.turnable:active { cursor: grabbing; }
 body.fx canvas.planet { filter: blur(0.35px) saturate(1.1); }
 
@@ -517,14 +525,24 @@ body.fx canvas.planet { filter: blur(0.35px) saturate(1.1); }
   .journey .actions button { white-space: nowrap; }
   .journey .skip .wide { display: none; }
   .detail { gap: 10px; }
-  #stats .nums { gap: 14px; }
-  #stats { margin-top: -16px; }
+  /* one short row: the four numbers, then the 14 days folded into two rows of seven */
+  #stats { margin-top: -16px; padding: 6px 12px; gap: 10px; flex-wrap: nowrap; }
+  #stats .nums { gap: 12px; flex-wrap: nowrap; min-width: 0; }
+  #stats .num { line-height: 1; }
+  /* Press Start stays at 16px: its 8px grid blurs at sizes in between, like 12px */
+  #stats .num b { margin-bottom: 2px; }
+  #stats .num span { font-size: 16px; white-space: nowrap; }
+  #stats .strip { display: grid; grid-template-columns: repeat(7, 10px); grid-auto-rows: 10px; gap: 2px; flex: none; }
+  #stats .strip i { width: 10px; height: 10px; border-width: 2px; }
   .detail { grid-template-columns: 1fr; }
   /* the full panel width, so a planet's moons have the room to swing round it */
   .detail canvas { max-width: 100%; margin: 0 auto; }
+  /* the reveal: a half-size planet and no brochure, so the results take less of the screen */
+  .reveal-main .detail canvas { max-width: 50%; }
+  .reveal-main .detail .brochure { display: none; }
   h1 { font-size: 16px; }
   .verdict .big { font-size: 18px; }
-  .verdict .line { font-size: 22px; }
+  .verdict .line { display: none; } /* phones: the diary already tells it; save the space */
   .help.panel { height: 82vh; height: 82dvh; }
   .album-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .album .log li { grid-template-columns: 1fr; }
@@ -586,9 +604,11 @@ header.top nav button.icon.off-by-fx { opacity: 0.6; }
 .reveal-side .poll-table .poll-pct { width: 3.8em; }
 .reveal-side .poll-table { margin-top: 4px; }
 .reveal-side .poll-table td { padding: 3px 4px; }
-.poll-actions, .side-actions { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px 16px; margin-top: 8px; padding-top: 8px; border-top: 2px solid var(--lo); text-align: center; }
+.poll-actions, .side-actions { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px 28px; margin-top: 8px; padding-top: 8px; border-top: 2px solid var(--lo); text-align: center; }
 /* endless's side column has no poll above its actions, so no rule over them */
 .side-actions { margin-top: 0; padding-top: 0; border-top: none; }
+/* daily: the countdown lines up with the poll's numerals (the cells' 4px padding), Share at the right */
+.poll-actions { justify-content: space-between; padding-left: 4px; }
 @media (max-width: 860px) {
   /* one column: verdict, then the poll and Share (under a rule), then the planets */
   .result-card { grid-template-columns: minmax(0, 1fr); gap: 16px; margin-bottom: 20px; }

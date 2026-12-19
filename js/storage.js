@@ -1,8 +1,8 @@
 // Browser persistence with graceful fallback: private mode, quota errors or corrupt
 // JSON must never stop the game from being played.
 const KEYS = { history: 'pp.history', codex: 'pp.codex', settings: 'pp.settings', endless: 'pp.endless', album: 'pp.album', register: 'pp.register', rares: 'pp.rares' };
-/** The most planets the album keeps; the oldest go first. */
-export const ALBUM_CAP = 300;
+/** The most planets the album keeps: your most recent picks; the oldest go first. */
+export const ALBUM_CAP = 20;
 
 // An album entry is a snapshot of a planet you picked (see js/album.js). Only the fields
 // the album draws with are checked; anything else malformed is dropped on read.
@@ -128,11 +128,14 @@ export function createStore(backend = defaultBackend()) {
     saveEndless(run) {
       write(KEYS.endless, { runId: run.runId, round: run.round, tally: { ...run.tally }, results: [...(run.results || [])], picked: run.picked });
     },
-    /** Planets you picked, newest first. */
+    /** Planets you picked, newest first, at most ALBUM_CAP: an older, longer save is cut down on read. */
     album() {
-      if (albumMemory) return albumMemory.slice();
+      if (albumMemory) return albumMemory.slice(0, ALBUM_CAP);
       const list = read(KEYS.album, Array.isArray, () => []);
-      return list.filter(isEntry);
+      if (list.length <= ALBUM_CAP) return list.filter(isEntry);
+      const kept = list.filter(isEntry).slice(0, ALBUM_CAP);
+      writeAlbum(kept);
+      return kept.slice();
     },
     /** Adds a snapshot (once per planet key) at the front, keeping at most `cap`. */
     addToAlbum(entry, cap = ALBUM_CAP) {

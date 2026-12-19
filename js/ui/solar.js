@@ -108,13 +108,16 @@ export function mountSolarMap(container, planets, { details, mount, seed = '', m
     onSelect(i);
   }
   // On phones the panel is a sheet fixed to the bottom of the screen. It never moves the page:
-  // its height is set as it opens, to the space below the map (at least 30% of the screen,
-  // at most 75%), and stays put while it is open, whatever card it holds. Cards scroll inside.
+  // its height is set as it opens, reaching up to the briefing card (or the header, if the
+  // briefing has scrolled away), so the card has room to read; the ✕ brings the map back.
+  // It stays put while it is open, whatever card it holds. Cards scroll inside.
   function sizeSheet() {
     if (getComputedStyle(panel).position !== 'fixed') { panel.style.height = ''; return; }
     const vh = innerHeight;
-    const below = vh - map.getBoundingClientRect().bottom - 8;
-    panel.style.height = `${Math.round(Math.min(vh * 0.75, Math.max(vh * 0.3, below)))}px`;
+    const brief = document.querySelector('.intro-card');
+    const header = document.querySelector('header');
+    const top = Math.max(brief ? brief.getBoundingClientRect().bottom : 0, header ? header.getBoundingClientRect().bottom : 0) + 6;
+    panel.style.height = `${Math.round(Math.max(vh * 0.4, vh - top))}px`;
   }
   function closeSheet() { panel.classList.remove('open'); }
 

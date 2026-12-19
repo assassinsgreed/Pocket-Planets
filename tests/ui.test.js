@@ -122,11 +122,14 @@ import { drawShareCard, shareCardBlob, CARD_ROW } from '../js/sharecard.js';
 test('share card: draws a chunky PNG of the result', async () => {
   const r = { dayNo: 3, survived: false, deathDay: 121, streak: 2, modifier: 'A Very Long Modifier Title Indeed', site: 'x.io' };
   const c = await drawShareCard(r);
-  assertEq([c.width, c.height], [1200, 632]);
-  const px = c.getContext('2d').getImageData(0, 0, 1200, 632).data;
+  // no planet: a compact card, and it only grows for the rows it has
+  assertEq([c.width, c.height], [864, 584]);
+  const short = await drawShareCard({ dayNo: 3, survived: true, deathDay: null, streak: 0 });
+  assert(short.height < c.height, 'no modifier or site: a shorter card');
+  const px = c.getContext('2d').getImageData(0, 0, 864, 584).data;
   // scaled 4x without smoothing: every 4x4 block is one colour
-  for (const [x, y] of [[48, 88], [200, 200], [600, 300], [1000, 500]]) {
-    const at = (dx, dy) => px.slice(((y + dy) * 1200 + x + dx) * 4, ((y + dy) * 1200 + x + dx) * 4 + 4).join();
+  for (const [x, y] of [[48, 88], [200, 200], [600, 300], [800, 500]]) {
+    const at = (dx, dy) => px.slice(((y + dy) * 864 + x + dx) * 4, ((y + dy) * 864 + x + dx) * 4 + 4).join();
     assertEq(at(3, 3), at(0, 0), `block at ${x},${y}`);
   }
   const blob = await shareCardBlob(r);
@@ -550,6 +553,21 @@ test('planet view: a turnable planet turns when dragged, and the drag is no clic
     assertEq(clicks, 0, 'the drag is swallowed');
     c.click();
     assertEq(clicks, 1, 'later clicks get through');
+    const r = c.getBoundingClientRect();
+    const touch = (type, x, y) => c.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 8, pointerType: 'touch', button: 0, clientX: r.left + x, clientY: r.top + y }));
+    let reached = 0;
+    wrap.addEventListener('pointerdown', () => reached++);
+    touch('pointerdown', 4, 4);
+    assertEq(reached, 1, 'a touch in the corner is left to the page, to scroll');
+    touch('pointerup', 4, 4);
+    touch('pointerdown', 64, 64);
+    assertEq(reached, 1, 'a touch on the planet takes hold of it');
+    const ts = new Event('touchstart', { bubbles: true, cancelable: true });
+    ts.touches = [{}];
+    c.dispatchEvent(ts);
+    assert(ts.defaultPrevented, 'the page does not scroll under a finger on the planet');
+    touch('pointerup', 64, 64);
+    assertEq(clicks, 2, 'a tap on the planet still clicks, once');
     const plain = document.createElement('canvas');
     const un2 = mountPlanet(plain, { key: 'ui:turn2', visual: { seed: 3, palette: ['#102030', '#405060', '#a0b0c0'], pattern: 'continents' } });
     assert(!plain.classList.contains('turnable'), 'not turnable unless asked');

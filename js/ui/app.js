@@ -417,6 +417,7 @@ function renderReveal(animate, newLore = [], newIncident = null, newRare = null)
   // | a side column. Daily's side is the crew poll, with Share and the countdown to new planets;
   // endless's is Next planets and the countdown to the run's end. On a phone they stack.
   const big = h('div', { class: 'big' }, fate.survived ? 'YOU SURVIVED' : 'YOU DIED');
+  // How the year ended (hidden on phones to save space: the diary already tells it).
   const line = h('div', { class: 'line' });
   // Why it went that way: what killed or saved you, and whether luck came into it.
   const why = [explainSummary(pickedPlanet), luckLine(pickedPlanet)].filter(Boolean);
@@ -425,7 +426,7 @@ function renderReveal(animate, newLore = [], newIncident = null, newRare = null)
   const side = current.mode === 'daily'
     ? pollPanel({
       yourSlot: picked, names: current.planets.map(p => p.name), load: pollLoader(current.seedKey),
-      actions: [h('button', { type: 'button', class: 'gold', onclick: share }, 'Share result'), countdownEl('NEXT PLANETS IN')],
+      actions: [countdownEl('NEXT PLANETS IN'), h('button', { type: 'button', class: 'gold', onclick: share, 'aria-label': 'Share result' }, 'Share')],
       card: false,
     })
     : h('div', { class: 'side-actions' },
@@ -479,6 +480,8 @@ function renderReveal(animate, newLore = [], newIncident = null, newRare = null)
 
 // One planet on the reveal, as the Records show it too (js/ui/detail.js).
 function detail(p, i, typing) {
+  // Phones hide the brochure on the reveal (css), so don't type it out with its tick sound.
+  if (globalThis.matchMedia?.('(max-width: 720px)').matches) typing = false;
   return planetDetail(planetView(p, { isPick: i === current.picked, label: `${ROMAN[i]} · ${p.name}` }), {
     canvas: () => planetCanvas(p, `Planet ${ROMAN[i]}: ${p.name}`, { revealed: true }),
     writeBrochure: typing ? (el, t) => typeInto(el, t, { cps: 90 }) : undefined,
@@ -496,7 +499,10 @@ function countdownEl(label) {
     const ms = msUntilLocalMidnight();
     if (localDateKey() !== today) { clear(el).append(h('button', { type: 'button', onclick: () => location.reload() }, 'New planets are ready')); return; }
     const s = Math.floor(ms / 1000);
-    el.textContent = `${label} ${String(Math.floor(s / 3600)).padStart(2, '0')}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+    const time = `${String(Math.floor(s / 3600)).padStart(2, '0')}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+    // Label over time, so the countdown sits beside its button on a phone.
+    if (!el.firstChild) el.append(h('span', { class: 'cd-label' }, label), ' ', h('span', { class: 'cd-time' }));
+    el.querySelector('.cd-time').textContent = time;
     setTimeout(tick, 1000);
   };
   tick();

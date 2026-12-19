@@ -69,6 +69,8 @@ function kick() { if (!raf) raf = requestAnimationFrame(frame); }
 // tips it at most a quarter-turn either way. It stays where it is let go; with motion on,
 // a flick keeps it turning a moment. A drag never counts as a click on what holds the planet.
 const PITCH_MAX = Math.PI / 2;
+// The largest planet's radius is 0.46 of the canvas; a touch a little past its edge still holds.
+const GRAB_RADIUS = 0.48;
 function makeTurnable(v) {
   const { canvas } = v;
   canvas.classList.add('turnable');
@@ -89,11 +91,24 @@ function makeTurnable(v) {
     turnBy(f.vx * dt, f.vy * dt);
     requestAnimationFrame(coast);
   };
+  // A touch only takes hold on the planet itself: a finger in the empty corners of the canvas
+  // scrolls the page. One on the planet must keep the page still, and only cancelling its
+  // touchstart does that everywhere (pointerdown comes first, so drag is already set). That
+  // also cancels the tap's click, so end() gives the click back.
+  canvas.addEventListener('touchstart', e => {
+    if (drag && drag.touch && e.touches.length === 1) { e.preventDefault(); drag.held = true; }
+  }, { passive: false });
   canvas.addEventListener('pointerdown', e => {
     if (e.button !== 0 || drag) return;
+    const touch = e.pointerType !== 'mouse';
+    if (touch) {
+      const r = canvas.getBoundingClientRect();
+      const nx = (e.clientX - r.left) / (r.width || 1) - 0.5, ny = (e.clientY - r.top) / (r.height || 1) - 0.5;
+      if (Math.hypot(nx, ny) > GRAB_RADIUS) return;
+    }
     // Not the diary's "tap to read on", nor the typewriter's skip: those come with the click.
     e.stopPropagation();
-    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false, vx: 0, vy: 0, at: performance.now() };
+    drag = { id: e.pointerId, touch, x: e.clientX, y: e.clientY, moved: false, vx: 0, vy: 0, at: performance.now() };
     v.fling = null;
     try { canvas.setPointerCapture(e.pointerId); } catch { /* not a live pointer */ }
   });
@@ -111,7 +126,17 @@ function makeTurnable(v) {
     if (!drag || e.pointerId !== drag.id) return;
     const d = drag;
     drag = null;
-    if (!d.moved) return;
+    if (!d.moved) {
+      if (d.held && e.type === 'pointerup') {
+        // The tap's own click was cancelled with its touchstart: send one, and drop any
+        // browser click that turns up anyway so a tap never counts twice.
+        const drop = ev => { if (ev.isTrusted && ev.target === canvas) { ev.stopPropagation(); ev.preventDefault(); } };
+        canvas.click();
+        addEventListener('click', drop, { capture: true });
+        setTimeout(() => removeEventListener('click', drop, { capture: true }), 400);
+      }
+      return;
+    }
     // Swallow the click this drag would otherwise end in.
     const swallow = ev => { ev.stopPropagation(); ev.preventDefault(); };
     addEventListener('click', swallow, { capture: true, once: true });

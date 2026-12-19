@@ -149,7 +149,17 @@ test('album: capped, dropping the oldest', () => {
   const s = createStore(memBackend());
   for (let i = 0; i < 7; i++) s.addToAlbum(entry(`k${i}`), 5);
   assertEq(s.album().map(e => e.key), ['k6', 'k5', 'k4', 'k3', 'k2']);
-  assert(ALBUM_CAP >= 100);
+  assertEq(ALBUM_CAP, 20);
+});
+test('album: an older save past the cap reads as the newest 20, and storage is cut to match', () => {
+  const old = Array.from({ length: 30 }, (_, i) => entry(`o${i}`));
+  const backend = memBackend({ 'pp.album': JSON.stringify(old) });
+  const s = createStore(backend);
+  assertEq(s.album().map(e => e.key), old.slice(0, 20).map(e => e.key));
+  assertEq(JSON.parse(backend.getItem('pp.album')).length, 20);
+  s.addToAlbum(entry('new'));
+  assertEq(s.album().length, 20);
+  assertEq(s.album()[0].key, 'new');
 });
 test('album: corrupt storage reads as empty, bad entries are dropped', () => {
   assertEq(createStore(memBackend({ 'pp.album': '{nope' })).album(), []);

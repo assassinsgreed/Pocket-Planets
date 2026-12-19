@@ -1,4 +1,4 @@
-// The Records: a grid of every planet you picked (survived or died), and each one's page,
+// The Records: a grid of your last 20 picked planets (ALBUM_CAP; survived or died), and each one's page,
 // drawn like the reveal (js/ui/detail.js); then the Incidents and Codex tabs. Thumbnails are drawn once, still, by the software renderer (no WebGL contexts),
 // only as they scroll into view.
 import { h, clear, closeX } from './dom.js';
@@ -32,7 +32,7 @@ function painter() {
 
 /**
  * Fills `modal` with the Records (the album of picked planets, the Incident Register, the Codex) and opens it, on its Planets, Incidents or Codex tab.
- * The tab row and the ✕ stay pinned at the top of the panel as it scrolls.
+ * The tab row and the ✕ sit in a header bar that never scrolls; only the body under it does.
  * @param {HTMLDialogElement} modal
  * @param {object[]} entries newest first
  * @param {object} grouped the Incident Register, from groupRegister (js/register.js)
@@ -43,8 +43,10 @@ function painter() {
 export function openAlbum(modal, entries, grouped, { tab = 'planets', highlight = null, rares = null, codex = null } = {}) {
   clear(modal);
   const paint = painter();
-  const panel = h('div', { class: 'panel album' });
-  modal.append(panel);
+  // The header bar sits outside the scroller, so nothing ever shows above or between the tabs.
+  const bar = h('div', { class: 'modal-head' });
+  const panel = h('div', { class: 'album-body' });
+  modal.append(h('div', { class: 'panel album' }, bar, panel));
   let shown = 0;
   let gridScroll = 0;
   const io = 'IntersectionObserver' in window ? new IntersectionObserver(items => {
@@ -70,31 +72,34 @@ export function openAlbum(modal, entries, grouped, { tab = 'planets', highlight 
   };
 
   // The pinned header: the tabs (or, on one planet's page, a way back) and the ✕.
-  const head = (...left) => h('div', { class: 'modal-head' }, ...left, closeX(modal));
+  const head = (...left) => { clear(bar).append(...left, closeX(modal)); };
   const tabs = current => h('div', { class: 'tabs album-tabs', role: 'tablist', 'aria-label': 'Records' },
     ...[['planets', 'Planets', () => showGrid()], ['incidents', 'Incidents', () => showIncidents()], codex && ['codex', 'Codex', () => showCodex()]].filter(Boolean).map(([id, label, go]) =>
-      h('button', { type: 'button', role: 'tab', 'aria-selected': String(id === current), onclick: () => { if (id !== current) { go(); panel.querySelector('[aria-selected="true"]')?.focus(); } } }, label)));
+      h('button', { type: 'button', role: 'tab', 'aria-selected': String(id === current), onclick: () => { if (id !== current) { go(); bar.querySelector('[aria-selected="true"]')?.focus(); } } }, label)));
 
   const showIncidents = () => {
     gridScroll = 0;
-    clear(panel).append(head(tabs('incidents')), renderRegister(grouped, { highlight }));
+    head(tabs('incidents'));
+    clear(panel).append(renderRegister(grouped, { highlight }));
     panel.scrollTop = 0;
     panel.querySelector('.incident.new')?.scrollIntoView({ block: 'center' });
   };
 
   const showCodex = () => {
     gridScroll = 0;
-    clear(panel).append(head(tabs('codex')), ...codex());
+    head(tabs('codex'));
+    clear(panel).append(...codex());
     panel.scrollTop = 0;
     panel.querySelector('details[open] .codex-entry.new')?.scrollIntoView({ block: 'center' });
   };
 
   const showGrid = () => {
-    clear(panel).append(head(tabs('planets')),
+    head(tabs('planets'));
+    clear(panel).append(
       h('h2', {}, `PLANETS · ${entries.length}`),
       rares ? h('div', { class: 'rare-count' }, `RARE WORLDS · ${rares.found}/${rares.total}`) : null,
-      h('p', {}, entries.length ? 'Every planet you have picked, survived or died, newest first. Pick one to read its year again.'
-        : 'Every planet you pick, daily or endless, ends up here with its diary. Go and pick one!'),
+      h('p', {}, entries.length ? 'Your last 20 picked planets, survived or died, newest first. Pick one to read its year again.'
+        : 'Your last 20 picks, daily or endless, are kept here with their diaries. Go and pick one!'),
       grid, h('div', { class: 'actions' }, more));
     panel.scrollTop = gridScroll;
   };
@@ -104,7 +109,8 @@ export function openAlbum(modal, entries, grouped, { tab = 'planets', highlight 
     gridScroll = panel.scrollTop;
     const back = h('button', { type: 'button', onclick: () => { showGrid(); grid.querySelector(`[data-key="${CSS.escape(e.key)}"]`)?.focus(); } }, '\u25C0\uFE0E Planets');
     const why = e.why || [];
-    clear(panel).append(head(back),
+    head(back);
+    clear(panel).append(
       planetDetail(entryView(e), {
         canvas: () => { const big = h('canvas', { class: 'planet', role: 'img', 'aria-label': e.name }); drawEntry(big, e, 112); return big; },
         extra: [
@@ -123,5 +129,5 @@ export function openAlbum(modal, entries, grouped, { tab = 'planets', highlight 
   modal.addEventListener('close', () => io && io.disconnect(), { once: true });
   modal.showModal();
   if (tab === 'incidents') showIncidents(); else if (tab === 'codex' && codex) showCodex(); else showGrid();
-  panel.querySelector('[aria-selected="true"]')?.focus({ preventScroll: true });
+  bar.querySelector('[aria-selected="true"]')?.focus({ preventScroll: true });
 }
