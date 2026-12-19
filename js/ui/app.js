@@ -345,7 +345,7 @@ function renderJourney(newLore, newIncident = null, newRare = null, bestBefore =
   const syncButtons = () => {
     back.disabled = at <= 0;
     next.textContent = atEnd() ? 'The end \u25B6\uFE0E' : 'Next \u25B6\uFE0E';
-    count.textContent = `ENTRY ${at + 1} OF ${log.length}`;
+    count.textContent = `ENTRY ${at + 1}`; // no total: a short diary would give away a lost year
   };
   const show = async n => {
     at = n;
