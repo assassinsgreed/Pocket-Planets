@@ -12,14 +12,17 @@ export function startDaily(todayKey, store) {
 /**
  * Starts an endless run, or resumes the one saved today. runId is the date key, so a
  * day's sequence of rounds is shared by all players; a run saved on another day is dropped.
+ * run.results holds each picked round's outcome (true = survived), oldest first; a run saved
+ * before results were kept resumes with only the rounds played since.
  */
 export function startEndless(runId, store) {
   const saved = store.endless();
   if (saved && saved.runId === runId) {
-    const run = { mode: 'endless', runId, round: saved.round, tally: { ...saved.tally } };
+    const results = Array.isArray(saved.results) ? saved.results.filter(x => typeof x === 'boolean') : [];
+    const run = { mode: 'endless', runId, round: saved.round, tally: { ...saved.tally }, results };
     return Object.assign(run, endlessRound(run), { picked: saved.picked });
   }
-  const run = { mode: 'endless', runId, round: 0, tally: { played: 0, survived: 0 } };
+  const run = { mode: 'endless', runId, round: 0, tally: { played: 0, survived: 0 }, results: [] };
   Object.assign(run, endlessRound(run));
   store.saveEndless(run);
   return run;
@@ -38,9 +41,15 @@ export function nextEndlessRound(run, store) {
   return run;
 }
 
+/** The most rounds survived in one day's endless run, all time (setting `endlessBest`). */
+export const endlessBest = store => {
+  const b = store.getSetting('endlessBest', 0);
+  return Number.isInteger(b) && b > 0 ? b : 0;
+};
+
 /**
  * Commits a pick. Daily picks are written to history exactly once; endless picks
- * update the run tally, which is saved so a reload resumes the run. Lore from the
+ * update the run tally and results (and the best run), which are saved so a reload resumes the run. Lore from the
  * picked planet unlocks, whether you lived or died; the other three unlock nothing.
  * A death on the picked planet goes in the Incident Register; a picked rare world is collected.
  * Returns { fate, newLore, newIncident, newRare, fresh }: fresh is true only when this call recorded a
@@ -59,7 +68,9 @@ export function commitPick(round, slot, store, content = CONTENT) {
   } else {
     round.tally.played++;
     if (fate.survived) round.tally.survived++;
+    (round.results || (round.results = [])).push(!!fate.survived);
     store.saveEndless(round);
+    if (round.tally.survived > endlessBest(store)) store.setSetting('endlessBest', round.tally.survived);
   }
   const newLore = store.unlock(resolveLoreUnlocks([round.planets[slot]], store.codex(), content.codex));
   const p = round.planets[slot];

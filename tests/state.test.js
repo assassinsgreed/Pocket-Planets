@@ -1,6 +1,6 @@
 import { test, assert, assertEq } from './harness.js';
 import { createStore } from '../js/storage.js';
-import { computeStats } from '../js/stats.js';
+import { computeStats, endlessStats } from '../js/stats.js';
 import { shareText, yearRow } from '../js/share.js';
 
 const memBackend = (init = {}) => {
@@ -94,6 +94,29 @@ test('stats: strip starts today, newest first', () => {
   const st = computeStats({ '2027-01-14': W(true), '2027-01-13': W(false) }, '2027-01-14');
   assertEq(st.strip.slice(0, 3), [true, false, null]);
 });
+test('endless stats: this run, the best run and its last 14 rounds, newest first', () => {
+  const run = { tally: { played: 5, survived: 3 }, results: [true, false, true, true, false] };
+  const st = endlessStats(run, 2);
+  assertEq([st.played, st.survived, st.rate, st.best], [5, 3, 60, 3]);
+  assertEq(st.strip.length, 14);
+  assertEq(st.strip.slice(0, 6), [false, true, true, false, true, null]);
+  assertEq(endlessStats(run, 9).best, 9, 'an older run can be the best');
+});
+test('endless stats: hideCurrent leaves out the round being read', () => {
+  const won = endlessStats({ tally: { played: 3, survived: 2 }, results: [false, true, true] }, 1, { hideCurrent: true });
+  assertEq([won.played, won.survived, won.rate, won.best], [2, 1, 50, 1]);
+  assertEq(won.strip.slice(0, 3), [true, false, null]);
+  const lost = endlessStats({ tally: { played: 2, survived: 1 }, results: [true, false] }, 1, { hideCurrent: true });
+  assertEq([lost.played, lost.survived], [1, 1]);
+});
+test('endless stats: a fresh run, and an old run saved without results', () => {
+  const st = endlessStats({ tally: { played: 0, survived: 0 }, results: [] });
+  assertEq([st.played, st.survived, st.rate, st.best], [0, 0, 0, 0]);
+  assert(st.strip.every(x => x === null));
+  const old = endlessStats({ tally: { played: 4, survived: 2 } }, 0);
+  assertEq([old.played, old.survived, old.rate, old.best], [4, 2, 50, 2]);
+  assert(old.strip.every(x => x === null));
+});
 
 test('share: win text is a full green year', () => {
   assertEq(shareText({ dayNo: 42, survived: true, deathDay: null, streak: 3, rate: 64, url: 'https://x.io/pp/' }),
@@ -162,9 +185,28 @@ test('album: a snapshot holds what the album shows, and stores', () => {
   assertEq(e.log.length, p.fate.log.length);
   assertEq(e.facts.length, p.lines.length);
   assertEq(e.visual, p.visual);
+  assertEq(e.pip, { stars: p.pip.stars, comment: p.pip.comment });
+  assertEq(e.brochure, p.brochure);
+  assert(Array.isArray(e.why));
   const s = createStore(memBackend());
   assert(s.addToAlbum(e));
   assertEq(JSON.stringify(s.album()[0]), JSON.stringify(e));
+});
+test('album: a snapshot keeps the reveal\'s chips and why; old snapshots still load', () => {
+  let found = 0;
+  for (const d of ['2026-12-16', '2026-12-17', '2026-12-18']) {
+    const planets = generateDay(d);
+    planets.forEach((p, i) => {
+      const e = albumEntry({ mode: 'daily', planets, picked: i }, d);
+      if (e.facts.some(f => f.chips && f.chips.length)) found++;
+      if (!p.fate.survived && p.fate.explain && p.fate.explain.killedBy) assert(e.facts.some(f => (f.chips || []).some(c => c.text === 'KILLED YOU')), p.key);
+    });
+  }
+  assert(found > 0, 'some facts carry chips');
+  const old = { key: 'old', name: 'Old', visual: {}, survived: false, log: [], facts: [{ kind: 'world', text: 'w' }] };
+  const s = createStore(memBackend());
+  assert(s.addToAlbum(old));
+  assertEq(s.album()[0].key, 'old');
 });
 test('album: dates read like the game', () => {
   assertEq(fmtDate('2026-12-07'), '7 DEC 2026');

@@ -315,7 +315,7 @@ test('poll panel: loading, then rows and total', async () => {
   assertEq([...el.querySelectorAll('tbody .poll-name')].map(e => e.textContent), ['Vessa', 'Orl', 'Kettle Moon', 'Brine']);
   assertEq([...el.querySelectorAll('tbody .poll-pct')].map(e => e.textContent), ['41%', '12%', '30%', '17%']);
   assert(el.querySelectorAll('.poll-row')[0].classList.contains('mine'));
-  assertEq([...el.querySelectorAll('tbody .poll-you')].map(e => e.textContent), ['★', '', '', '']);
+  assertEq([...el.querySelectorAll('tbody .poll-you')].map(e => !!e.querySelector('.px-flag')), [true, false, false, false]);
   assertEq(el.querySelector('.poll-row').getAttribute('aria-label'), 'Planet I (Vessa): 41 percent, your pick');
   assertEq(el.querySelector('.poll-total').textContent, `${(1204).toLocaleString()} colonists today`);
   assert(!el.querySelector('.poll-status'), 'status line gone once loaded');
@@ -353,8 +353,14 @@ test('register view: heading, groups and unrecorded counts', () => {
   const t = renderRegister(grouped([egg])).textContent;
   for (const s of ['INCIDENT REGISTER · 1/9', 'TWISTS 1/5', 'WORLDS 0/4', '#031', 'Day 301 · Vessa', '×2', egg.text, '4 DEC 2026', '4 unrecorded']) assert(t.includes(s), s);
 });
+test('register view: unrecorded deaths are locked like the Codex', () => {
+  const locked = [...renderRegister(grouped([egg])).querySelectorAll('.incident.locked')];
+  assertEq(locked.length, 2);
+  assert(locked.every(l => l.querySelector('.t').textContent.startsWith('???') && l.textContent.includes('▒▒▒▒')));
+  assert(locked[0].querySelector('.times').textContent === '×4', locked[0].textContent);
+});
 test('register view: a single death shows no count; empty register says how to fill it', () => {
-  assert(!renderRegister(grouped([{ ...egg, count: 1 }])).textContent.includes('×'));
+  assert(!renderRegister(grouped([{ ...egg, count: 1 }])).querySelector('.incident:not(.locked) .times'));
   assert(renderRegister(grouped([])).textContent.includes('Die somewhere new'));
 });
 test('album: tabs switch between planets and incidents', () => {
@@ -367,7 +373,8 @@ test('album: tabs switch between planets and incidents', () => {
     assert(modal.textContent.includes('INCIDENT REGISTER'));
     tab('Planets').click();
     assertEq(tab('Planets').getAttribute('aria-selected'), 'true');
-    assert(modal.textContent.includes('ALBUM ·'));
+    assert(modal.textContent.includes('PLANETS · 0'));
+    assertEq(modal.querySelector('[role="tablist"]').getAttribute('aria-label'), 'Records');
     assert(!modal.textContent.includes('INCIDENT REGISTER'));
   } finally { modal.close(); modal.remove(); }
 });
@@ -433,7 +440,7 @@ test('album: rare tiles are gold and the heading counts rare worlds', () => {
     stats: {}, survived: true, day: 365, line: 'x', modifier: null, rare, facts: [], log: [] });
   try {
     openAlbum(modal, [e('a', { id: 'rare-ark', title: 'The Ark That Never Left' }), e('b', null)], grouped([]), { rares: { found: 1, total: 12 } });
-    assert(modal.textContent.includes('RARE WORLDS 1/12'), modal.textContent);
+    assert(modal.textContent.includes('RARE WORLDS · 1/12'), modal.textContent);
     assert(modal.querySelector('[data-key="a"]').classList.contains('rare'));
     assert(!modal.querySelector('[data-key="b"]').classList.contains('rare'));
   } finally { modal.close(); modal.remove(); }
@@ -548,4 +555,84 @@ test('planet view: a turnable planet turns when dragged, and the drag is no clic
     assert(!plain.classList.contains('turnable'), 'not turnable unless asked');
     un2();
   } finally { un(); wrap.remove(); }
+});
+
+import { pipBlock, fmtStats, facts, factItems, planetView, entryView, planetDetail, yearHeading, unlockLabel } from '../js/ui/detail.js';
+test('detail: PIP is the stars on one line and the comment under them', () => {
+  const el = pipBlock({ stars: 3, comment: 'Lovely.' });
+  assertEq(el.className, 'pip');
+  assertEq(el.querySelector('.stars').textContent, '★★★☆☆');
+  assertEq(el.querySelector('.stars').getAttribute('aria-label'), 'PIP rating 3 of 5');
+  assertEq(el.querySelector('.comment').textContent, 'PIP: "Lovely."');
+  assertEq(pipBlock(null), null);
+});
+test('detail: stats, facts with danger and chips', () => {
+  const host = document.createElement('div');
+  host.append(...fmtStats({ tempC: -4, gravity: 1.2, dayHours: null }));
+  assertEq(host.textContent, '-4 °C · 1.2 g · DAY NEVER ENDS');
+  assertEq(fmtStats({}), null);
+  const p = planet(false, { killedBy: 'l', worsened: [], saved: [], luck: null });
+  assertEq(factItems(p, { twist: false }).map(f => f.kind), ['world', 'sky', 'quirk', 'life']);
+  const ul = facts(factItems(p, { chips: explainChips(p, true) }));
+  assertEq(ul.querySelectorAll('li').length, 5);
+  assert(ul.querySelector('li.found'), 'hidden quirk is found');
+  assertEq(ul.querySelector('li.danger-lethal .why-killed').textContent, 'KILLED YOU');
+  assert(ul.querySelector('li.danger-lethal .sr').textContent.includes('deadly'));
+});
+test('detail: year headings', () => {
+  assertEq(yearHeading(true, false), 'YOUR YEAR');
+  assertEq(yearHeading(false, true), 'IF YOU HAD PICKED THIS: YOU WOULD SURVIVE');
+  assertEq(yearHeading(false, false), 'IF YOU HAD PICKED THIS: YOU WOULD DIE');
+});
+const livePlanet = isPick => ({
+  ...planet(true, { killedBy: null, worsened: [], saved: [], luck: 'lucky' }),
+  name: 'Vessa', rare: null, pip: { stars: 4, comment: 'Nice.' }, brochure: 'Sunny all year.',
+  stats: { tempC: 20, gravity: 1, dayHours: 24 },
+  fate: { survived: true, explain: { killedBy: null, worsened: [], saved: [], luck: 'lucky' }, log: [{ day: 1, text: 'Landed.', tone: 'calm' }] },
+  isPick,
+});
+test('detail: a live planet and its album snapshot read the same', () => {
+  const canvas = () => document.createElement('canvas');
+  const mine = planetDetail(planetView(livePlanet(), { isPick: true, label: 'I · Vessa' }), { canvas });
+  assert(mine.querySelector('.yours-badge .px-flag'), 'your pick is flagged');
+  assertEq(mine.querySelector('.brochure').textContent, 'BRIGHTWELL SAYS: Sunny all year.');
+  assertEq(mine.querySelector('.log-head').textContent, 'YOUR YEAR');
+  assert(!mine.querySelector('.why-sum'), 'your own luck goes with the verdict');
+  const other = planetDetail(planetView(livePlanet(), { isPick: false }), { canvas });
+  assertEq(other.querySelector('.log-head').textContent, 'IF YOU HAD PICKED THIS: YOU WOULD SURVIVE');
+  assert(other.querySelector('.why-sum.small'), 'another planet shows its luck');
+  const entry = { name: 'Vessa', survived: true, pip: { stars: 4, comment: 'Nice.' }, brochure: 'Sunny all year.', stats: { tempC: 20, gravity: 1, dayHours: 24 },
+    facts: [{ kind: 'world', text: 'w', chips: [{ kind: 'saved', text: 'SAVED YOU' }] }], log: [{ day: 1, text: 'Landed.', tone: 'calm' }] };
+  const page = planetDetail(entryView(entry), { canvas });
+  for (const sel of ['.pip .stars', '.brochure', '.statsline', '.facts .why-saved', '.log li']) assert(page.querySelector(sel), sel);
+  // An old snapshot, without PIP, brochure or chips, leaves them out.
+  const old = planetDetail(entryView({ name: 'Orl', survived: false, stats: {}, facts: [{ kind: 'sky', text: 's', danger: 'harsh' }], log: [] }), { canvas });
+  for (const sel of ['.pip', '.brochure', '.statsline', '.why']) assert(!old.querySelector(sel), sel);
+  assert(old.querySelector('.facts li.danger-harsh'));
+});
+test('album: tiles say SURVIVED or DIED DAY n; a planet page matches the reveal', () => {
+  const modal = document.createElement('dialog');
+  document.body.append(modal);
+  const e = (key, survived, extra = {}) => ({ key, name: key, date: '2026-12-22', mode: 'daily', round: null, slot: 0, visual: { seed: 1, palette: ['#000', '#444', '#888'] },
+    stats: { tempC: 20, gravity: 1, dayHours: 24 }, survived, day: survived ? 365 : 42, line: 'x', modifier: 'Solar Maximum', rare: null,
+    facts: [{ kind: 'world', text: 'w' }], log: [{ day: 1, text: 'Landed.', tone: 'calm' }], ...extra });
+  try {
+    openAlbum(modal, [e('a', true, { pip: { stars: 5, comment: 'Yes.' }, brochure: 'B.', why: ['What saved you: the sky.'] }), e('b', false)], grouped([]));
+    assertEq(modal.querySelector('[data-key="a"] .v').textContent, ' SURVIVED');
+    assertEq(modal.querySelector('[data-key="b"] .v').textContent, ' DIED DAY 42');
+    modal.querySelector('[data-key="a"]').click();
+    const back = modal.querySelector('.modal-head button:not(.modal-close)');
+    assertEq(back.textContent, '◀\uFE0E Planets');
+    for (const s of ['YOU SURVIVED', 'PIP: "Yes."', 'BRIGHTWELL SAYS: B.', 'What saved you: the sky.', '★ Solar Maximum', 'YOUR YEAR']) assert(modal.textContent.includes(s), s);
+    assert(modal.querySelector('.detail .pip .stars'));
+    back.click();
+    modal.querySelector('[data-key="b"]').click();
+    assert(modal.textContent.includes('YOU DIED') && !modal.querySelector('.pip'), 'an old entry shows what it has');
+  } finally { modal.close(); modal.remove(); }
+});
+test('unlock toasts: the three kinds read in parallel', () => {
+  assertEq(unlockLabel('rare'), 'NEW RARE WORLD REGISTERED');
+  assertEq(unlockLabel('codex', ['The First Signal']), 'NEW CODEX ENTRY: The First Signal');
+  assertEq(unlockLabel('codex', ['a', 'b', 'c']), '3 NEW CODEX ENTRIES');
+  assertEq(unlockLabel('incident', '#007'), 'NEW INCIDENT REGISTERED: #007');
 });

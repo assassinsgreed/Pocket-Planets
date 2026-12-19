@@ -24,9 +24,12 @@
       </div>
       <nav>
         <button id="btn-help" type="button">Help</button>
-        <button id="btn-album" type="button">Album</button>
-        <button id="btn-endless" type="button">Endless</button>
-        <button id="btn-fx" type="button" aria-pressed="true">FX: On</button>
+        <button id="btn-records" type="button">Records</button>
+        <div class="mode-toggle" role="group" aria-label="Mode">
+          <button id="btn-daily" type="button" aria-pressed="true">Daily</button>
+          <button id="btn-endless" type="button" aria-pressed="false">Endless</button>
+        </div>
+        <button id="btn-fx" class="icon" type="button" aria-pressed="true" aria-label="Effects"></button>
         <button id="btn-sound" class="icon" type="button" aria-pressed="true" aria-label="Sound"></button>
       </nav>
     </div>
@@ -39,9 +42,10 @@
   </div>
   </div>
   <footer>
-    Inspired by HelmetSimulations' planet shorts · made with Claude ·
+    <span class="credits">Inspired by HelmetSimulations' planet shorts · made with Claude ·
     fonts VT323 &amp; Press Start 2P (OFL) ·
-    <span class="built"><!--BUILT-->unpublished build<!--/BUILT--></span>
+    <span class="built"><!--BUILT-->unpublished build<!--/BUILT--></span></span>
+    <button id="btn-install" class="gold" type="button" hidden>Install app</button>
   </footer>
   <dialog id="modal"></dialog>
   <noscript><p class="wrap">Pocket Planets needs JavaScript to dream up its planets.</p></noscript>

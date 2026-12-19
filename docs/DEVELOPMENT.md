@@ -16,12 +16,12 @@ Debug switches, which only work on `localhost` or `127.0.0.1`:
 | `?date=2027-01-05` | pretend today is that date |
 | `?debugPick=0..3` | auto-pick that planet for today |
 | `?debugCodex=1` | open the Codex on load |
-| `?debugWelcome=1..6` | show the first-visit welcome on load, at that Help page |
-| `?debugEndless=1` / `=0..3` | start endless mode (and auto-pick) |
+| `?debugWelcome=1..6` | show the first-visit welcome on load, at that Help page (6 is Records) |
+| `?debugEndless=1` / `=0..3` | start endless mode (and auto-pick, which opens the diary; add `debugPick` too for both picks) |
 | `?debugModifier=m-solar-maximum` / `=none` | give today's rounds that modifier (ids in `js/content/modifiers.js`), or none |
-| `?debugAlbum=1` | open the album (an empty one is filled with past days) |
+| `?debugAlbum=1` | open the Records (an empty album is filled with past days) |
 | `?debugRare=rare-ark` / `=1` | put that rare world (ids in `js/content/rares.js`; 1 = the first) in slot I of every round |
-| `?debugRegister=1` | open the album's Incidents tab (an empty register shows past days' deaths, unsaved) |
+| `?debugRegister=1` | open the Records' Incidents tab (an empty register shows past days' deaths, unsaved) |
 | `?debugShare=1` | open the share card after the pick (use with `debugPick`) |
 | `?sw=1` | register the service worker (it is off on local servers) |
 
@@ -49,17 +49,32 @@ Keep Press Start text at 10px or more, and tap targets at 44px.
 
 `js/ui/app.js` runs the screens (pick, diary, reveal) and the modals; the rest
 of `js/ui/` holds its parts: `keys.js` (keyboard rules), `explain.js` (chips and
-summaries from `fate.explain`), `help.js` (the Help pages), `album.js` (the
-album view). Outside it: `js/album.js` (album snapshots), `js/codex.js` (Codex
+summaries from `fate.explain`), `help.js` (the Help pages), `detail.js` (how a
+planet is shown: PIP's rating, stats, facts, and the full planet view), `album.js` (the
+Records dialog). Outside it: `js/album.js` (album snapshots), `js/codex.js` (Codex
 hints), `js/sharecard.js` (the share PNG), `js/audio.js` (sound).
 
+- **Daily and Endless share one set of screens.** The header's `Daily | Endless` toggle
+  (`aria-pressed` on the mode on show, gold like Map | List) switches mode. FX and sound are
+  12×12 pixel icons (a screen with a sparkle, two notes), dimmed and struck through when off, so
+  all five fit one row on a 412px phone; under 400px the toggle takes a row of its own. Its subtitle
+  reads `DAY #N · BRIGHTWELL INTERSTELLAR` or `ENDLESS ROUND R · BRIGHTWELL INTERSTELLAR`.
+  **Records** opens the Records dialog on its Planets tab. The stats bar (`#stats`) shows in both:
+  daily's played / survived % / streak / best and the last 14 days; endless's this run's rounds
+  played / survived / survived % / best run (most rounds survived in one day's run, all time:
+  setting `endlessBest`, raised at each pick) and its last 14 rounds (`results` in the saved run,
+  `pp.endless`; runs saved before it resume without them). While a diary is read the stats leave
+  that pick out, so they don't give it away. A round's **modifier** strip always sits inside the
+  screen's top card: the briefing, the diary panel (under its head), the result card (under why).
 - **Pick** has two views, Map (the default) and List, toggled above them and
   remembered in the `pickView` setting.
   - **Map** (`js/ui/solar.js`): the four planets circle a sun, hottest nearest,
     with a panel beside them showing the chosen planet's card (on phones, a sheet
     from the bottom that never moves the page: its height is fixed as it opens, to
     the space under the map, and the card scrolls inside it). Hover
-    previews, click or tap chooses, Live here in the panel picks. The geometry is
+    previews, click or tap chooses, Live here in the panel picks. Each planet's label
+    reads `I · NAME` like the cards (the numeral is what keys `1`–`4` go by); a long name
+    is cut short with an ellipsis, never the numeral. The geometry is
     in `js/ui/orbits.js`: seen from straight above, every orbit clears the sun (tilted, an
     inner planet may pass in front of it or partly behind it); inner rings go round faster (`LAPS`, 2–5 minutes a lap), so planets
     sometimes pass in front of one another, the nearer drawn on top. Each day's
@@ -90,18 +105,46 @@ hints), `js/sharecard.js` (the share PNG), `js/audio.js` (sound).
   the map's) can be dragged round: `mountPlanet(..., { turnable: true })` in
   `js/render/views.js`. Both renderers take the `{ yaw, pitch }` turn and keep the light
   where it is. A drag never counts as a click (so it doesn't read the diary on).
-- **Diary:** Space/Enter anywhere, or a tap on the diary panel, reads on.
+- **Diary:** Space/Enter anywhere, or a tap on the diary panel, reads on. It has no verdict of its
+  own: The end ▶︎ (or Skip to the end) goes straight to the reveal, animated (the verdict pops,
+  its line types out, the survive or death sound plays) with the unlock toasts. Back on the reveal
+  later (a reload, a mode switch) it is still.
+- **Reveal:** one layout in both modes. The result card is the verdict (YOU SURVIVED / YOU DIED,
+  the death or survival line, why, the modifier) | a side column split off by a rule: daily, the
+  crew poll with Share result and NEXT PLANETS IN hh:mm:ss; endless, Next planets ▶︎ and RUN ENDS
+  IN hh:mm:ss (the run ends at midnight). On narrow screens the side column stacks under the verdict.
+- **Unlock toasts** (tappable, gone after 5 s): NEW RARE WORLD REGISTERED, NEW CODEX ENTRY: title
+  (or N NEW CODEX ENTRIES), NEW INCIDENT REGISTERED: #007 (`unlockLabel` in `js/ui/detail.js`).
+- **Arrows** in buttons are ▶ / ◀ followed by U+FE0E (`\u25B6\uFE0E`), so iOS never draws an emoji.
+- **Help** pages through `js/ui/help.js`, with its title and a ✕ pinned at the top like the
+  Records'. However it closes, the player counts as welcomed. Every page is the same height
+  (only the page text scrolls), so Prev, the dots and Next stay in one place as you click through.
+- **Install app** is a gold button at the footer's far right (under the credits on phones), shown
+  only while the browser offers to install the game (`beforeinstallprompt`), and hidden once it is
+  installed. While it shows, the credits keep equal room on both sides so they stay centred.
 - **Facts** are coloured by `lines[i].danger` like the diary's tones; `clue`
   lines show as SIGN. After the verdict each fact gets chips from
   `fate.explain`, and your pick a summary and luck line.
-- **Album:** each pick stores a snapshot in `pp.album` (newest first, at most
-  300). Snapshots are never regenerated. The grid draws still thumbnails with
+- **One look for a planet** (`js/ui/detail.js`): `pipBlock` (PIP's stars on one line, its
+  comment under them) on the pick card, the map panel, the reveal and the Records alike;
+  `fmtStats`, `factItems`/`facts`. `planetDetail(view, { canvas, extra, writeBrochure })`
+  draws a whole planet (rare badge, name, PIP, brochure, stats, luck, facts with chips,
+  the year) from a normalised view: `planetView(planet, { isPick, label })` for a live one
+  on the reveal, `entryView(snapshot)` for the Records' page, so both look the same.
+  Wording: YOU SURVIVED / YOU DIED; the other planets' years are headed IF YOU HAD
+  PICKED THIS: YOU WOULD SURVIVE / DIE. Your pick is marked by a pixel flag (`px-flag`;
+  ★ is PIP's, the modifiers' and anything new).
+- **Records** (the album, Incidents and Codex tabs): each pick stores a snapshot in
+  `pp.album` (newest first, at most 300), with what the reveal showed: PIP, the brochure,
+  the facts' chips and the why lines. Snapshots are never regenerated; older ones lack
+  those and are shown without them. The grid draws still thumbnails with
   the software renderer, so it opens no WebGL contexts.
 - **Codex and Incident Register** record only what your own pick led to: the picked
   planet's lore (whether you lived or died), and its death, under `pp.register` (one
   entry per killer, with a count). The register's catalogue is every fragment that can
   kill (`danger` harsh/lethal, or `dooms`), from `js/register.js`, so new content
-  raises its total by itself. It is the album's second tab (`js/ui/register.js`).
+  raises its total by itself. It is the Records' second tab (`js/ui/register.js`); what
+  you haven't died of yet shows locked, like an unread Codex entry.
 - **Rare worlds** (`js/content/rares.js`): about one round in fifty has one (`rareChance`
   in `js/content/index.js`), never before `rareFrom`, so a day already played can't change.
   Move `rareFrom` to the deploy date when shipping. Each has a fixed world, sky, twist and
@@ -114,7 +157,7 @@ hints), `js/sharecard.js` (the share PNG), `js/audio.js` (sound).
   theme tag needs a phrase in `THEMES` in `js/codex.js` to be named.
 - **Sound** is synthesised at 11 kHz and crushed to 4 bits. It plays only with
   FX on and the note button not muted (setting `sound`), and only after the first
-  press or key. The modifier alert sounds once a day (setting `modifierHeard`).
+  press or key. The modifier alert sounds once per round (setting `modifierHeard`, the round's seed key).
 - Storage errors must never stop the game: `js/storage.js` falls back to
   memory (taking what was already saved with it), and the album, the largest key, trims itself rather than fail.
 - **A new day:** a tab left open past midnight reloads into the new day when you

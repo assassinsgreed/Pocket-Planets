@@ -117,15 +117,16 @@ export function createStore(backend = defaultBackend()) {
       write(KEYS.rares, r);
       return true;
     },
-    /** The endless run in progress, or null. Only its position is kept: planets regenerate from the seed. */
+    /** The endless run in progress, or null. Only its position, tally and each round's outcome are kept: planets regenerate from the seed. */
     endless() {
       const ok = v => isObj(v) && typeof v.runId === 'string' && Number.isInteger(v.round) && v.round >= 0
         && isObj(v.tally) && Number.isInteger(v.tally.played) && Number.isInteger(v.tally.survived)
-        && (v.picked === null || (Number.isInteger(v.picked) && v.picked >= 0 && v.picked <= 3));
+        && (v.picked === null || (Number.isInteger(v.picked) && v.picked >= 0 && v.picked <= 3))
+        && (v.results === undefined || Array.isArray(v.results));   // runs saved before results were kept have none
       return read(KEYS.endless, ok, () => null);
     },
     saveEndless(run) {
-      write(KEYS.endless, { runId: run.runId, round: run.round, tally: { ...run.tally }, picked: run.picked });
+      write(KEYS.endless, { runId: run.runId, round: run.round, tally: { ...run.tally }, results: [...(run.results || [])], picked: run.picked });
     },
     /** Planets you picked, newest first. */
     album() {

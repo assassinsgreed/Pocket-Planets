@@ -1,5 +1,5 @@
 import { test, assert, assertEq } from './harness.js';
-import { startDaily, startEndless, nextEndlessRound, commitPick } from '../js/game.js';
+import { startDaily, startEndless, nextEndlessRound, commitPick, endlessBest } from '../js/game.js';
 import { createStore } from '../js/storage.js';
 import { generateDay } from '../js/generator.js';
 import { killers, groupRegister } from '../js/register.js';
@@ -126,6 +126,37 @@ test('endless: a saved run from another day is not resumed', () => {
   commitPick(old, 0, store); nextEndlessRound(old, store);
   const fresh = startEndless('2026-12-17', createStore(backend));
   assertEq(fresh.round, 0); assertEq(fresh.tally.played, 0); assertEq(fresh.picked, null);
+});
+test('endless: each round\'s outcome is kept, and a reload resumes it', () => {
+  const backend = mem();
+  const store = createStore(backend);
+  const run = startEndless('2026-12-16', store);
+  const outcomes = [];
+  for (let i = 0; i < 4; i++) { if (i) nextEndlessRound(run, store); outcomes.push(commitPick(run, i % 4, store).fate.survived); }
+  assertEq(run.results, outcomes);
+  assertEq(run.tally.survived, outcomes.filter(Boolean).length);
+  assertEq(startEndless('2026-12-16', createStore(backend)).results, outcomes);
+});
+test('endless: a run saved before results were kept still loads', () => {
+  const backend = mem();
+  backend.setItem('pp.endless', JSON.stringify({ runId: '2026-12-16', round: 2, tally: { played: 2, survived: 1 }, picked: null }));
+  const store = createStore(backend);
+  const run = startEndless('2026-12-16', store);
+  assertEq([run.round, run.tally.played, run.results.length], [2, 2, 0]);
+  commitPick(run, 0, store);
+  assertEq(run.results.length, 1);
+  assertEq(run.tally.played, 3);
+});
+test('endless: the best run is the most rounds survived in one day, all time', () => {
+  const store = createStore(mem());
+  assertEq(endlessBest(store), 0);
+  const run = startEndless('2026-12-16', store);
+  for (let i = 0; i < 8; i++) { if (i) nextEndlessRound(run, store); commitPick(run, i % 4, store); }
+  assertEq(endlessBest(store), run.tally.survived);
+  const best = run.tally.survived;
+  const next = startEndless('2026-12-17', store);   // a new day: a new run, the best stays
+  commitPick(next, 0, store);
+  assertEq(endlessBest(store), Math.max(best, next.tally.survived));
 });
 test('endless: a corrupt saved run starts a new one', () => {
   const backend = mem();

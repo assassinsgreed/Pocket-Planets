@@ -1,5 +1,8 @@
-// Album snapshots: what the album keeps of a planet you picked, lived or died. Planets are stored,
-// not regenerated, because content changes would alter old planets.
+// Album snapshots: what the Records keep of a planet you picked, survived or died. Planets are
+// stored, not regenerated, because content changes would alter old planets. A snapshot holds
+// what the reveal showed (js/ui/detail.js draws both); older ones lack pip, brochure, why and
+// the facts' chips, and are shown without them.
+import { explainChips, explainSummary, luckLine } from './ui/explain.js';
 
 /**
  * A compact snapshot of the planet picked in a round.
@@ -10,6 +13,7 @@ export function albumEntry(round, dateKey) {
   const slot = round.picked;
   const p = round.planets[slot];
   const fate = p.fate;
+  const chips = explainChips(p, true);
   return {
     key: p.key,
     date: dateKey,
@@ -24,9 +28,15 @@ export function albumEntry(round, dateKey) {
     line: fate.line,
     modifier: (p.modifier && p.modifier.title) || null,
     rare: p.rare || null,
+    pip: p.pip ? { stars: p.pip.stars, comment: p.pip.comment } : null,
+    brochure: p.brochure || null,
+    // Why your year went the way it did, and whether luck came into it, as the reveal said.
+    why: [explainSummary(p), luckLine(p)].filter(Boolean),
     facts: p.lines.map(l => {
       const f = { kind: l.hidden ? 'found' : l.kind, text: l.text };
       if (l.danger) f.danger = l.danger;
+      const c = chips.get(l.id);
+      if (c && c.length) f.chips = c.map(({ kind, text }) => ({ kind, text }));
       return f;
     }),
     log: fate.log.map(e => ({ day: e.day, text: e.text, tone: e.tone })),

@@ -1,10 +1,11 @@
 // The Brightwell crew poll panel on the daily reveal: how everyone picked today.
 // It appears at once saying it's loading, then fills itself in from load(), or says the
 // connection was lost. A result that lands after the player has moved on is harmless.
-// The counts read as a table: numeral, planet name, bar, share, and a star on your pick.
+// The counts read as a table: numeral, planet name, bar, share, and a flag on your pick.
 import { h, clear } from './dom.js';
 import { ROMAN } from '../share.js';
 import { percentages } from '../poll.js';
+import { pickFlag } from './detail.js';
 
 // `actions` (the share button, the countdown) sit under the counts whatever the poll does:
 // a lost connection still leaves them there. card: false leaves off the panel frame, for a
@@ -38,7 +39,7 @@ export function pollPanel({ yourSlot, names = [], load, actions = [], card = tru
       h('td', { class: 'poll-name', title: name }, name),
       h('td', { class: 'poll-bar-cell', 'aria-hidden': 'true' }, h('span', { class: 'poll-bar' }, fill)),
       h('td', { class: 'poll-pct' }, `${pct[i]}%`),
-      h('td', { class: 'poll-you' }, mine ? h('span', { title: 'your pick' }, '★') : ''));
+      h('td', { class: 'poll-you' }, mine ? pickFlag(null) : ''));
     });
     clear(body).append(
       h('table', { class: 'poll-table' },

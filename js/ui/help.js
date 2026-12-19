@@ -32,8 +32,12 @@ export function helpPages() {
           fact('quirk danger-harsh', 'QUIRK', 'Gold facts are dangerous. You can get through one, with luck.'),
           fact('life danger-lethal', 'LIFE', 'Red facts are deadly, unless something else on the planet counters them.'),
           fact('clue', 'SIGN', 'A sign is something odd you can spot before landing. It hints at a hidden twist.')),
-        h('p', {}, 'Two dangers together are worse than one. On phones, swipe the cards sideways or tap ',
-          b('I–IV'), '. On a keyboard, press ', b('1–4'), ' and ', b('Enter'), '.'),
+        h('p', {}, 'Two dangers together are worse than one.'),
+        h('p', {}, 'The ', b('map'), ' shows the four planets circling their sun, hottest nearest. Tap or click a planet to see its card ',
+          '(on phones it slides up from the bottom), then ', b('Live here'), ' picks it. Drag the map to turn and tip the system. ',
+          'On a keyboard, ', b('1–4'), ' or the arrows choose a planet and ', b('Enter'), ' picks it.'),
+        h('p', {}, b('List'), ' (the Map | List switch on the briefing) lays all four cards out at once: a 2×2 grid, or on phones a row you swipe sideways, with ',
+          b('I–IV'), ' tabs.'),
       ],
     },
     {
@@ -55,7 +59,7 @@ export function helpPages() {
     {
       title: "PIP's blind spot",
       body: [
-        h('p', {}, b('PIP'), ', the survey AI, rates every planet with stars. PIP is a geology AI: it reads the rock, the sky and the weather, and it is usually right.'),
+        h('p', {}, b('PIP'), ', the survey AI, rates every planet with stars, with a comment underneath. PIP is a geology AI: it reads the rock, the sky and the weather, and it is usually right.'),
         h('p', { class: 'callout' }, 'PIP ignores lifeforms completely. If a planet has a LIFE line, judge that part yourself.'),
         h('p', {}, 'Five stars from PIP and a red LIFE line is a planet PIP would love and you might not.'),
       ],
@@ -69,12 +73,17 @@ export function helpPages() {
       ],
     },
     {
-      title: 'Codex & album',
+      title: 'Records',
       body: [
-        h('p', {}, 'Lore from the planet you pick fills your ', b('Codex'), ', whether you live or die there. Each story unlocks in order, and the Codex hints at where its next entry turns up.'),
-        h('p', {}, 'Every planet you pick, daily or endless, goes into your ', b('Album'), ' with its diary, whether you lived or died.'),
-        h('p', {}, 'Want more after your daily pick? Play ', b('Endless'), ': round after round of new planets, the same sequence for everyone that day. ',
-          'Turning ', b('FX'), ' off stops the motion, the CRT fuzz and the sound. The note button mutes just the sound.'),
+        h('p', {}, b('Records'), ' keeps everything you have found. Only your own picks count, daily or endless, whether you lived or died.'),
+        h('ul', {},
+          h('li', {}, b('Planets: '), 'every planet you picked, with its year.'),
+          h('li', {}, b('Incidents: '), 'the Incident Register, every way you have died so far.'),
+          h('li', {}, b('Codex: '), 'lore from the planets you pick. Each story unlocks in order, and the Codex hints at where its next entry turns up.')),
+        h('p', {}, 'Anything new pops up as a toast. Tap it to see what you found.'),
+        h('p', {}, 'Want more after your daily pick? Switch the header from ', b('Daily'), ' to ', b('Endless'), ': round after round of new planets, ',
+          'the same sequence for everyone that day. It keeps its own score, this run and your best, and the run ends at midnight.'),
+        h('p', {}, 'The screen button turns the effects (', b('FX'), ') off: no motion, CRT fuzz or sound. The note button mutes just the sound.'),
       ],
     },
   ];

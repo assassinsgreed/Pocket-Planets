@@ -15,6 +15,10 @@ export function renderRegister(grouped, { highlight = null } = {}) {
       e.count > 1 ? h('span', { class: 'times' }, `×${e.count}`) : null),
     h('div', { class: 'x' }, e.text),
     h('div', { class: 'd' }, fmtDate(e.date)));
+  // What you haven't died of yet: one row per group, locked like the Codex's unread entries.
+  const locked = n => h('div', { class: 'incident locked' },
+    h('div', { class: 't' }, h('span', {}, '???'), h('span', { class: 'times' }, `×${n}`), h('span', { class: 'sr' }, ` (${n} unrecorded)`)),
+    '▒▒▒▒ ▒▒▒ ▒▒▒▒▒▒ ▒▒');
   return h('div', { class: 'register' },
     h('h2', {}, `INCIDENT REGISTER · ${grouped.found}/${grouped.total}`),
     h('p', {}, grouped.found ? 'Every way you have died, daily or endless, newest first. Brightwell keeps the paperwork.'
@@ -24,6 +28,6 @@ export function renderRegister(grouped, { highlight = null } = {}) {
       const hot = !!highlight && g.entries.some(e => e.id === highlight);
       return fold(`${g.label} `,`${g.found}/${g.total}`, { open: hot, mark: hot },
       ...g.entries.map(entry),
-      g.total > g.found ? h('div', { class: 'incident locked' }, `${g.total - g.found} unrecorded`) : null);
+      g.total > g.found ? locked(g.total - g.found) : null);
     }));
 }

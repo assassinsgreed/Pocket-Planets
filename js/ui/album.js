@@ -1,14 +1,13 @@
-// The planet album: a grid of every planet you picked (lived or died), and each one's year.
-// Thumbnails are drawn once, still, by the software renderer (no WebGL contexts),
+// The Records: a grid of every planet you picked (survived or died), and each one's page,
+// drawn like the reveal (js/ui/detail.js); then the Incidents and Codex tabs. Thumbnails are drawn once, still, by the software renderer (no WebGL contexts),
 // only as they scroll into view.
 import { h, clear, closeX } from './dom.js';
 import { renderSoft } from '../render/soft.js';
 import { entryWhen } from '../album.js';
 import { renderRegister } from './register.js';
-import { rareBadge, rareTitle } from './rare.js';
+import { planetDetail, entryView } from './detail.js';
 
 const PAGE = 24;
-const KIND = { world: 'WORLD', sky: 'SKY', quirk: 'QUIRK', life: 'LIFE', twist: 'TWIST', found: 'FOUND', clue: 'SIGN' };
 
 /** Draws an album entry's planet, still and fully revealed, into a canvas of `size` px. */
 export function drawEntry(canvas, entry, size) {
@@ -32,7 +31,7 @@ function painter() {
 }
 
 /**
- * Fills `modal` with the album and opens it, on its Planets, Incidents or Codex tab.
+ * Fills `modal` with the Records (the album of picked planets, the Incident Register, the Codex) and opens it, on its Planets, Incidents or Codex tab.
  * The tab row and the ✕ stay pinned at the top of the panel as it scrolls.
  * @param {HTMLDialogElement} modal
  * @param {object[]} entries newest first
@@ -62,7 +61,7 @@ export function openAlbum(modal, entries, grouped, { tab = 'planets', highlight 
     return h('button', { type: 'button', class: `album-tile ${e.survived ? 'alive' : 'dead'}${e.rare ? ' rare' : ''}`, 'data-key': e.key, onclick: () => showEntry(e),
       'aria-label': `${e.name}, ${entryWhen(e)}: ${e.survived ? 'survived' : `died on day ${e.day}`}` },
     c, h('span', { class: 'n' }, e.name), h('span', { class: 'w' }, entryWhen(e)),
-    h('span', { class: 'v' }, h('span', { class: `px ${e.survived ? 'px-check' : 'px-skull'}` }), e.survived ? ' LIVED' : ` DAY ${e.day}`));
+    h('span', { class: 'v' }, h('span', { class: `px ${e.survived ? 'px-check' : 'px-skull'}` }), e.survived ? ' SURVIVED' : ` DIED DAY ${e.day}`));
   };
   const addPage = () => {
     grid.append(...entries.slice(shown, shown + PAGE).map(tile));
@@ -72,7 +71,7 @@ export function openAlbum(modal, entries, grouped, { tab = 'planets', highlight 
 
   // The pinned header: the tabs (or, on one planet's page, a way back) and the ✕.
   const head = (...left) => h('div', { class: 'modal-head' }, ...left, closeX(modal));
-  const tabs = current => h('div', { class: 'tabs album-tabs', role: 'tablist', 'aria-label': 'Album' },
+  const tabs = current => h('div', { class: 'tabs album-tabs', role: 'tablist', 'aria-label': 'Records' },
     ...[['planets', 'Planets', () => showGrid()], ['incidents', 'Incidents', () => showIncidents()], codex && ['codex', 'Codex', () => showCodex()]].filter(Boolean).map(([id, label, go]) =>
       h('button', { type: 'button', role: 'tab', 'aria-selected': String(id === current), onclick: () => { if (id !== current) { go(); panel.querySelector('[aria-selected="true"]')?.focus(); } } }, label)));
 
@@ -92,34 +91,30 @@ export function openAlbum(modal, entries, grouped, { tab = 'planets', highlight 
 
   const showGrid = () => {
     clear(panel).append(head(tabs('planets')),
-      h('h2', {}, `ALBUM · ${entries.length}`),
-      rares ? h('div', { class: 'rare-count' }, `RARE WORLDS ${rares.found}/${rares.total}`) : null,
-      h('p', {}, entries.length ? 'Every planet you have picked, lived or died, newest first. Pick one to read its year again.'
+      h('h2', {}, `PLANETS · ${entries.length}`),
+      rares ? h('div', { class: 'rare-count' }, `RARE WORLDS · ${rares.found}/${rares.total}`) : null,
+      h('p', {}, entries.length ? 'Every planet you have picked, survived or died, newest first. Pick one to read its year again.'
         : 'Every planet you pick, daily or endless, ends up here with its diary. Go and pick one!'),
       grid, h('div', { class: 'actions' }, more));
     panel.scrollTop = gridScroll;
   };
 
+  // One planet's page: as the reveal showed it, with when it was, the verdict and why.
   const showEntry = e => {
     gridScroll = panel.scrollTop;
-    const big = h('canvas', { class: 'planet', role: 'img', 'aria-label': e.name });
-    drawEntry(big, e, 128);
-    const back = h('button', { type: 'button', onclick: () => { showGrid(); grid.querySelector(`[data-key="${CSS.escape(e.key)}"]`)?.focus(); } }, '◀ Album');
+    const back = h('button', { type: 'button', onclick: () => { showGrid(); grid.querySelector(`[data-key="${CSS.escape(e.key)}"]`)?.focus(); } }, '\u25C0\uFE0E Planets');
+    const why = e.why || [];
     clear(panel).append(head(back),
-      h('div', { class: 'album-entry' },
-        h('div', {}, big),
-        h('div', {},
-          e.rare ? rareBadge() : null,
-          h('div', { class: 'name' }, e.name),
-          e.rare ? rareTitle(e.rare) : null,
+      planetDetail(entryView(e), {
+        canvas: () => { const big = h('canvas', { class: 'planet', role: 'img', 'aria-label': e.name }); drawEntry(big, e, 112); return big; },
+        extra: [
           h('div', { class: 'when' }, entryWhen(e)),
           e.modifier ? h('div', { class: 'mod' }, `★ ${e.modifier}`) : null,
           h('div', { class: `verdict-small ${e.survived ? 'alive' : 'dead'}` }, e.survived ? 'YOU SURVIVED' : 'YOU DIED'),
-          h('div', { class: 'line' }, e.line))),
-      h('ul', { class: 'facts' }, e.facts.map(f => h('li', { class: `${f.kind} ${f.danger ? `danger-${f.danger}` : ''}`.trim() },
-        h('span', { class: 'kind' }, KIND[f.kind] || String(f.kind).toUpperCase()), h('span', { class: 'ft' }, f.text)))),
-      h('h3', { class: `log-head ${e.survived ? 'alive' : 'dead'}` }, 'YOUR YEAR'),
-      h('ol', { class: 'log' }, e.log.map(l => h('li', { class: l.tone }, h('span', { class: 'day' }, `DAY ${l.day}`), h('span', { class: 'text' }, l.text)))));
+          h('div', { class: 'line' }, e.line),
+          why.length ? h('div', { class: 'why-sum' }, ...why.map(t => h('div', {}, t))) : null,
+        ],
+      }));
     panel.scrollTop = 0;
     back.focus({ preventScroll: true });
   };

@@ -8,7 +8,7 @@ import { mountShips } from '../render/ships.js';
 import { mountComet } from '../render/comet.js';
 
 const ROMAN = ['I', 'II', 'III', 'IV'];
-const HINT = 'Select a planet to see it up close.';
+const HINT = 'Tap or click a planet to see its card.';
 
 /**
  * container: emptied and filled with the map and panel.
@@ -45,9 +45,10 @@ export function mountSolarMap(container, planets, { details, mount, seed = '', m
     const un = mount(canvas, p);
     unmounts.push(un);
     globes.push(un);
-    // A rare world sparkles, and its name is gold.
+    // A rare world sparkles, and its name is gold. The label carries the numeral, like the
+    // cards, since keys 1–4 choose by it; a long name loses its end, never the numeral.
     const b = h('button', { type: 'button', class: `orbit-planet${p.rare ? ' rare' : ''}`, 'aria-label': `Planet ${ROMAN[i]}: ${p.name}${p.rare ? ', a rare world' : ''}`, 'aria-pressed': 'false' },
-      canvas, p.rare ? sparkles() : null, h('span', { class: 'orbit-name', 'aria-hidden': 'true' }, p.name));
+      canvas, p.rare ? sparkles() : null, h('span', { class: 'orbit-name', 'aria-hidden': 'true' }, `${ROMAN[i]} · ${p.name}`));
     b.addEventListener('click', () => select(i));
     b.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') preview(i); });
     b.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') preview(null); });
