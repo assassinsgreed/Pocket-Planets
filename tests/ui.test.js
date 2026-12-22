@@ -28,7 +28,8 @@ test('keys: buttons and fields keep their own Space/Enter', () => {
   assert(!isTyping(wrap.querySelector('button')));
 });
 
-import { explainChips, explainSummary, luckLine } from '../js/ui/explain.js';
+import { explainChips, explainSummary, luckLine, traitLine, KIND_NOUN } from '../js/ui/explain.js';
+import { KINDS } from '../js/content/kinds.js';
 
 const planet = (survived, explain, lines) => ({
   lines: lines || [
@@ -74,6 +75,33 @@ test('explain: summaries name the kind of fact', () => {
   assertEq(explainSummary(planet(true, { killedBy: null, worsened: [], saved: [], luck: null }, [{ id: 'w', kind: 'world', text: 'w' }])),
     'Nothing here was out to get you.');
   assertEq(explainSummary(planet(true, { killedBy: null, worsened: [], saved: [], luck: 'lucky' })), null);
+});
+test('explain: a trait chips the danger it touched and the why panel says what it did', () => {
+  const guarded = planet(true, { killedBy: null, worsened: [], saved: [{ danger: 'l', by: 'trait:green-thumb' }], luck: null, traits: [{ id: 'green-thumb', effect: 'guard', danger: 'l' }] });
+  assertEq(explainChips(guarded, true).get('l'), [{ kind: 'countered', text: 'GREEN THUMB SAW IT OFF' }]);
+  assertEq(explainChips(guarded, false).get('l')[0].text, 'GREEN THUMB WOULD SEE IT OFF');
+  assert(!explainChips(guarded, true).has('trait:green-thumb'), 'no chip on a fact that does not exist');
+  assertEq(explainSummary(guarded), null);
+  assertEq(traitLine(guarded), 'Green Thumb saw you through the local life.');
+  // A danger with kinds is named by the kind the trait touched (no "trait", no "the world itself").
+  const sporeLines = [{ id: 's-spore-haze', kind: 'sky', text: 's', danger: 'harsh' }, { id: 'q-glass-pollen', kind: 'quirk', text: 'q', danger: 'harsh' }];
+  assertEq(traitLine(planet(true, { killedBy: null, worsened: [], saved: [{ danger: 's-spore-haze', by: 'trait:green-thumb' }], luck: null }, sporeLines)), 'Green Thumb saw you through the spores.');
+  assertEq(traitLine(planet(false, { killedBy: 'q-glass-pollen', worsened: [{ danger: 'q-glass-pollen', by: 'trait:hay-fever' }], saved: [], luck: null }, sporeLines)), 'Hay Fever made the pollen worse.');
+  assertEq(traitLine(planet(false, { killedBy: 'q-glass-pollen', worsened: [{ danger: 'q-glass-pollen', by: 'trait:hay-fever' }], saved: [], luck: null }, sporeLines), { traitName: () => null }), 'Something about you made the pollen worse.');
+  const exposed = planet(false, { killedBy: 's', worsened: [{ danger: 's', by: 'trait:hay-fever' }, { danger: 's', by: 'q' }], saved: [], luck: null });
+  assertEq(explainChips(exposed, true).get('s').map(c => c.text), ['KILLED YOU', 'HAY FEVER MADE IT WORSE']);
+  assertEq(explainSummary(exposed), 'What killed you: the sky, made worse by a local quirk.');
+  assertEq(traitLine(exposed), 'Hay Fever made the sky worse.');
+  // Endless hides a trait not yet learned.
+  assertEq(explainChips(exposed, false, { traitName: () => null }).get('s')[1].text, 'A TRAIT MAKES IT WORSE');
+  const risky = planet(false, { killedBy: 's', worsened: [], saved: [], luck: null, traits: [{ id: 'homesick', effect: 'risk', danger: 's' }] });
+  assertEq(traitLine(risky), 'Absorbed in Plants pushed your luck too far.');
+  assertEq(traitLine(planet(true, { killedBy: null, worsened: [], saved: [], luck: null, traits: [{ id: 'patient', effect: 'risk', danger: 's' }] })), 'Greenhouse Habits kept bad luck at bay.');
+  assertEq(traitLine(planet(true, { killedBy: null, worsened: [], saved: [], luck: null })), null);
+  assertEq(traitLine(planet(true, undefined)), null);
+});
+test('explain: every danger kind has a name for the why panel', () => {
+  for (const ks of Object.values(KINDS)) for (const k of ks) assert(KIND_NOUN[k], `no name for kind ${k}`);
 });
 test('explain: luck lines', () => {
   assert(/^Luck was on your side/.test(luckLine(planet(true, { killedBy: null, worsened: [], saved: [], luck: 'lucky' }))));
@@ -376,7 +404,7 @@ test('album: tabs switch between planets and incidents', () => {
     assert(modal.textContent.includes('INCIDENT REGISTER'));
     tab('Planets').click();
     assertEq(tab('Planets').getAttribute('aria-selected'), 'true');
-    assert(modal.textContent.includes('PLANETS · 0'));
+    assert(modal.textContent.includes('PLANETS PLAYED · 0'));
     assertEq(modal.querySelector('[role="tablist"]').getAttribute('aria-label'), 'Records');
     assert(!modal.textContent.includes('INCIDENT REGISTER'));
   } finally { modal.close(); modal.remove(); }
@@ -653,4 +681,56 @@ test('unlock toasts: the three kinds read in parallel', () => {
   assertEq(unlockLabel('codex', ['The First Signal']), 'NEW CODEX ENTRY: The First Signal');
   assertEq(unlockLabel('codex', ['a', 'b', 'c']), '3 NEW CODEX ENTRIES');
   assertEq(unlockLabel('incident', '#007'), 'NEW INCIDENT REGISTERED: #007');
+});
+
+import { traitChips, surveyorCard, handoverCard, crewMemorial, crewLine } from '../js/ui/surveyor.js';
+const sv = { name: 'Fern Yeats', className: 'Scientist', classId: 'scientist', look: { skin: 1, suit: 2, hair: 'short', hairColour: 0, propColour: 1 },
+  traits: [{ id: 'trained-eye', name: 'Trained Eye', blurb: 'Spots the odd thing.', sign: 'good' }, { id: 'lab-rat', name: 'Lab Rat', blurb: 'Hates weather.', sign: 'bad', hidden: true }] };
+test('surveyor: a tap on a trait shows its line, a second tap hides it; unknown traits read ???', () => {
+  const box = traitChips(sv.traits);
+  const [a, b] = box.querySelectorAll('.trait-chip');
+  const blurb = box.querySelector('.trait-blurb');
+  assert(a.textContent.startsWith('Trained Eye') && a.classList.contains('good'));
+  assertEq(b.textContent, '???');
+  assert(!b.textContent.includes('Lab Rat') && !box.textContent.includes('Hates weather'), 'a hidden trait gives nothing away');
+  assert(blurb.hidden);
+  a.click();
+  assertEq(blurb.textContent, 'Spots the odd thing.');
+  assertEq(a.getAttribute('aria-expanded'), 'true');
+  b.click();
+  assert(/Not known yet/.test(blurb.textContent));
+  assertEq(a.getAttribute('aria-expanded'), 'false');
+  b.click();
+  assert(blurb.hidden);
+});
+test('surveyor: card, handover and crew memorial read right', () => {
+  const c = surveyorCard(sv, { extra: [crewLine(1, 3)] });
+  assert(c.el.textContent.includes('Fern Yeats · Scientist'));
+  assert(c.el.querySelector('canvas.portrait'));
+  c.unmount();
+  assertEq(crewLine(0, 1), 'SURVEYOR 1 · 1 YEAR LIVED');
+  const ho = handoverCard({ name: 'Fern Yeats' }, { ...sv, name: 'Goran Underhill', className: 'Planetcracker', classId: 'planetcracker' });
+  assertEq(ho.el.querySelector('p').textContent, 'Fern Yeats is listed as missing. Brightwell sends Goran Underhill, Planetcracker.');
+  const entry = { key: 'r#0', date: '2026-12-23', n: 0, name: 'Fern Yeats', classId: 'scientist', className: 'Scientist', look: sv.look, years: 2,
+    traits: [{ id: 'trained-eye', name: 'Trained Eye', blurb: 'x', sign: 'good' }, { id: null, name: null, blurb: null }], line: 'Day 9: gone.', planet: 'Yolk Hollow' };
+  const m = crewMemorial([entry]);
+  const t = m.textContent;
+  for (const s of ['CREW MEMORIAL · 1', 'Fern Yeats · Scientist', '23 DEC 2026', 'SURVEYOR 1 · 2 YEARS LIVED', 'Last seen on Yolk Hollow. Day 9: gone.', 'Trained Eye', '???']) assert(t.includes(s), s);
+  assert(crewMemorial([]).textContent.includes('No one lost yet'));
+});
+test('surveyor: LEARNED toast, register class, crew tab', () => {
+  assertEq(unlockLabel('trait', 'Hay Fever'), 'LEARNED: HAY FEVER');
+  assert(renderRegister(grouped([{ ...egg, as: 'botanist' }])).textContent.includes('4 DEC 2026 · as the Botanist'));
+  assert(!renderRegister(grouped([egg])).textContent.includes('as the'));
+  const modal = document.createElement('dialog');
+  document.body.append(modal);
+  try {
+    openAlbum(modal, [], grouped([egg]), { tab: 'crew', crew: () => [crewMemorial([])] });
+    const tab = name => [...modal.querySelectorAll('[role="tab"]')].find(b => b.textContent === name);
+    assertEq(tab('Crew').getAttribute('aria-selected'), 'true');
+    assert(modal.textContent.includes('CREW MEMORIAL · 0'));
+    modal.close();
+    openAlbum(modal, [], grouped([egg]));
+    assert(!tab('Crew'), 'no crew tab without one');
+  } finally { modal.close(); modal.remove(); }
 });

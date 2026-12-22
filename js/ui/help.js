@@ -65,6 +65,19 @@ export function helpPages() {
       ],
     },
     {
+      title: 'Your surveyor',
+      body: [
+        h('p', {}, 'Every day Brightwell sends ', b('one surveyor'), ', the same for everyone that day: a ', b('class'), ' (Botanist, Diver, Field Medic and more) and a few ', b('traits'), '.'),
+        h('ul', {},
+          h('li', {}, b('Traits '), 'change how some dangers go. A ', b('+'), ' trait keeps a kind of danger off you; a ', b('-'), ' trait makes one worse. A few change your luck.'),
+          h('li', {}, 'Tap a trait to read what it does. The planets never change: only how your surveyor gets on with them.'),
+          h('li', {}, 'Each class does best on its own kind of world: a Botanist among the plants, a Diver at sea.')),
+        h('p', {}, 'Afterwards, the planet shows when a trait made the difference, and the diary may be in your surveyor\'s own words.'),
+        h('p', {}, b('Endless'), ' keeps one surveyor until they die. Their extra traits show as ', b('???'), ' until the first time they matter. ',
+          'Then Brightwell sends someone new, and the old one goes in the ', b('Crew'), ' memorial in Records.'),
+      ],
+    },
+    {
       title: 'Daily modifiers',
       body: [
         h('p', {}, 'On about a third of days (and endless rounds), something in the sector changes. A ', b('modifier'), ' banner says what:'),
@@ -77,9 +90,10 @@ export function helpPages() {
       body: [
         h('p', {}, b('Records'), ' keeps everything you have found. Only your own picks count, daily or endless, whether you lived or died.'),
         h('ul', {},
-          h('li', {}, b('Planets: '), 'your last 20 picks, each with its year.'),
+          h('li', {}, b('Planets: '), 'your last 20 picks, each with its year, and a count of every planet you have played.'),
           h('li', {}, b('Incidents: '), 'the Incident Register, every way you have died so far.'),
-          h('li', {}, b('Codex: '), 'lore from the planets you pick. Each story unlocks in order, and the Codex hints at where its next entry turns up.')),
+          h('li', {}, b('Codex: '), 'lore from the planets you pick. Each story unlocks in order, and the Codex hints at where its next entry turns up.'),
+          h('li', {}, b('Crew: '), 'the endless surveyors you have lost.')),
         h('p', {}, 'Anything new pops up as a toast. Tap it to see what you found.'),
         h('p', {}, 'Want more after your daily pick? Switch the header from ', b('Daily'), ' to ', b('Endless'), ': round after round of new planets, ',
           'the same sequence for everyone that day. It keeps its own score, this run and your best, and the run ends at midnight.'),

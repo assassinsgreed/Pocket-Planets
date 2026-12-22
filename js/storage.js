@@ -1,6 +1,8 @@
 // Browser persistence with graceful fallback: private mode, quota errors or corrupt
 // JSON must never stop the game from being played.
-const KEYS = { history: 'pp.history', codex: 'pp.codex', settings: 'pp.settings', endless: 'pp.endless', album: 'pp.album', register: 'pp.register', rares: 'pp.rares' };
+const KEYS = { history: 'pp.history', codex: 'pp.codex', settings: 'pp.settings', endless: 'pp.endless', album: 'pp.album', register: 'pp.register', rares: 'pp.rares', played: 'pp.played', crew: 'pp.crew' };
+/** The most fallen surveyors the crew memorial keeps, newest first. */
+export const CREW_CAP = 100;
 /** The most planets the album keeps: your most recent picks; the oldest go first. */
 export const ALBUM_CAP = 20;
 
@@ -70,6 +72,7 @@ export function createStore(backend = defaultBackend()) {
       const h = this.history();
       if (h[key]) return false;
       h[key] = { slot: record.slot, survived: !!record.survived, deathDay: record.deathDay ?? null };
+      if (record.as) h[key].as = record.as;
       write(KEYS.history, h);
       return true;
     },
@@ -92,11 +95,14 @@ export function createStore(backend = defaultBackend()) {
       return out;
     },
     /** Records a death. True if it is the first of its cause; a repeat only adds to the count. */
-    recordDeath(causeId, { text, name, date, day, mode }) {
+    recordDeath(causeId, { text, name, date, day, mode, as = null }) {
       const r = this.register();
       const had = r[causeId];
       if (had) had.count++;
-      else r[causeId] = { text, name, date, day, mode, count: 1, seq: Object.keys(r).length + 1 };
+      else {
+        r[causeId] = { text, name, date, day, mode, count: 1, seq: Object.keys(r).length + 1 };
+        if (as) r[causeId].as = as;
+      }
       write(KEYS.register, r);
       return !had;
     },
@@ -123,10 +129,25 @@ export function createStore(backend = defaultBackend()) {
         && isObj(v.tally) && Number.isInteger(v.tally.played) && Number.isInteger(v.tally.survived)
         && (v.picked === null || (Number.isInteger(v.picked) && v.picked >= 0 && v.picked <= 3))
         && (v.results === undefined || Array.isArray(v.results));   // runs saved before results were kept have none
-      return read(KEYS.endless, ok, () => null);
+      return read(KEYS.endless, ok, () => null);   // a crew saved wrong reads as the first surveyor (js/game.js)
     },
     saveEndless(run) {
-      write(KEYS.endless, { runId: run.runId, round: run.round, tally: { ...run.tally }, results: [...(run.results || [])], picked: run.picked });
+      const out = { runId: run.runId, round: run.round, tally: { ...run.tally }, results: [...(run.results || [])], picked: run.picked };
+      if (run.crew) out.crew = { ...run.crew, known: [...run.crew.known] };
+      write(KEYS.endless, out);
+    },
+    /** The crew memorial: fallen endless surveyors, newest first. Bad entries are dropped. */
+    crew() {
+      const list = read(KEYS.crew, Array.isArray, () => []);
+      return list.filter(e => isObj(e) && typeof e.key === 'string' && typeof e.name === 'string' && typeof e.className === 'string'
+        && Array.isArray(e.traits) && Number.isInteger(e.years));
+    },
+    /** Adds a fallen surveyor once (by run and crew number) at the front, keeping at most CREW_CAP. */
+    addCrew(entry) {
+      const list = this.crew();
+      if (list.some(e => e.key === entry.key)) return false;
+      write(KEYS.crew, [entry, ...list].slice(0, CREW_CAP));
+      return true;
     },
     /** Planets you picked, newest first, at most ALBUM_CAP: an older, longer save is cut down on read. */
     album() {
@@ -143,7 +164,13 @@ export function createStore(backend = defaultBackend()) {
       const list = this.album();
       if (list.some(e => e.key === entry.key)) return false;
       writeAlbum([entry, ...list].slice(0, cap));
+      write(KEYS.played, Math.max(this.planetsPlayed(), list.length) + 1);
       return true;
+    },
+    /** Every planet you have ever picked, however many the album still keeps (never less than the album holds). */
+    planetsPlayed() {
+      const n = read(KEYS.played, Number.isInteger, () => 0);
+      return Math.max(n, this.album().length);
     },
     getSetting(name, dflt) {
       const s = read(KEYS.settings, isObj, () => ({}));

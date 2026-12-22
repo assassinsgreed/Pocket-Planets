@@ -4,6 +4,7 @@ import { evaluateFate, assessFate } from './fate.js';
 import { fillTemplate } from './text.js';
 import { CONTENT } from './content/index.js';
 import { makeName } from './names.js';
+import { hasSurveyors, traitsOf } from './surveyor.js';
 
 const has = (tags, t) => tags.includes(t);
 
@@ -20,7 +21,20 @@ export function isLegacy(seedKey, content = CONTENT) {
 const POOLS = ['worlds', 'skies', 'quirks', 'life', 'twists', 'modifiers', 'rares'];
 const legacyCache = new WeakMap();
 /** The content a round is generated from: everything, or for an older round, what existed then. */
+const rewriteCache = new WeakMap();
 export function roundContent(seedKey, base = CONTENT) {
+  if (!base.legacy && !base.rewritten && (base.rewrites || base.fixes) && base.rewriteFrom && (dateOf(seedKey) || '') >= base.rewriteFrom) {
+    // From rewriteFrom on, reworded lines replace the originals (words only: same planets), and
+    // content fixes apply (these may change planets, but only on days nobody has played yet).
+    let c = rewriteCache.get(base);
+    if (!c) {
+      c = { ...base, rewritten: true };
+      const fix = f => ({ ...f, ...((base.rewrites || {})[f.id] || {}), ...((base.fixes || {})[f.id] || {}) });
+      for (const k of POOLS) if (Array.isArray(base[k])) c[k] = base[k].map(f => ((base.rewrites || {})[f.id] || (base.fixes || {})[f.id] ? fix(f) : f));
+      rewriteCache.set(base, c);
+    }
+    return c;
+  }
   if (base.legacy || !isLegacy(seedKey, base)) return base;
   let c = legacyCache.get(base);
   if (!c) {
@@ -219,7 +233,8 @@ export function generatePlanet(seedKey, slot, { reroll = 0, excludeWorlds = [], 
   // Alternative lines are chosen on their own stream, so nothing else on the planet moves.
   const vRng = rng.fork('variant');
   const told = chosen.map(f => chooseVariant(f, vRng, !!content.legacy));
-  const fate = evaluateFate(told, tags, rng.fork('fate'), ctx, { harshRisk: content.harshRisk ?? 0, twistId: twist && twist.id, hiddenIds, legacy: !!content.legacy });
+  const fateOpts = { harshRisk: content.harshRisk ?? 0, twistId: twist && twist.id, hiddenIds, legacy: !!content.legacy, tidy: !!content.rewritten };
+  const fate = evaluateFate(told, tags, rng.fork('fate'), ctx, fateOpts);
   // A hidden quirk the diary had no room to reveal goes back on the card.
   const revealed = new Set(fate.log.filter(e => e.tone === 'found').map(e => e.id));
   for (const l of lines) if (l.hidden && !revealed.has(l.id)) delete l.hidden;
@@ -235,12 +250,63 @@ export function generatePlanet(seedKey, slot, { reroll = 0, excludeWorlds = [], 
   visual.features = [...feats].map(([fname, secret]) => ({ name: fname, secret }));
   const loreIds = chosen.filter(f => f.lore).map(f => f.lore);
 
-  return {
+  const planet = {
     key, slot, name, world: world.id, sky: sky.id, quirks: quirks.map(q => q.id),
     life: life && life.id, twist: twist && twist.id, fragments: chosen.map(f => f.id),
     tags, lines, stats: { tempC, gravity, dayHours }, visual, pip, brochure, fate, loreIds, modifier: null,
     rare: rare ? { id: rare.id, title: rare.title } : null,
   };
+  // What a surveyor's year is worked out from (fateFor), kept off the planet's own fields so
+  // planets compare and save exactly as before.
+  Object.defineProperty(planet, 'fateInput', { value: { told, tags, ctx, opts: fateOpts, content }, enumerable: false });
+  return planet;
+}
+
+/**
+ * The planet's year for a surveyor: the same fate stream, ctx and diary inputs the planet
+ * used, with the surveyor's traits. The card stays the planet's own (it never depends on who
+ * plays), so a fact the card shows is never written up as a discovery. `extra` may carry
+ * `forceLuck` (the round check). Without a surveyor, or on a round before charactersFrom, it
+ * is the planet's own fate.
+ */
+export function fateFor(planet, surveyor, extra = {}) {
+  const input = planet.fateInput;
+  if (!surveyor || !input || !hasSurveyors(planet.key, input.content)) return planet.fate;
+  const c = input.content;
+  const risks = { guarded: c.guardedRisk, exposed: c.exposedRisk, min: c.minRisk, max: c.maxRisk };
+  // The surveyor's class may tell some lines its own way (`as`): diary only, never the card.
+  const told = input.told.map(f => (f.as && f.as[surveyor.classId] ? { ...f, ...f.as[surveyor.classId] } : f));
+  const fate = evaluateFate(told, input.tags, createRng(planet.key).fork('fate'), input.ctx,
+    { ...input.opts, ...extra, surveyor: { traits: traitsOf(surveyor, c), kindNouns: c.kindNouns }, risks });
+  const hidden = new Set(planet.lines.filter(l => l.hidden).map(l => l.id));
+  for (const e of fate.log) {
+    if (e.tone === 'found' && !hidden.has(e.id)) e.tone = 'calm';
+    delete e.id;
+  }
+  return fate;
+}
+
+/**
+ * The round check: whoever the surveyor is, a round has 1–3 planets they live on. When their
+ * traits and the dice leave none, the planet that lives without a surveyor and had the lowest
+ * death chance for this one turns lucky; when they leave all four, the one that dies without a
+ * surveyor and had the highest chance turns unlucky. Only a year that came down to the roll
+ * (`fate.odds`) is ever flipped. Ties go to the lower slot. Draws nothing.
+ * @param {object[]} planets the round, with the surveyor's fates
+ * @param {boolean[]} baseline each slot's survival without a surveyor
+ * @param {(planet: object, luck: 'lucky'|'unlucky') => object} refate the year with the roll forced
+ */
+export function checkRound(planets, baseline, refate) {
+  const lived = planets.filter(p => p.fate.survived).length;
+  if (lived >= 1 && lived <= 3) return planets;
+  const want = lived === 0;
+  const pool = planets.map((p, i) => [p, i]).filter(([p, i]) => baseline[i] === want && p.fate.odds);
+  if (!pool.length) return planets;
+  const [, slot] = pool.reduce((best, x) => {
+    const better = want ? x[0].fate.odds.chance < best[0].fate.odds.chance : x[0].fate.odds.chance > best[0].fate.odds.chance;
+    return better ? x : best;
+  });
+  return planets.map((p, i) => (i === slot ? Object.defineProperty({ ...p, fate: refate(p, want ? 'lucky' : 'unlucky') }, 'fateInput', { value: p.fateInput, enumerable: false }) : p));
 }
 
 // Daily modifiers: about a third of rounds (daily or endless, by seed key) change the odds.
@@ -336,5 +402,12 @@ export function generateDay(seedKey, base = CONTENT, opts = {}) {
   if (survivors() === 0) fix(true);
   else if (survivors() === 4) fix(false);
   for (const p of planets) p.modifier = publicModifier(mod);
+  // The surveyor changes only how the year goes, after the planets are made (and checked to
+  // have 1–3 survivors) without them; the round check keeps 1–3 for this surveyor too.
+  if (opts.surveyor && hasSurveyors(seedKey, base)) {
+    const baseline = planets.map(p => p.fate.survived);
+    for (const p of planets) p.fate = fateFor(p, opts.surveyor);
+    return checkRound(planets, baseline, (p, luck) => fateFor(p, opts.surveyor, { forceLuck: luck }));
+  }
   return planets;
 }

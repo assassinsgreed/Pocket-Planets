@@ -35,4 +35,15 @@ export const BASELINE = {
   'escape-needs-luck': [
     'tm-reboot',
   ],
+  // Fixed for rounds from rewriteFrom on (js/content/rewrites.js); the originals stand before.
+  'gone-off': [
+    'q-spoiling-hour', 'qt-fast-patches',
+  ],
+  'hurt-last-time': [
+    'lb-mites', 'lbr-ticks', 'lbt-rival', 'lc-magpies', 'lfl-underfolk', 'lg-sweeper',
+    'lh-under-floor', 'lp-silverfish', 'lr-gnawers', 'ls-calf', 'qb-floor', 'qb-vents', 'qbr-fever',
+    'qbr-sneeze', 'qbr-squeeze', 'qbt-turn', 'qbt-wings', 'qfl-crumble', 'qfl-tilt', 'qg-breach',
+    'qg-lurch', 'qh-flare', 'qh-leak', 'qk-heat-tiles', 'qk-spill', 'qm-edge', 'qm-runner',
+    'qp-damp', 'qp-gusts', 'qr-drift', 'qs-thinning',
+  ],
 };

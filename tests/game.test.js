@@ -287,3 +287,110 @@ test('register: rare-world killers are numbered after every normal one, so new r
   assertEq(killers(content).map(k => k.id), ['w1', 's1', 'q1', 'l1', 't1', 'r-w', 'r-t']);
   assertEq(killers(content).find(k => k.id === 'r-w').kind, 'world');
 });
+
+// ── Surveyors ───────────────────────────────────────────────────────────────────────
+import { dailySurveyor, crewSurveyor } from '../js/surveyor.js';
+const FROM = CONTENT.charactersFrom;
+const slotWhere = (run, lived) => run.planets.findIndex(p => p.fate.survived === lived);
+
+test('surveyor: the daily round has the day\'s surveyor, and its fates are theirs', () => {
+  const r = startDaily(FROM, createStore(mem()));
+  assertEq(r.surveyor, dailySurveyor(FROM));
+  assertEq(JSON.stringify(r.planets), JSON.stringify(generateDay(FROM, CONTENT, { surveyor: dailySurveyor(FROM) })));
+  assertEq(startDaily('2026-12-20', createStore(mem())).surveyor, null);
+});
+test('surveyor: history and the register record which class played', () => {
+  const store = createStore(mem());
+  const r = startDaily(FROM, store);
+  const slot = slotWhere(r, false);
+  commitPick(r, slot, store);
+  assertEq(store.history()[FROM].as, r.surveyor.classId);
+  const cause = r.planets[slot].fate.causeId;
+  assertEq(store.register()[cause].as, r.surveyor.classId);
+  const old = createStore(mem());
+  const o = startDaily('2026-12-20', old);
+  commitPick(o, 0, old);
+  assert(!('as' in old.history()['2026-12-20']), 'no class before surveyors');
+});
+test('surveyor: an endless run starts with crew member 0', () => {
+  const store = createStore(mem());
+  const run = startEndless(FROM, store);
+  assertEq(run.crew, { n: 0, rounds: 0, survived: 0, known: [], lost: false });
+  assertEq(run.surveyor, crewSurveyor(FROM, 0));
+  assertEq(JSON.stringify(run.planets), JSON.stringify(generateDay(`endless:${FROM}:0`, CONTENT, { surveyor: crewSurveyor(FROM, 0) })));
+  assertEq(store.endless().crew.n, 0);
+});
+test('surveyor: a death in endless sends the next surveyor; a reload never revives the dead one', () => {
+  const store = createStore(mem());
+  let run = startEndless(FROM, store);
+  while (slotWhere(run, true) >= 0 && run.round < 3) { commitPick(run, slotWhere(run, true), store); nextEndlessRound(run, store); }
+  const before = run.surveyor;
+  const out = commitPick(run, slotWhere(run, false), store);
+  assert(out.surveyorChanged, 'surveyorChanged on a death');
+  assertEq(run.crew.lost, true);
+  assertEq(store.crew()[0].name, before.name, 'the fallen go to the memorial');
+  // Reload before the next round: the dead surveyor is still shown on their reveal.
+  run = startEndless(FROM, store);
+  assertEq(run.surveyor, before); assertEq(run.picked != null, true);
+  nextEndlessRound(run, store);
+  assertEq(run.crew.n, 1); assertEq(run.crew.rounds, 0); assertEq(run.crew.lost, false);
+  assertEq(run.surveyor, crewSurveyor(FROM, 1));
+  assert(run.surveyor.classId !== before.classId, 'not the same class twice running');
+  const again = startEndless(FROM, store);
+  assertEq(again.surveyor, crewSurveyor(FROM, 1), 'reload keeps the new surveyor');
+  assertEq(again.crew.n, 1);
+  assertEq(store.crew().length, 1, 'the memorial has one entry, not two');
+});
+test('surveyor: the crew tally is the surveyor\'s own; the run tally carries on', () => {
+  const store = createStore(mem());
+  const run = startEndless(FROM, store);
+  commitPick(run, slotWhere(run, true), store); nextEndlessRound(run, store);
+  assertEq(run.crew.rounds, 1); assertEq(run.crew.survived, 1);
+  if (slotWhere(run, false) >= 0) {
+    commitPick(run, slotWhere(run, false), store); nextEndlessRound(run, store);
+    assertEq(run.crew.rounds, 0); assertEq(run.tally.played, 2);
+    assertEq(store.crew()[0].years, 1);
+  }
+});
+test('surveyor: a run saved before surveyors existed resumes with crew member 0', () => {
+  const b = mem();
+  b.setItem('pp.endless', JSON.stringify({ runId: FROM, round: 2, tally: { played: 2, survived: 1 }, results: [true, false], picked: null }));
+  const run = startEndless(FROM, createStore(b));
+  assertEq(run.round, 2); assertEq(run.crew.n, 0); assertEq(run.surveyor, crewSurveyor(FROM, 0));
+  const bad = mem();
+  bad.setItem('pp.endless', JSON.stringify({ runId: FROM, round: 1, tally: { played: 1, survived: 1 }, picked: null, crew: { n: 'x', known: 7 } }));
+  assertEq(startEndless(FROM, createStore(bad)).crew.n, 0, 'a corrupt crew reads as crew member 0');
+});
+test('surveyor: at midnight the crew resets with the run; the memorial stays', () => {
+  const store = createStore(mem());
+  const run = startEndless(FROM, store);
+  commitPick(run, slotWhere(run, false), store);
+  const next = startEndless(addDaysKey(FROM, 1), store);
+  assertEq(next.crew.n, 0); assertEq(next.surveyor, crewSurveyor(addDaysKey(FROM, 1), 0));
+  assertEq(store.crew().length, 1);
+});
+test('surveyor: endless traits are learned only from your own pick, and stay learned', () => {
+  const store = createStore(mem());
+  const run = startEndless(FROM, store);
+  const slot = slotWhere(run, true);
+  const fixed = run.surveyor.traits[0];
+  const mattered = (run.planets[slot].fate.explain.traits || []).map(t => t.id).filter(id => id !== fixed);
+  const out = commitPick(run, slot, store);
+  assertEq(out.newTraits, [...new Set(mattered)]);
+  assertEq(run.crew.known, out.newTraits);
+  assertEq(startEndless(FROM, store).crew.known, out.newTraits, 'kept after a reload');
+  const d = createStore(mem());
+  const r = startDaily(FROM, d);
+  assertEq(commitPick(r, 0, d).newTraits, [], 'the daily never hides traits');
+});
+test('surveyor: the album snapshot keeps the surveyor as they were', () => {
+  const r = startDaily(FROM, createStore(mem()));
+  r.picked = 0;
+  const e = albumEntry(r, FROM);
+  assertEq(e.surveyor.name, r.surveyor.name);
+  assertEq(e.surveyor.className, CONTENT.surveyors.classes.find(c => c.id === r.surveyor.classId).name);
+  assertEq(e.surveyor.traits.map(t => t.id), r.surveyor.traits);
+  assert(e.surveyor.traits.every(t => t.name && t.blurb), 'trait names and blurbs are copied, never looked up again');
+  assertEq(e.surveyor.look, r.surveyor.look);
+});
+function addDaysKey(k, n) { const d = new Date(`${k}T12:00:00`); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); }

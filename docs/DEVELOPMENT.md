@@ -16,7 +16,7 @@ Debug switches, which only work on `localhost` or `127.0.0.1`:
 | `?date=2027-01-05` | pretend today is that date |
 | `?debugPick=0..3` | auto-pick that planet for today |
 | `?debugCodex=1` | open the Codex on load |
-| `?debugWelcome=1..6` | show the first-visit welcome on load, at that Help page (6 is Records) |
+| `?debugWelcome=1..7` | show the first-visit welcome on load, at that Help page (5 is surveyors, 7 is Records) |
 | `?debugEndless=1` / `=0..3` | start endless mode (and auto-pick, which opens the diary; add `debugPick` too for both picks) |
 | `?debugModifier=m-solar-maximum` / `=none` | give today's rounds that modifier (ids in `js/content/modifiers.js`), or none |
 | `?debugAlbum=1` | open the Records (an empty album is filled with past days) |
@@ -189,7 +189,7 @@ hints), `js/sharecard.js` (the share PNG), `js/audio.js` (sound).
 
 ```sh
 bash scripts/test.sh          # all tests, in headless Edge/Chrome
-bash scripts/test.sh gen      # one file: core | gen | balance | state | render | game | themes | ui | poll | legacy | abstract | lint
+bash scripts/test.sh gen      # one file: core | gen | balance | state | render | game | themes | ui | poll | legacy | abstract | lint | surveyor
 ```
 
 **Content lint** (`tests/lint.js`, run by `tests/lint.test.js`) checks the review rules a
@@ -203,6 +203,10 @@ diaries already read, so that is a decision, not a fix. The baseline may only sh
 planets as plain text (the card, then the year), alternating lived and died, with the lint
 flags beside each, and ends with a `review.html?picks=...` link for the same planets. Narrow it
 with `has=<fragment ids or prefixes>` or `tag=<tag>`. Read a batch before every review round.
+`surveyor=1` plays each round with its own surveyor (the seed must hold a date from
+`charactersFrom` on, e.g. `seed=2027-01-05-sv`); `trait=1` keeps only years a trait mattered in,
+`trait=decided` only years one decided. The review link carries `&surveyor=1`, and
+`review.html` then shows each planet's surveyor, their traits and what the traits did.
 
 Or open `tests.html` in a browser. `scripts/shot.sh <page> <out.png> [W,H]`
 takes a headless screenshot. The balance tests simulate 3,000 days and print
@@ -405,6 +409,89 @@ left you with a lasting cost (an aftermath): the old injury catching up with you
 To look at one: `?date=<newFrom or later>&debugAbstract=w-mobius` in the game,
 or `review.html?abstract=1` for every abstract world, lived and died, with the
 diary.
+
+### Surveyors
+
+From `CONTENT.charactersFrom` (`js/content/index.js`) every round is played by a **surveyor**:
+a class (with a fixed trait), one or two random traits from the class's pool of ten, a name
+and a look. Content lives in `js/content/surveyors.js` (classes, traits, names),
+`js/content/surveyor-lines.js` (each trait's diary lines) and `js/content/kinds.js`; the
+rolling in `js/surveyor.js`; the portrait in `js/render/surveyor.js`; the screens in
+`js/ui/surveyor.js`.
+
+- **Who plays.** The daily surveyor is rolled from `"<date>#surveyor"`, the same for
+  everyone. Endless sends surveyor `n` of the day's run (`"endless:<date>#crew:<n>"`, never the
+  class of the one before); `n` goes up by one after each death. The class is drawn on the seed,
+  traits on `fork('traits')`, the name on `fork('name')`, the look on `fork('look')`, so a new
+  name list changes nobody's traits.
+- **Kinds.** Every harsh danger (and either-way creature) is labelled with what kind of
+  danger it is (`plants`, `storms`, `machines`...) in `js/content/kinds.js`, merged onto the
+  fragment as `kind`. Only traits read it, so labelling never changes a planet.
+- **Traits.** A trait `guards` some kinds (a harsh danger of that kind drops to
+  `guardedRisk`, 15%, and stops counting towards "two harsh dangers kill"), `exposes` some (a
+  harsh danger of that kind rises to `exposedRisk`, 60%, even when something on the planet
+  counters it), or scales your `risk` (careful ×0.35, reckless ×1.8, kept within `minRisk` and
+  `maxRisk`). On a danger with kinds on both sides, the expose wins. Lethal dangers are never
+  touched. Two traits clash when one guards a kind the other exposes; a surveyor never holds
+  both (`clashes`).
+- **The planets never change.** The card, PIP, the hidden facts and the planet's look come
+  from the fate without a surveyor; `fateFor(planet, surveyor)` (`js/generator.js`) then
+  re-runs only the year, on the same `fate` stream. Its inputs sit on a non-enumerable
+  `planet.fateInput`.
+- **Round check.** If a surveyor's traits leave a round with no survivor or four,
+  `checkRound` flips the single closest roll (the luckiest death or unluckiest life, lower slot
+  on a tie) with `forceLuck`. No new randomness. It fires on about 4% of rounds.
+- **Diary lines.** On their own stream (`trait`): when a trait decided the year its `saved`
+  or `got` line is told (after the killer's last warning, or just before how you got through
+  the danger it saw off), taking a generic or plain quiet day's place in a full diary; and with
+  a 60% chance one generic quiet day is told in the surveyor's voice (`quiet`). A guard or
+  expose trait's `saved`/`got` lines are `{ kinds, text }`, covering every kind the trait names;
+  the line told is the one for the danger's main kind (its first kind the trait touches), else
+  any that fits. A luck trait's lines talk about "the warnings", so they are told only in a
+  diary that has shown one, and a guard's `saved` line only when the diary told the danger it
+  guarded. A line may say `{thing}`: the danger's own noun (`NOUNS` in `kinds.js`, merged as
+  `noun`, "the giant ticks"), else the kind's (`KIND_NOUNS`); only living and machine kinds use
+  it. `tests/surveyor.test.js` bans a bare "it" in these lines. The diary never grows.
+- **Blurbs are habits.** A trait's description says what you do ("You follow your curiosity
+  without thinking."), then what it does to a year. Never a diary entry.
+- **What a fate says.** `fate.odds` (`{ chance, danger }`), and `fate.explain.traits`:
+  `{ id, effect: 'guard'|'expose'|'risk'|'line', danger }` for each trait that mattered.
+  Saves and aggravations credit a trait as `by: 'trait:<id>'`; the reveal chips the danger
+  and `traitLine` (`js/ui/explain.js`) says what the trait did, naming the danger by kind
+  (`KIND_NOUN`): "Green Thumb saw you through the spores.", "Hay Fever made the pollen
+  worse.", "Absorbed in Plants pushed your luck too far."; a trait not yet learned is "Something
+  about you".
+- **Class knowledge.** `CLASS_LINES` (`js/content/rewrites.js`) lets a class tell a danger's
+  diary lines its own way (the Rep knows the Brightwell advert's product). Merged onto the
+  fragment as `as`; `fateFor` swaps them in for that class only. Diary fields only, never the
+  card, so the pick stays the same for everyone.
+- **Rewrites.** `REWRITES` (same file) rewords lines that rounds already played have shown,
+  from `rewriteFrom` on: words only, never weights, tags or dangers (`roundContent`).
+  `FIXES` (same file, same date) may change a fragment's rules where a line was wrong for the
+  planet (no garden tortoise on a frozen world; the day-200 twist waits for day 200), so they
+  can change those planets from that date on.
+- **Tidy years.** From `rewriteFrom` (`content.rewritten`), a lived year tells at most two
+  danger threads, trait-guarded dangers first, and a twist with a set day is told on that day
+  or not at all.
+- **Pick screen on a phone.** The briefing folds to one row (portrait, NAME · CLASS, the
+  modifier's title, a chevron); a tap opens the intro, modifier and traits. The choice is kept
+  in the `briefOpen` setting. Desktop always shows it open.
+- **Endless crew.** The run saves `crew: { n, rounds, survived, known, lost }`. A random trait
+  is learned (`known`) the first time it matters on your own pick; until then it shows `???`.
+  A death sets `lost` and files the surveyor in the Crew memorial (`pp.crew`, newest first, at
+  most 100, a snapshot with unlearned traits unnamed); the next round sends surveyor `n + 1`.
+  A run saved before surveyors existed starts with surveyor 0.
+- **Records.** Daily history and the Incident Register keep `as` (the class id). Album
+  entries keep a `surveyor` snapshot (names, blurbs and signs copied, never redrawn).
+- **Share.** The daily share adds "as the {Class}", nothing else.
+
+Balance (`tests/balance.test.js`, 600 days): survival 35–50% per class, each trait changes
+3–15% of outcomes, the round check fires on 5% of rounds or fewer. On its home worlds
+(planets with an uncountered harsh danger its fixed trait guards) a class lives at least 8
+points more often than other classes would there, and at most 8 points more often than it does
+anywhere: an informed choice, not a win button (about 40–52% at home against 47–49% overall).
+`tests/legacy.test.js` checks a surveyor passed to a round before `charactersFrom` changes
+nothing. To see them before that date ships, use `?date=<charactersFrom or later>`.
 
 ## Crew poll (Firestore)
 

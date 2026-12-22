@@ -19,6 +19,7 @@
 <script type="module">
   import { generateDay } from './js/generator.js';
   import { CONTENT } from './js/content/index.js';
+  import { rollSurveyor, hasSurveyors } from './js/surveyor.js';
   import { lintContent, lintPlanet, overused, fragmentIndex } from './tests/lint.js';
   import { BASELINE } from './tests/lint-baseline.js';
   const out = document.getElementById('report');
@@ -26,12 +27,25 @@
     const q = new URLSearchParams(location.search);
     const n = +(q.get('n') || 30), seed = q.get('seed') || 'samples';
     const has = (q.get('has') || '').split(',').filter(Boolean), tag = q.get('tag');
-    const wants = p => (!has.length || p.fragments.some(id => has.some(h => id === h || id.startsWith(h)))) && (!tag || p.tags.includes(tag));
+    // surveyor=1: each round played by its own surveyor (the seed must hold a date from charactersFrom on,
+    // e.g. seed=2027-01-05-sv); trait=1 keeps only years a trait mattered in, trait=decided only years one decided.
+    const withSurveyor = q.get('surveyor'), traitOnly = q.get('trait');
+    const sv = key => (withSurveyor && hasSurveyors(key) ? rollSurveyor(`${key}#surveyor`) : null);
+    const wants = p => (!has.length || p.fragments.some(id => has.some(h => id === h || id.startsWith(h)))) && (!tag || p.tags.includes(tag))
+      && (!traitOnly || (traitOnly === 'decided' ? decided(p) : !!(p.fate.explain && p.fate.explain.traits)));
+    // A trait decided the year: a guard saw a danger off on a year lived, or a trait made the killer worse or tipped the roll.
+    function decided(p) {
+      const e = p.fate.explain || {}, ts = e.traits || [];
+      if (p.fate.survived) return ts.some(t => t.effect === 'guard' || t.effect === 'risk');
+      return ts.some(t => t.effect === 'risk') || (e.worsened || []).some(w => w.danger === e.killedBy && String(w.by).startsWith('trait:'));
+    }
     // Alternate a year lived and a year died, as far as the planets on offer allow.
     const picked = [], spare = [];
     for (let i = 0; picked.length < n && i < 4000; i++) {
       const key = `${seed}:${i}`;
-      generateDay(key).forEach((p, slot) => {
+      const s = sv(key);
+      generateDay(key, CONTENT, s ? { surveyor: s } : {}).forEach((p, slot) => {
+        p.surveyor = s;
         if (picked.length >= n || !wants(p)) return;
         const item = { p, ref: `${key}~${slot}` };
         if (p.fate.survived === (picked.length % 2 === 0)) picked.push(item); else spare.push(item);
@@ -52,6 +66,7 @@
       L.push(`=== ${i + 1}. ${p.name} · ${p.world}${p.rare ? ' · RARE' : ''}${p.tags.includes('abstract') ? ' · abstract' : ''} · ${p.key}`);
       L.push(p.fate.survived ? 'LIVED' : `DIED on day ${p.fate.day} (killed by ${e.killedBy || p.fate.causeId})`);
       if (p.modifier) L.push(`modifier: ${p.modifier.title}`);
+      if (p.surveyor) L.push(`SURVEYOR ${p.surveyor.name} · ${p.surveyor.classId} · ${p.surveyor.traits.join(', ')}${e.traits ? ` · mattered: ${e.traits.map(t => `${t.id} ${t.effect}${t.danger ? ' ' + t.danger : ''}`).join(', ')}` : ''}`);
       L.push('CARD');
       for (const l of p.lines) L.push(`  [${l.hidden ? 'hidden ' : ''}${kinds[l.kind] || l.kind}${l.danger ? ' ' + l.danger : ''}${l.kind === 'twist' ? ', after the pick' : ''}] ${l.text}`);
       L.push(`PIP ${p.pip.stars}/5 "${p.pip.comment}"`);
@@ -68,7 +83,7 @@
     L.push(`=== SUMMARY: ${picked.length} planets, ${lived} lived, ${picked.length - lived} died`);
     L.push(Object.keys(totals).length ? Object.entries(totals).map(([k, v]) => `  ${k}: ${v}`).join('\n') : '  no lint flags');
     for (const o of overused(picked.map(x => x.p), 0.15)) L.push(`  ! repeated in ${(100 * o.share).toFixed(0)}% of this batch: ${o.text}`);
-    L.push(`REVIEW LINK: review.html?picks=${picked.map(x => x.ref).join(',')}`);
+    L.push(`REVIEW LINK: review.html?picks=${picked.map(x => x.ref).join(',')}${withSurveyor ? '&surveyor=1' : ''}`);
     out.textContent = L.join('\n');
   } catch (err) { out.textContent = `ERROR ${err && err.stack || err}`; }
 </script>

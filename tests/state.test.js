@@ -126,6 +126,10 @@ test('share: loss text shows the month you died in', () => {
   assertEq(shareText({ dayNo: 7, survived: false, deathDay: 147, streak: 0, rate: 50, url: 'u' }),
     'Pocket Planets #7 🪐\n🟩🟩🟩🟩🟥⬛⬛⬛⬛⬛⬛⬛ died on day 147\nStreak 0 · 50% overall\nu');
 });
+test('share: the daily surveyor class, and nothing else about them', () => {
+  assertEq(shareText({ dayNo: 7, survived: false, deathDay: 147, streak: 0, rate: 50, url: 'u', as: 'Botanist' }),
+    'Pocket Planets #7 🪐\n🟩🟩🟩🟩🟥⬛⬛⬛⬛⬛⬛⬛ died on day 147 as the Botanist\nStreak 0 · 50% overall\nu');
+});
 test('share: year row puts the death in the right month', () => {
   const deadAt = d => yearRow(false, d).indexOf('dead');
   assertEq([1, 31, 32, 365].map(deadAt), [0, 0, 1, 11]);

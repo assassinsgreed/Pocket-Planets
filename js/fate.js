@@ -196,15 +196,32 @@ const uncap = s => /^(Brightwell|PIP|SunnyDome|NutriLoaf|[A-Z]{2})/.test(s) || !
 // The dangers that decide a year: a twist that saves or dooms outright, then uncountered
 // lethal (or aggravated harsh) and harsh fragments in the order they strike. No
 // randomness, so PIP can use it too.
-function threats(fragments, tags) {
+// With a surveyor, their traits sort the harsh dangers further (matched on each danger's
+// `kind`): one a trait exposes them to is `exposed` (a real risk, even when countered; an
+// uncountered one still counts as harsh, so two of them still kill); one a trait guards
+// against, uncountered, is `guarded` (a small risk) and no longer harsh or lethal. Expose
+// beats guard, and guard beats aggravation. Lethal dangers and twists are never touched.
+const matches = (kinds, f) => (kinds || []).some(k => (f.kind || []).includes(k));
+const traitFor = (surveyor, key, f) => (surveyor ? surveyor.traits.find(t => matches(t[key], f)) || null : null);
+function threats(fragments, tags, surveyor = null) {
   const byStart = (a, b) => windowOf(a)[0] - windowOf(b)[0];
   // An aggravated harsh danger is as deadly as a lethal one.
   const worse = f => f.danger === 'harsh' && aggravation(f, fragments);
+  const exposedBy = new Map(), guardedBy = new Map();
+  for (const f of fragments) if (f.danger === 'harsh') {
+    const ex = traitFor(surveyor, 'exposes', f), gu = !ex && !neutralised(f, tags) && traitFor(surveyor, 'guards', f);
+    if (ex) exposedBy.set(f, ex);
+    else if (gu) guardedBy.set(f, gu);
+  }
   return {
     saver: fragments.find(f => f.saves) || null,
     doomer: fragments.find(f => f.dooms) || null,
-    lethal: fragments.filter(f => (f.danger === 'lethal' || worse(f)) && !neutralised(f, tags)).sort(byStart),
-    harsh: fragments.filter(f => f.danger === 'harsh' && !worse(f) && !neutralised(f, tags)).sort(byStart),
+    lethal: fragments.filter(f => (f.danger === 'lethal' || worse(f)) && !neutralised(f, tags) && !guardedBy.has(f)).sort(byStart),
+    harsh: fragments.filter(f => f.danger === 'harsh' && !worse(f) && !neutralised(f, tags) && !guardedBy.has(f)).sort(byStart),
+    // Countered dangers a trait still exposes you to, and dangers a trait guards you from.
+    exposed: fragments.filter(f => exposedBy.has(f) && neutralised(f, tags)).sort(byStart),
+    guarded: fragments.filter(f => guardedBy.has(f)).sort(byStart),
+    exposedBy, guardedBy,
   };
 }
 
@@ -225,13 +242,19 @@ export function assessFate(fragments, tags, twistId = null) {
  * @param {string[]} tags all tags on the planet
  * @param {object} rng seeded rng
  * @param {object} [ctx] template context (e.g. { name, stars })
- * @param {{harshRisk?: number, twistId?: string, hiddenIds?: string[]}} [opts] harshRisk: chance that a lone
- *   uncountered harsh fragment still kills; twistId: the planet's twist, whose diary line always appears;
- *   hiddenIds: harmless facts left off the pick card, which the diary reveals first
+ * @param {{harshRisk?: number, twistId?: string, hiddenIds?: string[], surveyor?: object, risks?: object, forceLuck?: string}} [opts]
+ *   harshRisk: chance that a lone uncountered harsh fragment still kills; twistId: the planet's twist,
+ *   whose diary line always appears; hiddenIds: harmless facts left off the pick card, which the diary
+ *   reveals first; surveyor: `{ traits: [{ id, guards?, exposes?, risk? }] }`, whose traits change how
+ *   harsh dangers go (see threats); risks: `{ guarded, exposed, min, max }`, the chances traits use;
+ *   forceLuck: 'lucky' | 'unlucky', to set how the risk roll went (the round check, js/generator.js)
  * @returns {{survived: boolean, day: number, line: string, causeId: string|null,
  *   log: {day: number, text: string, tone: string}[],
  *   explain: {killedBy: string|null, worsened: {danger: string, by: string}[], saved: {danger: string, by: string|null}[], luck: 'lucky'|'unlucky'|null,
  *   bonds: {creature: string, way: 'friend'|'foe', by: string|null}[]}}}
+ *   With a surveyor, also `odds`: `{ chance, danger }`, the death chance the risk roll was against
+ *   (null when the year was certain), and, when any did, `explain.traits`: `{ id, effect, danger }` for each trait
+ *   that mattered (guard: saw a danger off; expose: raised one against you; risk: decided the roll).
  */
 export function evaluateFate(fragments, tags, rng, ctx = {}, opts = {}) {
   // Bonds resolve on their own rng, so planets without one keep the fate they had.
@@ -239,7 +262,9 @@ export function evaluateFate(fragments, tags, rng, ctx = {}, opts = {}) {
   const t = allTags(tags, frs);
   const outcome = decide(frs, t, rng, ctx, opts);
   if (bonds.length) outcome.explain.bonds = bonds;
-  outcome.log = buildLog(frs, t, outcome, rng.fork('log'), ctx, opts.twistId, opts.hiddenIds || [], !!opts.legacy);
+  outcome.log = buildLog(frs, t, outcome, rng.fork('log'), ctx, opts.twistId, opts.hiddenIds || [], !!opts.legacy, !!opts.tidy);
+  if (opts.surveyor) traitLines(outcome, opts.surveyor, rng.fork('trait'), ctx, frs);
+  for (const e of outcome.log) { delete e.generic; delete e.src; }
   delete outcome.endText;
   delete outcome.endFragment;
   delete outcome.endAlly;
@@ -263,11 +288,14 @@ function allyOf(f, fragments, tags, hidden) {
   return counterSources(f, fragments, hidden).find(g => g.rescue) || null;
 }
 
-function decide(fragments, tags, rng, ctx, { harshRisk = 0, twistId = null, hiddenIds = [] } = {}) {
+// The chances surveyor traits use, as in js/content/index.js (which passes its own).
+export const DEFAULT_RISKS = { guarded: 0.08, exposed: 0.5, min: 0.05, max: 0.6 };
+
+function decide(fragments, tags, rng, ctx, { harshRisk = 0, twistId = null, hiddenIds = [], surveyor = null, risks = DEFAULT_RISKS, forceLuck = null } = {}) {
   const fill = (text, f) => fillTemplate(text, rng, ctx, f);
   // Why the year went the way it did, in fragment ids. Bookkeeping only: it draws no
   // random numbers, so the outcome is the same with or without it.
-  const { saver, doomer, lethal, harsh } = threats(fragments, tags);
+  const { saver, doomer, lethal, harsh, exposed, guarded, exposedBy, guardedBy } = threats(fragments, tags, surveyor);
   const hidden = [twistId, ...hiddenIds];
   const explain = {
     killedBy: null,
@@ -285,35 +313,75 @@ function decide(fragments, tags, rng, ctx, { harshRisk = 0, twistId = null, hidd
   // endFragment: the fragment whose survive line closes the year, so the diary can set it up.
   const live = (text, f = null) => ({ survived: true, day: 365, line: `Day 365: ${text}`, causeId: null, endText: text, endFragment: f, explain });
 
-  if (saver) {
-    for (const f of [doomer, ...lethal, ...harsh]) if (f && f !== saver) explain.saved.push({ danger: f.id, by: saver.id });
-    return live(fill(saver.survive || rng.pick(GENERIC_SURVIVE), saver), saver.survive ? saver : null);
-  }
-  if (doomer) return die(doomer);
+  // With a surveyor: the year's odds, and which traits mattered.
+  const odds = { value: null };
+  const traitNotes = [];
+  const note = (t, effect, f) => { if (!traitNotes.some(n => n.id === t.id && n.effect === effect)) traitNotes.push({ id: t.id, effect, danger: f ? f.id : null }); };
+  const finish = out => {
+    if (surveyor) { out.odds = odds.value; if (traitNotes.length) out.explain.traits = traitNotes; }
+    return out;
+  };
+  // A trait that raised a danger against you is said, whatever came of it.
+  if (surveyor) for (const [f, t] of exposedBy) if (exposed.includes(f) || harsh.includes(f)) { explain.worsened.push({ danger: f.id, by: `trait:${t.id}` }); note(t, 'expose', f); }
 
-  if (lethal.length) return die(lethal[0]);
+  if (saver) {
+    for (const f of [doomer, ...lethal, ...harsh, ...exposed, ...guarded]) if (f && f !== saver) explain.saved.push({ danger: f.id, by: saver.id });
+    return finish(live(fill(saver.survive || rng.pick(GENERIC_SURVIVE), saver), saver.survive ? saver : null));
+  }
+  if (doomer) return finish(die(doomer));
+
+  if (lethal.length) return finish(die(lethal[0]));
   if (harsh.length >= 2) {
     // Two harsh dangers: the later one kills, and the others wore you down for it.
     explain.worsened.push(...harsh.filter(f => f !== harsh[1]).map(f => ({ danger: harsh[1].id, by: f.id })));
-    return die(harsh[1]);
+    return finish(die(harsh[1]));
   }
   const riskRoll = rng.next();
-  if (harsh.length === 1 && riskRoll < harshRisk) { explain.luck = 'unlucky'; return die(harsh[0]); }
-  if (harsh.length === 1 && harshRisk > 0) explain.luck = 'lucky';
+  if (!surveyor) {
+    if (harsh.length === 1 && riskRoll < harshRisk) { explain.luck = 'unlucky'; return die(harsh[0]); }
+    if (harsh.length === 1 && harshRisk > 0) explain.luck = 'lucky';
+  } else {
+    // The risky dangers: the one harsh danger left, every countered one a trait exposes you
+    // to, and every one a trait guards you from. The highest chance is the year's, scaled by
+    // the traits' `risk` and kept within [min, max] whenever a trait touched it.
+    const risky = [
+      ...harsh.map(f => [f, exposedBy.has(f) ? risks.exposed : harshRisk]),
+      ...exposed.map(f => [f, risks.exposed]),
+      ...guarded.map(f => [f, risks.guarded]),
+    ];
+    if (risky.length) {
+      const [top, raw] = risky.reduce((best, x) => (x[1] > best[1] ? x : best));
+      const scalers = surveyor.traits.filter(t => typeof t.risk === 'number');
+      const mult = scalers.reduce((m, t) => m * t.risk, 1);
+      const touched = exposed.length || guarded.length || harsh.some(f => exposedBy.has(f));
+      const clamp = c => Math.min(risks.max, Math.max(risks.min, c));
+      const chanceOf = m => (touched || m !== 1 ? clamp(raw * m) : raw);
+      const chance = raw > 0 ? chanceOf(mult) : 0;
+      odds.value = { chance, danger: top.id };
+      const dies = forceLuck ? forceLuck === 'unlucky' : riskRoll < chance;
+      // A careful or reckless streak is credited when it decided the roll.
+      if (!forceLuck && scalers.length && dies !== (riskRoll < (raw > 0 ? chanceOf(1) : 0))) for (const t of scalers) note(t, 'risk', top);
+      if (forceLuck) explain.forced = forceLuck;
+      if (dies) { explain.luck = 'unlucky'; return finish(die(top)); }
+      if (chance > 0) explain.luck = 'lucky';
+      for (const f of guarded) { const t = guardedBy.get(f); explain.saved.push({ danger: f.id, by: `trait:${t.id}` }); note(t, 'guard', f); }
+    }
+  }
 
   // A countered danger closes the year on the ally that saw it off, when that ally has a line.
   const ally = f => allyOf(f, fragments, tags, hidden);
   const candidates = [
     ...harsh.filter(f => f.survive),
+    ...guarded.filter(f => f.survive),
     ...fragments.filter(f => f.danger && neutralised(f, tags) && (f.survive || (ally(f) && ally(f).survive))),
     ...fragments.filter(f => !f.danger && f.survive),
   ];
   const chosen = candidates[0];
-  if (!chosen) return live(rng.pick(GENERIC_SURVIVE));
+  if (!chosen) return finish(live(rng.pick(GENERIC_SURVIVE)));
   const by = neutralised(chosen, tags) ? ally(chosen) : null;
   const out = live(by && by.survive ? fill(by.survive, by) : fill(chosen.survive, chosen), chosen);
   out.endAlly = by;
-  return out;
+  return finish(out);
 }
 
 /**
@@ -323,7 +391,9 @@ function decide(fragments, tags, rng, ctx, { harshRisk = 0, twistId = null, hidd
 // The most entries a diary holds, landing and last day included.
 const MAX_ENTRIES = 9;
 
-function buildLog(fragments, tags, outcome, rng, ctx, twistId, hiddenIds, legacy = false) {
+// tidy: from rewriteFrom on (js/generator.js), a lived year tells one other danger at most too,
+// and a twist with `at` is told on that day (or not at all, if the year ends first).
+function buildLog(fragments, tags, outcome, rng, ctx, twistId, hiddenIds, legacy = false, tidy = false) {
   const fill = (text, f) => fillTemplate(text, rng, ctx, f || {});
   const end = outcome.day;
   const used = new Set([1, end]);
@@ -378,7 +448,7 @@ function buildLog(fragments, tags, outcome, rng, ctx, twistId, hiddenIds, legacy
   }
   if (resolves && omenDays.length) {
     const last = omenDays[omenDays.length - 1];
-    add(claim(last + rng.int(3, 12), last + 1, end - 1), fill(cause.escape, cause), 'close');
+    if (add(claim(last + rng.int(3, 12), last + 1, end - 1), fill(cause.escape, cause), 'close') != null) entries[entries.length - 1].src = cause.id;
   }
   if (!outcome.survived && omenDays.length) limit = omenDays[0] - 1;
   // The twist's line always makes the diary, so the budget keeps a slot for it. A twist
@@ -430,13 +500,16 @@ function buildLog(fragments, tags, outcome, rng, ctx, twistId, hiddenIds, legacy
   const saved = fragments.some(f => f.saves);
   const others = fragments.filter(f => f !== cause && (f.danger || f.dooms) && f.omens && f.omens.length);
   const allyFor = f => allyOf(f, fragments, tags, offCard);
+  // A danger a surveyor's trait saw off is told, so the trait's saved line has a story to sit in.
+  const guardedIds = ((outcome.explain && outcome.explain.traits) || []).filter(n => n.effect === 'guard').map(n => n.danger);
   const firsts = [
+    ...others.filter(f => guardedIds.includes(f.id)),
     ...others.filter(f => f === bonded),
     ...(rescued.size ? [] : others.filter(f => allyFor(f)).slice(0, 1)),
   ];
   const drawn = rng.shuffle(others);
   // From newFrom on, a fatal year tells one other danger at most, so threads do not compete.
-  const plotCap = !legacy && !outcome.survived ? 1 : 2;
+  const plotCap = !legacy && (!outcome.survived || tidy) ? 1 : 2;
   const plots = [...new Set([...firsts, ...drawn])].slice(0, Math.max(plotCap, firsts.length));
   let scarred = false;
   for (const f of plots) {
@@ -471,7 +544,7 @@ function buildLog(fragments, tags, outcome, rng, ctx, twistId, hiddenIds, legacy
       if (room(2)) meet(by, omenDay - 7);
       if (add(endDay, fill(by.rescue, by), 'rescue') != null) rescued.add(by.id);
     } else if (scar) scarred = add(endDay, fill(f.aftermath, f), 'scar') != null;
-    else add(endDay, fill(f.escape, f), 'close');
+    else if (add(endDay, fill(f.escape, f), 'close') != null) entries[entries.length - 1].src = f.id;
   }
   // An old injury catches up with you: the killer's `hurt` line, between its warnings.
   if (!legacy && scarred && cause && cause.hurt && omenDays.length > 1 && !outcome.survived) {
@@ -525,7 +598,8 @@ function buildLog(fragments, tags, outcome, rng, ctx, twistId, hiddenIds, legacy
   const twist = twistFrag && twistFrag !== story ? twistFrag : null;
   // A `late` twist (a reveal about the year so far) waits until the diary has a past.
   const lateDay = twist && twist.late && !legacy ? claim(rng.int(Math.round(end * 0.55), end - 1), Math.round(end * 0.5), end - 1) : null;
-  if (lateDay != null) add(lateDay, fill(twist.log, twist), 'twist');
+  if (tidy && twist && twist.at) { if (end > twist.at) add(claim(twist.at, twist.at, end - 1), fill(twist.log, twist), 'twist'); }
+  else if (lateDay != null) add(lateDay, fill(twist.log, twist), 'twist');
   else if (twist) add(claim(rng.int(2, Math.max(2, Math.round(end * 0.6))), 2, end - 1), fill(twist.log, twist), 'twist');
   // The diary gets going in the first weeks: if nothing has happened by day 21, the next
   // discovery or quiet day lands in the first fortnight.
@@ -562,7 +636,7 @@ function buildLog(fragments, tags, outcome, rng, ctx, twistId, hiddenIds, legacy
     if (lo > limit) continue;
     const g2 = !legacy && gap();
     const want = !legacy && early() && lo <= 14 ? rng.int(lo, 14) : g2 ? Math.round((g2[0] + g2[1]) / 2) : rng.int(lo, Math.min(hi, limit));
-    if (add(claim(want, lo, hi), fill(g.text), 'calm') != null) generic++;
+    if (add(claim(want, lo, hi), fill(g.text), 'calm') != null) { generic++; entries[entries.length - 1].generic = true; }
   }
 
   // From newFrom on, no long stretch goes by with nothing in it: whatever quiet lines are
@@ -588,4 +662,90 @@ function buildLog(fragments, tags, outcome, rng, ctx, twistId, hiddenIds, legacy
   if (end === 1) { last.text = `${entries[0].text} ${last.text}`; entries.shift(); }
   entries.push(last);
   return entries.sort((a, b) => a.day - b.day);
+}
+
+// A surveyor's own lines in the diary, on their own stream (`trait`), so wording never moves
+// an outcome. When a trait decided the year, its `saved` or `got` line says so: after the
+// killer's last warning on a fatal year, in the longest quiet stretch otherwise. A full
+// diary gives up a generic line for it, or failing that a plain quiet day. Sometimes a generic quiet day is told in the
+// surveyor's voice instead (`quiet`): it takes that line's place, never adding one.
+const TRAIT_QUIET = 0.6;
+const MAX_LOG = MAX_ENTRIES + 1;
+// An event line is a string, or `{ kinds, text }` for one told only on dangers of those kinds.
+const lineFits = (l, kinds) => typeof l === 'string' || l.kinds.some(k => kinds.includes(k));
+function traitLines(outcome, surveyor, rng, ctx, fragments) {
+  const log = outcome.log, ex = outcome.explain, notes = ex.traits || [];
+  const byId = id => surveyor.traits.find(t => t.id === id);
+  const end = outcome.day;
+  const used = new Set(log.map(e => e.day));
+  const free = (lo, hi, want) => {
+    lo = Math.max(2, lo); hi = Math.min(end - 1, hi);
+    for (let d = 0; d <= hi - lo; d++) for (const c of [want + d, want - d]) if (c >= lo && c <= hi && !used.has(c)) return c;
+    return null;
+  };
+  const generics = () => log.filter(e => e.generic);
+  const note = (t, effect) => { if (!notes.some(n => n.id === t.id && n.effect === effect)) notes.push({ id: t.id, effect, danger: null }); };
+  // The event: the trait that decided the year, and which of its lines tells it.
+  let event = null;
+  if (!outcome.survived) {
+    const w = ex.worsened.find(x => x.danger === outcome.causeId && String(x.by).startsWith('trait:'));
+    const t = w ? byId(w.by.slice(6)) : null;
+    const r = notes.find(n => n.effect === 'risk');
+    event = t ? [t, 'got'] : r ? [byId(r.id), 'got'] : null;
+  } else {
+    const g = notes.find(n => n.effect === 'guard'), r = notes.find(n => n.effect === 'risk');
+    event = g ? [byId(g.id), 'saved'] : r ? [byId(r.id), 'saved'] : null;
+  }
+  // A luck line hangs on the warnings, so a year that showed none tells none.
+  if (event && event[0] && typeof event[0].risk === 'number' && !log.some(e => e.tone === 'omen')) event = null;
+  // A guard's saved line sits just before how you got through its danger: no thread, no line.
+  if (event && event[1] === 'saved' && event[0].guards) {
+    const g = notes.find(n => n.id === event[0].id && n.effect === 'guard');
+    if (!g || !log.some(e => e.src === g.danger)) event = null;
+  }
+  if (event && event[0] && event[0].lines && (event[0].lines[event[1]] || []).length) {
+    const [t, kind] = event;
+    // The danger it was about: the killer, or the one this trait saw off.
+    const about = kind === 'got' ? outcome.causeId : (notes.find(n => n.id === t.id && n.effect === 'guard') || {}).danger;
+    const aboutF = (fragments || []).find(f => f.id === about) || {};
+    const kinds = aboutF.kind || [];
+    // Prefer the line for the danger's main kind among those the trait touches (toothed flowers
+    // are plants first, bites second).
+    const main = kinds.find(k => (t.guards || t.exposes || []).includes(k));
+    const best = t.lines[kind].filter(l => typeof l !== 'string' && l.kinds.includes(main));
+    const fits = best.length ? best : t.lines[kind].filter(l => lineFits(l, kinds));
+    const line = rng.pick(fits.length ? fits : t.lines[kind]);
+    // "{thing}": the danger by name ("the hermit crabs"), else by the kind the trait touched.
+    const thing = aboutF.noun || (surveyor.kindNouns || {})[main] || 'the danger';
+    const text = cap(fillTemplate((typeof line === 'string' ? line : line.text).replace(/\{thing\}/g, thing), rng, ctx, {}));
+    const omens = log.filter(e => e.tone === 'omen').map(e => e.day);
+    const lastOmen = omens.length ? omens[omens.length - 1] : null;
+    let day;
+    if (!outcome.survived) day = lastOmen != null ? free(lastOmen + 1, end - 1, Math.round((lastOmen + end) / 2)) ?? free(end - 30, end - 1, end - 3) : free(end - 30, end - 1, end - 3);
+    else {
+      // Just before how you got through the danger it saw off, when the diary tells that.
+      const guarded = kind === 'saved' && notes.find(n => n.id === t.id && n.effect === 'guard');
+      const close = guarded && log.find(e => e.src === guarded.danger);
+      day = close ? free(close.day - 20, close.day - 1, close.day - 1) : null;
+      if (day == null) day = lastOmen != null ? free(lastOmen + 1, Math.min(end - 1, lastOmen + 30), lastOmen + 5) : free(2, end - 1, Math.round(end / 2));
+    }
+    const room = log.length < MAX_LOG;
+    // A full diary gives up a generic line, else its latest plain quiet day (never day 1).
+    const spare = room ? null : generics()[0] || [...log].reverse().find(e => e.tone === 'calm' && e.day > 1 && e.day !== day);
+    if (day != null && (room || spare)) {
+      if (spare) log.splice(log.indexOf(spare), 1);
+      log.push({ day, text, tone: kind === 'got' ? 'worse' : 'close' });
+      log.sort((a, b) => a.day - b.day);
+    }
+  }
+  // A quiet day in the surveyor's voice.
+  const g = generics();
+  const voiced = surveyor.traits.filter(t => t.lines && (t.lines.quiet || []).length);
+  if (g.length && voiced.length && rng.chance(TRAIT_QUIET)) {
+    const t = rng.pick(voiced);
+    const e = rng.pick(g);
+    const text = cap(fillTemplate(rng.pick(t.lines.quiet), rng, ctx, {}));
+    if (!log.some(x => x.text === text)) { e.text = text; delete e.generic; note(t, 'line'); }
+  }
+  if (notes.length) ex.traits = notes;
 }

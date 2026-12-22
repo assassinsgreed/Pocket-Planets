@@ -11,10 +11,10 @@ export function yearRow(survived, deathDay) {
 
 const EMOJI = { live: '🟩', dead: '🟥', none: '⬛' };
 
-/** The result as text. `modifier` (the day's, a title) is optional. */
-export function shareText({ dayNo, survived, deathDay, streak, rate, url, modifier = null }) {
+/** The result as text. `modifier` (the day's, a title) and `as` (the day's surveyor class, the same for everyone) are optional. */
+export function shareText({ dayNo, survived, deathDay, streak, rate, url, modifier = null, as = null }) {
   const row = yearRow(survived, deathDay).map(c => EMOJI[c]).join('');
-  const outcome = survived ? 'survived 365 days' : `died on day ${deathDay}`;
+  const outcome = `${survived ? 'survived 365 days' : `died on day ${deathDay}`}${as ? ` as the ${as}` : ''}`;
   const mod = modifier ? `\n★ ${modifier}` : '';
   return `Pocket Planets #${dayNo} 🪐\n${row} ${outcome}${mod}\nStreak ${streak} · ${rate}% overall\n${url}`;
 }

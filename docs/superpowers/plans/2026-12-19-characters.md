@@ -72,7 +72,7 @@ everyone.
 5. **Gated by `charactersFrom`.** Rounds dated before it have no surveyor and generate exactly as
    today. `tests/legacy.test.js` pins this.
 6. **Who the surveyor is:** class, a name, a look (cosmetics), fixed trait, 1–2 random traits from
-   the class's pool (never two that contradict, e.g. Careful and Reckless). Rolled on stream
+   the class's pool (never two that pull against each other on the same danger, e.g. a guard and an expose on spores). Rolled on stream
    `<date>#surveyor` (daily) and `endless:<date>#crew:<n>` (endless, n = 0 for the first surveyor of
    the day's run, +1 per death). Look and name come from forks of that stream, so a new name list
    never changes traits.
@@ -88,15 +88,16 @@ everyone.
 
 ## The 8 classes
 
-The user named five; Engineer, Field Medic and Diver were accepted for the other three. Trait names
+The user named five (the Planetcracker replaced the Daredevil: mining and seismic activity);
+Engineer, Field Medic and Diver were accepted for the other three. Trait names
 and pools are still a first draft for the review round. Tags below are placeholders until the Task 4
 audit maps them to real danger tags. "Exposes" always means "raises the odds", never "certain death".
 
 | Class | Fixed trait | Random pool (1–2 drawn) |
 |---|---|---|
-| Botanist | **Green Thumb**: guards plants, fungal, spores | Hay Fever (exposes spores, pollen) · Talks to Plants (guards forest; diary only flavour otherwise) · Forager (guards food shortages) · Homesick (risk 1.3) |
+| Botanist | **Green Thumb**: guards plants, fungal, spores | Hay Fever (exposes pollen) · Talks to Plants (guards forest; diary only flavour otherwise) · Forager (guards food shortages) · Homesick (risk 1.3) |
 | Scientist | **Trained Eye**: guards strange life, anomalies | Hasty for Science (exposes alien life, tenants) · Meticulous Notes (risk 0.5) · Sample Hoarder (exposes toxic) · Night Owl (guards dark, tidally-locked night) |
-| Daredevil | **Nerves of Steel**: guards storms, heights, gas | Reckless (risk 1.6) · Show-off (exposes canyons, cliffs) · Lucky Socks (risk 0.6) · Adrenaline Junkie (exposes lava edges, volcanic) |
+| Planetcracker | **Rock Sense**: guards quakes, tremors, sinkholes | Blast Happy (exposes rockfalls, cave-ins, crystal shards) · Digs Too Deep (exposes buried things, hollow worlds, tenants) · Core Sampler (guards volcanic vents, geysers) · Hard Hat (risk 0.6) |
 | Explorer | **Old Hand**: guards caves, canyons, highlands terrain | Wanderlust (exposes far-from-dome dangers, beasts) · Map Hoarder (guards storms, getting lost) · Cautious (risk 0.6) · Stubborn (exposes cold) |
 | Brightwell Rep | **Company Badge**: guards outpost, Brightwell dangers | Reads the Fine Print (guards contract/tenants dangers) · Soft Hands (exposes cold, heat) · Upbeat (risk 0.8) · Cuts Corners (exposes tech, dome faults) |
 | Engineer *(new)* | **Handy**: guards tech, dome faults, salvage | Tinkerer (exposes machines that wake up) · Over-engineers (guards storms, quakes) · Insomniac (risk 1.2) · Steady Hands (risk 0.7) |
@@ -146,7 +147,7 @@ and rot rarely beat you") and its own diary lines (Task 9).
 - **Guard and expose on the same danger** (two traits disagree): the roll never gives one surveyor
   both traits for overlapping tags (they `clash`), and if content ever lets it happen, expose wins. (Tasks 1, 2.)
 - **Misaligned surveyor, survivable planet:** the worst trait stack (two exposing traits plus
-  Reckless) on a planet with a countered harsh danger dies at most `MAX_RISK` of the time over 2,000
+  Overworked) on a planet with a countered harsh danger dies at most `MAX_RISK` of the time over 2,000
   planets, and never on a planet with no harsh danger. The best stack on a planet with one
   uncountered harsh danger still dies at least `MIN_RISK` of the time. (Task 2.)
 - **Planets unchanged by the surveyor:** `generateDay` gives identical planets (names, facts, PIP)
@@ -295,6 +296,10 @@ The traits only matter if dangers carry the tags they name. Today danger tags ar
   bonds). So trait matching uses a **separate field**, `kind: ['plants', ...]`, on danger fragments,
   read only by trait checks. It never feeds `allTags`, rules or bonds, so no planet changes. *(My
   call; confirm with legacy tests.)*
+- [ ] **Step 2b: Seismic content.** Quakes, tremors, sinkholes and mining appear in only about 15
+  places today. If Rock Sense can't reach its home-worlds target, add a small batch of seismic
+  harsh dangers as a `freshPack` (so old days don't change), written with the
+  `writing-planet-content` skill.
 - [ ] **Step 3: Balance tests.** Survival 35–50% averaged over all surveyors, and for each class
   alone. Each trait flips 3–15% of planets. Each class's survival on its "home" worlds is at least 10
   points above its average (so the fixed trait is worth planning around). Per class, the round
@@ -340,8 +345,8 @@ Reuse the approach in `js/render/ships.js`: a tiny software rasterizer, convex p
 ordered dithering, a low-res canvas scaled up with hard pixel edges.
 
 - [ ] A bust of about 120–200 triangles: head, helmet ring or visor, shoulders, and one class prop
-  (Botanist: seedling in a jar on a strap; Scientist: goggles and clipboard; Daredevil: scarf and
-  jetpack nubs; Explorer: wide-brim hat; Brightwell Rep: tie, badge, big grin; Engineer: welding
+  (Botanist: seedling in a jar on a strap; Scientist: goggles and clipboard; Planetcracker: hard hat with a
+  lamp and a pickaxe; Explorer: wide-brim hat; Brightwell Rep: tie, badge, big grin; Engineer: welding
   visor and wrench; Field Medic: cross armband; Diver: bubble helmet).
 - [ ] Look variety from `look`: skin tone from a fixed set, suit colour, hair or none, prop colour.
 - [ ] Slow turn on the pick screen; still when motion is off. A plain still for the record and album.
