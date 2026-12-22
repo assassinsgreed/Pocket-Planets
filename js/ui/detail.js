@@ -65,12 +65,13 @@ export const pickFlag = (label = 'your pick') => (label
 /**
  * An unlock toast's words, the three in parallel: 'rare' → NEW RARE WORLD REGISTERED;
  * 'codex' with the new entries' titles → NEW CODEX ENTRY: <title>, or N NEW CODEX ENTRIES;
- * 'incident' with its number (incidentNo) → NEW INCIDENT REGISTERED: #007.
+ * 'incident' with its number (incidentNo) → NEW INCIDENT REGISTERED: #007; 'trait' with its name → LEARNED: HAY FEVER.
  */
 export function unlockLabel(kind, what) {
   if (kind === 'rare') return 'NEW RARE WORLD REGISTERED';
   if (kind === 'codex') return what.length === 1 ? `NEW CODEX ENTRY: ${what[0]}` : `${what.length} NEW CODEX ENTRIES`;
   if (kind === 'incident') return `NEW INCIDENT REGISTERED: ${what}`;
+  if (kind === 'trait') return `LEARNED: ${String(what).toUpperCase()}`;
   return '';
 }
 
@@ -83,13 +84,14 @@ export const yearHeading = (isPick, survived) => (isPick ? 'YOUR YEAR'
  * @param {object} p a planet with its fate
  * @param {{isPick: boolean, label?: string}} o label: the name line (default the name)
  */
-export function planetView(p, { isPick, label = p.name }) {
+// traitName: names the surveyor's traits on the chips (endless hides the ones not yet learned).
+export function planetView(p, { isPick, label = p.name, traitName = undefined }) {
   return {
     name: p.name, label, rare: p.rare || null, isPick, survived: !!p.fate.survived,
     pip: p.pip || null, brochure: p.brochure || null, stats: p.stats || null,
     // Your own pick's luck is said with the verdict; another planet's goes under its stats.
     luck: isPick ? null : luckLine(p, false),
-    facts: factItems(p, { chips: explainChips(p, isPick) }),
+    facts: factItems(p, { chips: explainChips(p, isPick, traitName ? { traitName } : {}) }),
     log: p.fate.log || [],
   };
 }

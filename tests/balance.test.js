@@ -156,3 +156,71 @@ test('dangerous fragments have death text', () => {
   test(`metrics: bonds on ${bondPct}% (${friends}% friends, ${ties}% coin flips) · ally rescues ${rescues}%`, () => {});
   test(`metrics: survive ${surv}% · PIP top pick ${pip}% · lore ${lore}% · twist ${twist}% · story ${story}% · survivors/day ${daysByCount.join('/')} · top causes: ${top}`, () => {});
 }
+
+// ── Surveyors ───────────────────────────────────────────────────────────────────────
+// Each class's surveyors (its fixed trait with each pool trait in turn) over 600 days from
+// charactersFrom, with the round check, against the same planets without a surveyor.
+import { fateFor, checkRound } from '../js/generator.js';
+const SV = CONTENT.surveyors;
+const SV_DAYS = Array.from({ length: 600 }, (_, i) => generateDay(addDays(CONTENT.charactersFrom, i)));
+const SV_PLANETS = SV_DAYS.flat();
+const SV_BASE = SV_PLANETS.map(p => p.fate.survived);
+const keep = (p, fate) => Object.defineProperty({ ...p, fate }, 'fateInput', { value: p.fateInput });
+const byClass = new Map(SV.classes.map(c => {
+  const surv = new Float64Array(SV_PLANETS.length);
+  let checks = 0;
+  for (const t of c.pool) {
+    const s = { classId: c.id, traits: [c.fixed, t] };
+    SV_DAYS.forEach((d, di) => {
+      const fs = d.map(p => keep(p, fateFor(p, s)));
+      const r = checkRound(fs, d.map(p => p.fate.survived), (p, luck) => fateFor(p, s, { forceLuck: luck }));
+      if (r !== fs) checks++;
+      r.forEach((p, i) => { if (p.fate.survived) surv[di * 4 + i] += 1 / c.pool.length; });
+    });
+  }
+  return [c.id, { surv, checks: (100 * checks) / (c.pool.length * SV_DAYS.length) }];
+}));
+const mean = a => (100 * a.reduce((x, y) => x + y, 0)) / a.length;
+// A class's home worlds: planets with an uncountered harsh danger its fixed trait guards against.
+const homeOf = (t, p) => {
+  const tags = [...new Set([...p.fateInput.tags, ...p.fateInput.told.flatMap(f => f.tags || [])])];
+  return p.fateInput.told.some(f => f.danger === 'harsh' && (f.kind || []).some(k => t.guards.includes(k)) && !(f.counters || []).some(x => tags.includes(x)));
+};
+const flipRate = id => (100 * SV_PLANETS.filter((p, i) => fateFor(p, { traits: [id] }).survived !== SV_BASE[i]).length) / SV_PLANETS.length;
+
+test('surveyors: survival stays 35–50% over all surveyors and for each class', () => {
+  const all = mean([...byClass.values()].flatMap(c => [...c.surv]));
+  assert(all >= 35 && all <= 50, `all surveyors ${all.toFixed(1)}%`);
+  for (const [id, c] of byClass) { const s = mean([...c.surv]); assert(s >= 35 && s <= 50, `${id} ${s.toFixed(1)}%`); }
+});
+test('surveyors: each trait changes how the year goes on 3–15% of planets', () => {
+  const bad = Object.keys(SV.traits).map(id => [id, flipRate(id)]).filter(([, f]) => f < 3 || f > 15);
+  assert(!bad.length, bad.map(([id, f]) => `${id} ${f.toFixed(1)}%`).join(', '));
+});
+// The user: a class on its own sort of world does "slightly better, so it feels like an informed
+// choice, but not so much that it becomes an easy win button".
+const homeLift = c => {
+  const home = SV_PLANETS.map((p, i) => (homeOf(SV.traits[c.fixed], p) ? i : -1)).filter(i => i >= 0);
+  const mine = mean(home.map(i => byClass.get(c.id).surv[i]));
+  const others = mean(home.map(i => SV.classes.filter(d => d !== c).reduce((s, d) => s + byClass.get(d.id).surv[i], 0) / (SV.classes.length - 1)));
+  return { mine, others, lift: mine - others };
+};
+// Home worlds are hard worlds, so the test is two-sided: the class clearly does better there than
+// other surveyors would (the trait matters), and only a little better than on an average planet
+// (picking a home world is not a win button).
+test('surveyors: a class beats others on its home worlds by 8+ points, and lives there at most 8 points more than anywhere', () => {
+  for (const c of SV.classes) {
+    const { mine, others, lift } = homeLift(c);
+    const anywhere = mean([...byClass.get(c.id).surv]);
+    assert(lift >= 8, `${c.id}: ${mine.toFixed(1)}% at home vs ${others.toFixed(1)}% for others`);
+    assert(mine - anywhere <= 8, `${c.id}: ${mine.toFixed(1)}% at home vs ${anywhere.toFixed(1)}% anywhere`);
+  }
+});
+test(`metrics: surveyors at home (lives %/others %) ${SV.classes.map(c => { const h = homeLift(c); return `${c.id} ${h.mine.toFixed(0)}/${h.others.toFixed(0)}`; }).join(' · ')}`, () => {});
+test('surveyors: the round check fires on 5% of rounds or fewer, for every class', () => {
+  for (const [id, c] of byClass) assert(c.checks <= 5, `${id}: ${c.checks.toFixed(1)}%`);
+});
+{
+  const per = [...byClass].map(([id, c]) => `${id} ${mean([...c.surv]).toFixed(1)}/${c.checks.toFixed(1)}`).join(' · ');
+  test(`metrics: surveyors survive (%/round check %) ${per} · no surveyor ${mean(SV_BASE.map(Number)).toFixed(1)}%`, () => {});
+}

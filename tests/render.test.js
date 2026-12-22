@@ -313,3 +313,27 @@ test('turning: a dragged planet is drawn turned, an unturned one as before', () 
     assert(differ(viaGL(null), viaGL({ yaw: 1, pitch: 0.8 })) > 100, `${planet.key}: a turn turns it (WebGL)`);
   }
 });
+
+// ── Surveyor portraits ──
+import { bustModel, drawBust, PORTRAIT_W, PORTRAIT_H } from '../js/render/surveyor.js';
+const BUST_CLASSES = CONTENT.surveyors.classes.map(c => c.id);
+const LOOK = { skin: 2, suit: 3, hair: 'long', hairColour: 1, propColour: 2 };
+test('portrait: every class is a bust of 60–320 triangles', () => {
+  for (const c of BUST_CLASSES) for (const hair of ['none', 'short', 'long', 'bun', 'curly', 'crop']) {
+    const n = bustModel(c, { ...LOOK, hair }).length;
+    assert(n >= 60 && n <= 320, `${c} ${hair}: ${n} triangles`);
+  }
+});
+test('portrait: the same look draws the same pixels, in software, with no game randomness', () => {
+  for (const c of BUST_CLASSES) {
+    const a = new ImageData(PORTRAIT_W, PORTRAIT_H), b = new ImageData(PORTRAIT_W, PORTRAIT_H);
+    drawBust(a, bustModel(c, LOOK), -0.35); drawBust(b, bustModel(c, LOOK), -0.35);
+    assertEq(hashString(String(Array.from(a.data))), hashString(String(Array.from(b.data))), c);
+    let opaque = 0;
+    for (let i = 3; i < a.data.length; i += 4) if (a.data[i]) opaque++;
+    assert(opaque > PORTRAIT_W * PORTRAIT_H * 0.3, `${c}: only ${opaque} pixels drawn`);
+  }
+  const x = new ImageData(PORTRAIT_W, PORTRAIT_H), y = new ImageData(PORTRAIT_W, PORTRAIT_H);
+  drawBust(x, bustModel('rep', LOOK)); drawBust(y, bustModel('rep', { ...LOOK, skin: 5 }));
+  assert(x.data.some((v, i) => v !== y.data[i]), 'the look changes the picture');
+});

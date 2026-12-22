@@ -11,11 +11,13 @@ import { mountPlanet, setMotion } from '../render/views.js';
 import { startStarfield } from '../render/starfield.js';
 import { CONTENT } from '../content/index.js';
 import { slotForKey, isAdvanceKey, ownsKeys, isTyping } from './keys.js';
-import { explainSummary, luckLine } from './explain.js';
+import { explainSummary, luckLine, traitLine, traitName } from './explain.js';
 import { pipBlock, fmtStats, facts, factItems, planetView, planetDetail, pickFlag, unlockLabel } from './detail.js';
 import { helpPages } from './help.js';
 import { openAlbum } from './album.js';
-import { albumEntry } from '../album.js';
+import { albumEntry, surveyorSnapshot } from '../album.js';
+import { surveyorCard, handoverCard, crewLine, crewMemorial } from './surveyor.js';
+import { crewSurveyor, classOf } from '../surveyor.js';
 import { generateDay } from '../generator.js';
 import { codexGoals } from '../codex.js';
 import { groupRegister, incidentNo, killers } from '../register.js';
@@ -66,6 +68,8 @@ const withDebugMod = round => {
   if (debugMod) opts.modifier = debugMod === 'none' ? null : debugMod;
   if (debugRareId) opts.rare = { id: debugRareId, slot: 0 };
   else if (debugAbstractId) opts.abstract = { id: debugAbstractId, slot: 0 };
+  // The round's surveyor plays the regenerated planets too.
+  if (round.surveyor) opts.surveyor = round.surveyor;
   if (debugMod || debugRareId || debugAbstractId) round.planets = generateDay(round.seedKey, CONTENT, opts);
   return round;
 };
@@ -191,11 +195,27 @@ function renderPick() {
   const intro = current.mode === 'daily'
     ? [h('b', {}, 'Brightwell Interstellar thanks you for your service!'), ' Pick a planet. Survive a year.']
     : [h('b', {}, `Endless survey, round ${current.round + 1}.`), ' Pick one, survive a year, repeat. The run ends at midnight.'];
-  screen.append(h('section', { class: 'intro-card panel' },
+  // On a phone, a round with a surveyor folds the briefing to one row (portrait, NAME · CLASS,
+  // the modifier's title, a chevron); tapping it opens the intro, the modifier and the traits.
+  const strip = surveyorStrip(current);
+  const m = modifierOf(current);
+  let card;
+  const fold = open => {
+    store.setSetting('briefOpen', open);
+    card.classList.toggle('open', open);
+    toggle.setAttribute('aria-expanded', String(open));
+    toggle.setAttribute('aria-label', open ? 'Hide the briefing' : 'Show the briefing');
+  };
+  const toggle = strip ? h('button', { type: 'button', class: 'brief-toggle', onclick: () => fold(!card.classList.contains('open')) },
+    h('span', { class: 'chev', 'aria-hidden': 'true' })) : null;
+  if (strip && m) strip.querySelector('.sv-name').after(h('div', { class: 'sv-mod', 'aria-hidden': 'true' }, `\u2605 ${m.title}`));
+  screen.append(card = h('section', { class: `intro-card panel${strip ? ' foldable' : ''}` },
     h('div', { class: 'brief' }, h('p', { class: 'intro' }, ...intro), banner),
+    strip, toggle,
     h('div', { class: 'view-toggle', role: 'group', 'aria-label': 'View' },
       ...[['map', 'Map'], ['list', 'List']].map(([v, label]) =>
         h('button', { type: 'button', 'aria-pressed': String(view === v), onclick: () => setView(v) }, label)))));
+  if (toggle) fold(store.getSetting('briefOpen', false) === true);
   if (banner) {
     // The alert sounds once per round (keyed by its seed), not on every visit to its pick screen.
     // Only marked heard if it played: on a fresh load, audio can't start before the first tap.
@@ -203,6 +223,22 @@ function renderPick() {
   }
   if (view === 'map') renderPickMap(); else renderPickList();
   renderStats();
+}
+
+// Who is going down this round: the portrait (turning while motion is on), NAME · CLASS and the
+// traits. Endless adds where this surveyor is in the run and how many years they've lived.
+function surveyorStrip(round) {
+  const v = surveyorSnapshot(round);
+  if (!v) return null;
+  const extra = round.mode === 'endless' && round.crew ? [h('div', { class: 'sv-sub' }, crewLine(round.crew.n, round.crew.survived))] : [];
+  const c = surveyorCard(v, { turning: true, motion: () => fx && !reducedMotion, extra, className: 'strip-card' });
+  unmounts.push(c.unmount);
+  return c.el;
+}
+// What a trait is called on this round's chips: endless hides traits not yet learned.
+function roundTraitName(round) {
+  const known = round.mode === 'endless' && round.surveyor && round.crew ? new Set([round.surveyor.traits[0], ...round.crew.known]) : null;
+  return id => (!known || known.has(id) ? traitName(id) : null);
 }
 
 // The card's contents: picture, name, PIP, stats, Live here, and the facts.
@@ -301,19 +337,19 @@ function doPick(i) {
   play('land');
   // The best run before this pick, for the diary's stats (which mustn't give the result away).
   const bestBefore = endlessBest(store);
-  const { newLore, newIncident, newRare, fresh } = commitPick(current, i, store);
+  const { newLore, newIncident, newRare, fresh, newTraits } = commitPick(current, i, store);
   // Counted once, in the background: the diary never waits on the network.
   if (current.mode === 'daily' && fresh && !isLocal) sendPick(current.seedKey, i);
   // Into the album it goes (once: a reload that re-picks finds it already there).
   try { store.addToAlbum(albumEntry(current, today)); } catch (e) { console.warn('album: not saved', e); }
   newLore.forEach(id => sessionNewLore.add(id));
-  renderJourney(newLore, newIncident, newRare, bestBefore);
+  renderJourney(newLore, newIncident, newRare, bestBefore, newTraits);
 }
 
 // ── your year, one diary entry at a time ───────────────────────────────────
 // The diary is a single page you leaf through with Back and Next. Past the last entry (or on
 // Skip) it goes straight to the reveal, which says how the year went.
-function renderJourney(newLore, newIncident = null, newRare = null, bestBefore = endlessBest(store)) {
+function renderJourney(newLore, newIncident = null, newRare = null, bestBefore = endlessBest(store), newTraits = []) {
   resetScreen(); header();
   inDiary = true;
   const i = current.picked;
@@ -369,7 +405,7 @@ function renderJourney(newLore, newIncident = null, newRare = null, bestBefore =
     skipAll();
     // After this press is through: the typewriter finishes everything on a Space/Enter keydown,
     // which would cut the verdict's line short as it starts.
-    setTimeout(() => { if (!panel.isConnected) return; renderReveal(true, newLore, newIncident, newRare); scrollPageTop(); });
+    setTimeout(() => { if (!panel.isConnected) return; renderReveal(true, newLore, newIncident, newRare, newTraits); scrollPageTop(); });
   };
   const forward = () => { if (atEnd()) finish(); else show(at + 1); };
   const backward = () => { if (at > 0) show(at - 1); };
@@ -407,7 +443,7 @@ function renderJourney(newLore, newIncident = null, newRare = null, bestBefore =
 // ── reveal ─────────────────────────────────────────────────────────────────
 // animate: straight from the diary (the verdict pops, its line types out, the sound plays);
 // false when coming back to it (a reload, a mode switch).
-function renderReveal(animate, newLore = [], newIncident = null, newRare = null) {
+function renderReveal(animate, newLore = [], newIncident = null, newRare = null, newTraits = []) {
   resetScreen(); header();
   const picked = current.picked;
   const pickedPlanet = current.planets[picked];
@@ -420,7 +456,7 @@ function renderReveal(animate, newLore = [], newIncident = null, newRare = null)
   // How the year ended (hidden on phones to save space: the diary already tells it).
   const line = h('div', { class: 'line' });
   // Why it went that way: what killed or saved you, and whether luck came into it.
-  const why = [explainSummary(pickedPlanet), luckLine(pickedPlanet)].filter(Boolean);
+  const why = [explainSummary(pickedPlanet), traitLine(pickedPlanet), luckLine(pickedPlanet)].filter(Boolean);
   const whyEl = why.length ? h('div', { class: 'why-sum' }, ...why.map(t => h('div', {}, t))) : null;
   const verdict = h('div', { class: `verdict ${fate.survived ? 'alive' : 'dead'}${animate ? ' pop' : ''}` }, big, line, whyEl, modifierBanner(current));
   const side = current.mode === 'daily'
@@ -430,6 +466,7 @@ function renderReveal(animate, newLore = [], newIncident = null, newRare = null)
       card: false,
     })
     : h('div', { class: 'side-actions' },
+      handover(current),
       h('button', { type: 'button', class: 'gold', onclick: () => { withDebugMod(nextEndlessRound(current, store)); renderPick(); scrollPageTop(); } }, 'Next planets \u25B6\uFE0E'),
       countdownEl('RUN ENDS IN'));
 
@@ -462,6 +499,9 @@ function renderReveal(animate, newLore = [], newIncident = null, newRare = null)
   const incident = newIncident && killers().find(k => k.id === newIncident);
   if (newRare) chips.push(h('button', { type: 'button', class: 'chip rare-chip', onclick: () => showAlbum('planets') }, unlockLabel('rare')));
   if (incident) chips.push(h('button', { type: 'button', class: 'chip incident-chip', onclick: () => openRegister(undefined, newIncident) }, unlockLabel('incident', incidentNo(incident.num))));
+  // A random trait shown for the first time: the toast takes you to the Surveyor block.
+  for (const id of newTraits) chips.push(h('button', { type: 'button', class: 'chip trait-learned', onclick: () => { show(picked); panel.querySelector('.surveyor')?.scrollIntoView({ block: 'center' }); } },
+    unlockLabel('trait', traitName(id))));
   if (chips.length) {
     setTimeout(() => play('codex'), animate ? 900 : 250);
     unlockToasts(chips);
@@ -482,10 +522,30 @@ function renderReveal(animate, newLore = [], newIncident = null, newRare = null)
 function detail(p, i, typing) {
   // Phones hide the brochure on the reveal (css), so don't type it out with its tick sound.
   if (globalThis.matchMedia?.('(max-width: 720px)').matches) typing = false;
-  return planetDetail(planetView(p, { isPick: i === current.picked, label: `${ROMAN[i]} · ${p.name}` }), {
+  const isPick = i === current.picked;
+  let extra = [];
+  // Your own pick shows who played it.
+  const v = isPick && surveyorSnapshot(current);
+  if (v) {
+    const c = surveyorCard(v, { className: 'block' });
+    unmounts.push(c.unmount);
+    extra = [h('h3', { class: 'sv-head' }, 'SURVEYOR'), c.el];
+  }
+  return planetDetail(planetView(p, { isPick, label: `${ROMAN[i]} · ${p.name}`, traitName: roundTraitName(current) }), {
     canvas: () => planetCanvas(p, `Planet ${ROMAN[i]}: ${p.name}`, { revealed: true }),
+    extra,
     writeBrochure: typing ? (el, t) => typeInto(el, t, { cps: 90 }) : undefined,
   });
+}
+
+// After an endless death: the fallen surveyor listed as missing, and who Brightwell sends next.
+function handover(run) {
+  if (!run.crew || !run.crew.lost || !run.surveyor) return null;
+  const next = crewSurveyor(run.runId, run.crew.n + 1);
+  const cls = s => (classOf(s) || {}).name || s.classId;
+  const c = handoverCard({ name: run.surveyor.name }, { ...next, className: cls(next) });
+  unmounts.push(c.unmount);
+  return c.el;
 }
 
 // A countdown to local midnight: new daily planets, or the end of today's endless run.
@@ -517,7 +577,7 @@ async function share() {
   const modifier = (planet.modifier && planet.modifier.title) || null;
   // Nothing that says which planet you picked: everyone gets the same four.
   const text = shareText({ dayNo: dayNumber(today), survived: rec.survived, deathDay: rec.deathDay, streak: st.streak, rate: st.rate,
-    url: location.origin + location.pathname, modifier });
+    url: location.origin + location.pathname, modifier, as: rec.as ? (CONTENT.surveyors.classes.find(c => c.id === rec.as) || {}).name : null });
   const card = { dayNo: dayNumber(today), survived: rec.survived, deathDay: rec.deathDay, streak: st.streak, modifier, site: location.host };
   let blob = null;
   try { blob = await shareCardBlob(card); } catch (e) { console.warn('share card failed', e); }
@@ -596,7 +656,7 @@ function codexView(fresh = []) {
 // The album, on its Planets, Incident Register or Codex tab.
 const rareCount = () => ({ found: CONTENT.rares.filter(r => store.rares()[r.id]).length, total: CONTENT.rares.length });
 const showAlbum = (tab, { record = store.register(), highlight = null, fresh = [] } = {}) =>
-  openAlbum(modal, store.album(), groupRegister(record), { tab, highlight, total: store.planetsPlayed(), rares: rareCount(), codex: () => codexView(fresh) });
+  openAlbum(modal, store.album(), groupRegister(record), { tab, highlight, total: store.planetsPlayed(), rares: rareCount(), codex: () => codexView(fresh), crew: () => [crewMemorial(store.crew())] });
 const openRegister = (record, highlight) => showAlbum('incidents', { record, highlight });
 const openCodex = (fresh = []) => showAlbum('codex', { fresh });
 $('#btn-records').addEventListener('click', () => showAlbum('planets'));

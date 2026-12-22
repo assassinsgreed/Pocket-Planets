@@ -1,6 +1,6 @@
 // Abstract worlds: how often they come up, and the closed rule that keeps them coherent.
 import { test, assert, assertEq } from './harness.js';
-import { generateDay, ABSTRACT_TAGS } from '../js/generator.js';
+import { generateDay, ABSTRACT_TAGS, roundContent } from '../js/generator.js';
 import { CONTENT } from '../js/content/index.js';
 import { addDays } from '../js/date.js';
 import { SHAPES } from '../js/render/shapes.js';
@@ -132,6 +132,13 @@ test('oddities: fragments stay off worlds they contradict', () => {
 
 // From the second review: diaries from newFrom on (every world, not only abstract ones).
 const fragOf = id => byId.get(id);
+// The fragment as that round saw it (rewrites apply from rewriteFrom on).
+const roundIds = new WeakMap();
+const fragIn = (p, id) => {
+  const c = roundContent(p.key);
+  if (!roundIds.has(c)) roundIds.set(c, new Map(['worlds', 'skies', 'quirks', 'life', 'twists'].flatMap(k => c[k]).map(f => [f.id, f])));
+  return roundIds.get(c).get(id);
+};
 const fatal = planets.filter(p => !p.fate.survived && p.fate.day > 60);
 
 test('diary: a killer\'s warnings come in the last weeks before it strikes', () => {
@@ -192,7 +199,7 @@ test('diary: long stretches with nothing in them are rare', () => {
 test('diary: an old injury comes back to haunt the death it set up', () => {
   let n = 0;
   for (const p of fatal) {
-    const cause = fragOf(p.fate.causeId);
+    const cause = fragIn(p, p.fate.causeId);
     if (!cause || !cause.hurt || !p.fate.log.some(e => e.tone === 'scar') || cause.omens.length < 2) continue;
     n++;
     assert(p.fate.log.some(e => e.text === cause.hurt), `${p.key}: no hurt line for ${cause.id}`);

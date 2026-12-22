@@ -45,6 +45,11 @@ Field-by-field schema, test limits and file placement: [schema.md](schema.md).
 | A reveal needs a set-up | "It all happened before" from nowhere | earlier entries the reveal explains (`late: true`) |
 | One danger thread per fatal year | two unrelated threats competing | the killer plus at most one other |
 | No repeated flavour lines | the same humming air twice | `log` arrays give variants |
+| A harmless twist promises nothing about the year | "The year goes perfectly." on a year you die | a strange fact that holds either way |
+| A first sight is a first sight | "The sky shows it again" in the first entry | the diary's first mention describes, later ones repeat |
+| Plain words for plain things | "the beans have gone off" (lint: `gone-off`) | "the beans have gone bad" |
+| Phrasing fits the thing | "the waterspouts walked off" | "the waterspout wandered back out to sea" |
+| A killer has room to build | one warning, then dead | two or three warnings that escalate |
 
 - **`death` names the killer on its own.** It is often shown as the verdict without the diary:
   "you got lost in an ash blizzard fifty metres from home."
@@ -63,6 +68,13 @@ Field-by-field schema, test limits and file placement: [schema.md](schema.md).
 - **Abstract worlds each feel distinct.** Don't echo another world's premise (the space whale was
   too close to the sky world's giants). Hazards belong to the world they fit (falling off an
   edge is the flat world's, not the cube's).
+- **Surveyors** (traits, their diary lines, class knowledge, portraits): see the
+  `pocket-planets-surveyors` skill.
+- **A hurt line names the old hurt** ("Your old hurt slows you down, and..."), never "after last
+  time": the injury may have come from another danger (lint: `hurt-last-time`).
+- **A twist about a date is told on that date** (`at: 200`), or not at all.
+- **Old lines are fixed with `REWRITES`**, from `rewriteFrom` on, words only; fixes that change a
+  planet (`excludes`, `at`) go in `FIXES`. Either way, days already played keep the original.
 - **Names** are words or real-sounding names, never a letter blob plus a number ("Heslaqu-8").
   A number or numeral is an exception, not the pattern: a few names may carry one ("Vessa IV",
   Brightwell's "(Lot 12)"), but most planets have none.

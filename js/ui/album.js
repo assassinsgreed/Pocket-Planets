@@ -6,6 +6,7 @@ import { renderSoft } from '../render/soft.js';
 import { entryWhen } from '../album.js';
 import { renderRegister } from './register.js';
 import { planetDetail, entryView } from './detail.js';
+import { surveyorCard } from './surveyor.js';
 
 const PAGE = 24;
 
@@ -36,12 +37,12 @@ function painter() {
  * @param {HTMLDialogElement} modal
  * @param {object[]} entries newest first
  * @param {object} grouped the Incident Register, from groupRegister (js/register.js)
- * @param {{total?: number, tab?: 'planets'|'incidents'|'codex', highlight?: string, rares?: {found: number, total: number}, codex?: () => Node[]}} [opts]
+ * @param {{total?: number, tab?: 'planets'|'incidents'|'codex'|'crew', highlight?: string, rares?: {found: number, total: number}, codex?: () => Node[], crew?: () => Node[]}} [opts]
  *   total: every planet ever picked (the grid only shows the last 20);
  *   highlight: a new incident to star and scroll to; rares: the rare-world collection count;
- *   codex: builds the Codex tab's contents (no tab without it)
+ *   codex: builds the Codex tab's contents (no tab without it); crew: the Crew memorial's (likewise)
  */
-export function openAlbum(modal, entries, grouped, { tab = 'planets', highlight = null, rares = null, codex = null, total = entries.length } = {}) {
+export function openAlbum(modal, entries, grouped, { tab = 'planets', highlight = null, rares = null, codex = null, crew = null, total = entries.length } = {}) {
   clear(modal);
   const paint = painter();
   // The header bar sits outside the scroller, so nothing ever shows above or between the tabs.
@@ -75,7 +76,7 @@ export function openAlbum(modal, entries, grouped, { tab = 'planets', highlight 
   // The pinned header: the tabs (or, on one planet's page, a way back) and the ✕.
   const head = (...left) => { clear(bar).append(...left, closeX(modal)); };
   const tabs = current => h('div', { class: 'tabs album-tabs', role: 'tablist', 'aria-label': 'Records' },
-    ...[['planets', 'Planets', () => showGrid()], ['incidents', 'Incidents', () => showIncidents()], codex && ['codex', 'Codex', () => showCodex()]].filter(Boolean).map(([id, label, go]) =>
+    ...[['planets', 'Planets', () => showGrid()], ['incidents', 'Incidents', () => showIncidents()], codex && ['codex', 'Codex', () => showCodex()], crew && ['crew', 'Crew', () => showCrew()]].filter(Boolean).map(([id, label, go]) =>
       h('button', { type: 'button', role: 'tab', 'aria-selected': String(id === current), onclick: () => { if (id !== current) { go(); bar.querySelector('[aria-selected="true"]')?.focus(); } } }, label)));
 
   const showIncidents = () => {
@@ -92,6 +93,13 @@ export function openAlbum(modal, entries, grouped, { tab = 'planets', highlight 
     clear(panel).append(...codex());
     panel.scrollTop = 0;
     panel.querySelector('details[open] .codex-entry.new')?.scrollIntoView({ block: 'center' });
+  };
+
+  const showCrew = () => {
+    gridScroll = 0;
+    head(tabs('crew'));
+    clear(panel).append(...crew());
+    panel.scrollTop = 0;
   };
 
   const showGrid = () => {
@@ -120,6 +128,7 @@ export function openAlbum(modal, entries, grouped, { tab = 'planets', highlight 
           h('div', { class: `verdict-small ${e.survived ? 'alive' : 'dead'}` }, e.survived ? 'YOU SURVIVED' : 'YOU DIED'),
           h('div', { class: 'line' }, e.line),
           why.length ? h('div', { class: 'why-sum' }, ...why.map(t => h('div', {}, t))) : null,
+          ...(e.surveyor ? [h('h3', { class: 'sv-head' }, 'SURVEYOR'), surveyorCard(e.surveyor, { className: 'block' }).el] : []),
         ],
       }));
     panel.scrollTop = 0;
@@ -129,6 +138,6 @@ export function openAlbum(modal, entries, grouped, { tab = 'planets', highlight 
   addPage();
   modal.addEventListener('close', () => io && io.disconnect(), { once: true });
   modal.showModal();
-  if (tab === 'incidents') showIncidents(); else if (tab === 'codex' && codex) showCodex(); else showGrid();
+  if (tab === 'incidents') showIncidents(); else if (tab === 'codex' && codex) showCodex(); else if (tab === 'crew' && crew) showCrew(); else showGrid();
   bar.querySelector('[aria-selected="true"]')?.focus({ preventScroll: true });
 }

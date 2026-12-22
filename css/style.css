@@ -671,3 +671,56 @@ body:not(.fx) .spark { animation: none; opacity: 1; transform: scale(.8); }
 .rare-count { font-family: 'PressStart', monospace; font-size: 10px; color: var(--gold); margin: -4px 0 10px; }
 .album-tile.rare { border-color: var(--gold); box-shadow: 0 0 0 3px #7a3a00, inset 0 0 0 2px #fff3b0; }
 .chip.rare-chip { background: #2a2000; color: var(--gold); border-color: var(--gold); }
+
+/* surveyors: the pick screen's strip, the Surveyor block, the handover, the Crew memorial */
+.surveyor { display: flex; gap: 12px; align-items: flex-start; text-align: left; }
+.surveyor .who { flex: 1; min-width: 0; }
+.portrait-frame { flex: none; width: 80px; height: 88px; background: #0b0820; border: 3px solid; border-color: var(--lo) var(--hi) var(--hi) var(--lo); }
+.portrait-frame canvas, .detail .portrait-frame canvas { display: block; width: 100%; height: 100%; max-width: none; aspect-ratio: auto; image-rendering: pixelated; image-rendering: crisp-edges; }
+.sv-name { font-family: 'PressStart', monospace; font-size: 11px; line-height: 1.6; color: var(--gold); text-transform: uppercase; overflow-wrap: anywhere; }
+.sv-sub { font-family: 'PressStart', monospace; font-size: 10px; line-height: 1.6; color: var(--dim); margin-top: 2px; }
+.sv-line { margin-top: 4px; font-size: 19px; line-height: 1.2; color: var(--text); }
+.sv-head { margin: 14px 0 8px; font-size: 10px; color: var(--dim); }
+.traits { display: flex; flex-wrap: wrap; gap: 10px 6px; margin-top: 8px; }
+/* small chips, each with a full-size tap area round it */
+.chip.trait-chip { position: relative; min-height: 0; padding: 4px 7px; font-size: 10px; line-height: 1.5; text-transform: uppercase; }
+.chip.trait-chip::after { content: ''; position: absolute; inset: -7px -3px; }
+.chip.trait-chip.good { color: var(--good); border-color: var(--good); background: #0a2a14; }
+.chip.trait-chip.bad { color: var(--bad); border-color: var(--bad); background: #2a0a12; }
+.chip.trait-chip.unknown { color: var(--dim); border-color: var(--dim); background: #0d0a24; }
+.chip.trait-chip[aria-expanded="true"] { color: var(--gold); border-color: var(--gold); background: #4a3300; }
+.trait-blurb { margin: 8px 0 0; font-size: 19px; line-height: 1.2; color: var(--pip); }
+.intro-card .surveyor { margin-top: 10px; padding-top: 10px; border-top: 2px solid #2a2450; }
+.handover { display: flex; gap: 10px; align-items: center; margin: 0 0 12px; padding: 8px 10px; text-align: left; background: #1a0a14; border-left: 3px solid var(--bad); }
+.handover p { margin: 0; font-size: 19px; line-height: 1.2; }
+.handover .portrait-frame { width: 60px; height: 66px; }
+.crew .surveyor { margin: 0 0 10px; padding: 8px 10px; background: #0d0a24; border-left: 3px solid var(--dim); }
+.chip.trait-learned { background: #0a2a14; color: var(--good); border-color: var(--good); }
+/* the foldable briefing: open everywhere but a phone */
+.brief-toggle, .sv-mod { display: none; }
+@media (max-width: 720px) {
+  .intro-card.foldable { padding-right: 44px; }
+  .brief-toggle { display: block; position: absolute; top: 0; right: 0; width: 44px; height: 100%; min-height: 44px; min-width: 0; margin: 0; padding: 0;
+    background: none; border: 0; box-shadow: none; color: var(--gold); }
+  .brief-toggle .chev::before { content: '\25BC\FE0E'; font-family: 'PressStart', monospace; font-size: 10px; }
+  .intro-card.open .brief-toggle { height: 44px; top: 8px; }
+  .intro-card.open .brief-toggle .chev::before { content: '\25B2\FE0E'; }
+  /* folded: the whole row is the button */
+  .intro-card.foldable:not(.open) .brief-toggle { width: 100%; }
+  .intro-card.foldable:not(.open) .brief-toggle .chev { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); }
+  .intro-card.foldable:not(.open) .brief, .intro-card.foldable:not(.open) .trait-box, .intro-card.foldable:not(.open) .sv-sub { display: none; }
+  .intro-card.foldable:not(.open) .surveyor { margin-top: 0; padding-top: 0; border-top: 0; align-items: center; }
+  .intro-card.foldable:not(.open) .portrait-frame { width: 40px; height: 44px; }
+  .intro-card.foldable:not(.open) .sv-mod { display: block; font-family: 'PressStart', monospace; font-size: 10px; line-height: 1.6; color: #ff8ad8; text-transform: uppercase; }
+  .intro-card.foldable .view-toggle { z-index: 1; }
+}
+@media (max-width: 720px) {
+  .portrait-frame { width: 60px; height: 66px; }
+  .intro-card .surveyor { gap: 10px; margin-top: 8px; padding-top: 8px; }
+  .intro-card .traits { margin-top: 6px; }
+}
+@media (max-width: 720px) {
+  /* four Records tabs and the ✕ on one row */
+  .modal-head > .album-tabs { gap: 4px; }
+  .album-tabs button { padding: 8px 4px; font-size: 10px; }
+}

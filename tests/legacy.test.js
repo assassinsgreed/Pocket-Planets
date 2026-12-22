@@ -58,3 +58,12 @@ test('variants: older rounds always tell the first line and the original story',
     for (const st of f.stories || []) assert(!told.has(st[0]), `${f.id}: alternative story before newFrom`);
   }
 });
+
+test('legacy: a surveyor passed to an old round changes nothing', () => {
+  const sv = { seed: 'x', classId: 'botanist', name: 'A B', traits: ['green-thumb', 'hay-fever'], look: {} };
+  const keys = [...groups.daily.slice(0, 10), ...groups.endless.slice(0, 3)];
+  const withSv = hashString(keys.map(k => JSON.stringify(generateDay(k, CONTENT, { surveyor: sv }))).join('|'));
+  const without = hashString(keys.map(k => JSON.stringify(generateDay(k))).join('|'));
+  assert(withSv === without, 'old rounds changed with a surveyor');
+  assert(CONTENT.charactersFrom > '2026-12-17', `charactersFrom ${CONTENT.charactersFrom}`);
+});

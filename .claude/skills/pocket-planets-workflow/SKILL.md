@@ -62,7 +62,8 @@ For each point the user makes:
 1. Fix the planet it was about.
 2. Ask whether it applies beyond that planet. If yes, **write it down where it will be enforced**:
    a check in `tests/lint.js` (with a test in `tests/lint.test.js`) when a machine can tell, or a
-   row in the table in the `writing-planet-content` skill when it takes judgment.
+   row in the table in the `writing-planet-content` skill (or `pocket-planets-surveyors` for
+   traits and their lines) when it takes judgment.
 3. Calibrate a new lint rule on the user's own examples (they must fail it), add old offenders
    to `tests/lint-baseline.js`, and fix any new content it catches.
 4. In the reply, list which notes became rules and where, so the user never has to give the same

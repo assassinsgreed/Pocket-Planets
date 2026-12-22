@@ -14,6 +14,8 @@ const fragById = new Map();
 for (const cat of ['worlds', 'skies', 'quirks', 'life', 'twists']) for (const f of CONTENT[cat]) fragById.set(f.id, f);
 // Rare worlds' fixed cores live outside the pools.
 for (const r of CONTENT.rares) for (const f of [r.world, r.sky, r.twist]) fragById.set(f.id, f);
+// A planet from rewriteFrom on reads its fragment's reworded lines (js/content/rewrites.js).
+const fragOf = (p, id) => { const f = fragById.get(id); const r = CONTENT.rewrites[id]; const d = (/\d{4}-\d\d-\d\d/.exec(p.key) || [''])[0]; return f && r && d >= CONTENT.rewriteFrom ? { ...f, ...r } : f; };
 
 test('generateDay is deterministic for a date', () => {
   assertEq(JSON.stringify(generateDay('2026-12-16')), JSON.stringify(generateDay('2026-12-16')));
@@ -66,7 +68,7 @@ test('dangers have omens; worlds and skies have diary lines; texts are short', (
 });
 test('no tag contradictions and requires always satisfied', () => {
   for (const d of days) for (const p of d) {
-    const frs = p.fragments.map(id => fragById.get(id));
+    const frs = p.fragments.map(id => fragOf(p, id));
     for (const f of frs) {
       for (const r of f.requires || []) assert(p.tags.includes(r), `${p.key} ${f.id} requires ${r}`);
       for (const g of frs) for (const x of f.excludes || []) assert(!(g.tags || []).includes(x), `${p.key} ${f.id} excludes ${x} from ${g.id}`);
@@ -403,7 +405,7 @@ test('fate: a danger is not aggravated by its own tags, and a counter still wins
 test('fate: on a fatal year nothing comes between the last warning and the death', () => {
   for (const d of days) for (const p of d) {
     if (p.fate.survived) continue;
-    const log = p.fate.log, cause = fragById.get(p.fate.causeId);
+    const log = p.fate.log, cause = fragOf(p, p.fate.causeId);
     const omens = (cause.omens || []).map(o => o.split('{')[0]);
     const lastOmen = log.map((e, i) => [e, i]).filter(([e]) => e.tone === 'omen' && omens.some(o => e.text.startsWith(o))).pop();
     if (!lastOmen) continue;
@@ -437,7 +439,7 @@ test('fate: a world with a story tells it ahead of other stories', () => {
 test('generated cards: at most one harmless quirk shown, and hidden quirks never matter to a danger', () => {
   let hiddenSeen = 0;
   for (const d of days) for (const p of d) {
-    const frs = p.fragments.map(id => fragById.get(id));
+    const frs = p.fragments.map(id => fragOf(p, id));
     const dangers = frs.filter(f => f.danger || f.dooms);
     for (const l of p.lines.filter(l => l.hidden)) {
       hiddenSeen++;
@@ -501,7 +503,7 @@ test('story features: collected from every fragment, secret only from the twist 
 test('fate: on a fatal year the killer\'s arc runs unbroken from its first warning to the end', () => {
   for (const d of days) for (const p of d) {
     if (p.fate.survived) continue;
-    const cause = fragById.get(p.fate.causeId), log = p.fate.log;
+    const cause = fragOf(p, p.fate.causeId), log = p.fate.log;
     const starts = (cause.omens || []).map(o => o.split('{')[0]);
     const first = log.findIndex(e => e.tone === 'omen' && starts.some(o => e.text.startsWith(o)));
     if (first < 0) continue;
@@ -513,12 +515,12 @@ test('fate: on a fatal year the killer\'s arc runs unbroken from its first warni
 test('fate: every warning from a danger that does not end the year pays off', () => {
   for (const d of days) for (const p of d) {
     const log = p.fate.log;
-    const cause = p.fate.causeId && fragById.get(p.fate.causeId);
+    const cause = p.fate.causeId && fragOf(p, p.fate.causeId);
     const causeOmens = cause ? (cause.omens || []).map(o => o.split('{')[0]) : [];
-    const ender = p.fate.survived && p.fragments.map(id => fragById.get(id)).find(f => f.survive && p.fate.line.endsWith(f.survive.split('{')[0].slice(-20)));
+    const ender = p.fate.survived && p.fragments.map(id => fragOf(p, id)).find(f => f.survive && p.fate.line.endsWith(f.survive.split('{')[0].slice(-20)));
     for (const [i, e] of log.entries()) {
       if (e.tone !== 'omen' || causeOmens.some(o => e.text.startsWith(o))) continue;
-      const owner = p.fragments.map(id => fragById.get(id)).find(f => (f.omens || []).some(o => e.text.startsWith(o.split('{')[0])));
+      const owner = p.fragments.map(id => fragOf(p, id)).find(f => (f.omens || []).some(o => e.text.startsWith(o.split('{')[0])));
       if (!owner || owner === ender) continue;
       assert(log.slice(i + 1).some(x => x.tone === 'close' || x.tone === 'scar' || x.tone === 'rescue' || x.tone === 'alive'), `${p.key}: "${e.text}" never pays off`);
     }
@@ -539,7 +541,7 @@ test('fate: a close call or aftermath comes at least three days after its warnin
     const log = p.fate.log;
     const start = s => s.split('{')[0].toLowerCase();
     for (const e of log) if (e.tone === 'close' || e.tone === 'scar') {
-      const owner = p.fragments.map(id => fragById.get(id)).find(f =>
+      const owner = p.fragments.map(id => fragOf(p, id)).find(f =>
         [f.survive, f.aftermath].some(s => s && e.text.toLowerCase().startsWith(start(s))));
       if (!owner || !owner.omens) continue;
       const warn = log.find(x => x.tone === 'omen' && x.text.toLowerCase().startsWith(start(owner.omens[0])));

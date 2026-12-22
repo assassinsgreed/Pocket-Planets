@@ -4,7 +4,7 @@ import { test, assert } from './harness.js';
 import { generateDay } from '../js/generator.js';
 import { CONTENT } from '../js/content/index.js';
 import { addDays } from '../js/date.js';
-import { lintContent, lintPlanet, overused, overlap, fragmentIndex, RESTATE_SHARE, RESTATE_MIN, lines } from './lint.js';
+import { lintContent, lintPlanet, overused, overlap, fragmentIndex, RESTATE_SHARE, RESTATE_MIN, lines, GONE_OFF, LAST_TIME } from './lint.js';
 import { BASELINE } from './lint-baseline.js';
 
 const byId = fragmentIndex();
@@ -30,6 +30,21 @@ test('lint: no new diary line restates its card text', () => {
 test('lint: escapes and survive lines lean only on what you always have', () => {
   const bad = fresh('escape-needs-luck');
   assert(!bad.length, `use the dome, ropes, high ground or your own body, not a cave or outpost the planet may lack:\n     ${show(bad)}`);
+});
+
+test('lint: food goes bad, not "off" (review: "the beans have gone off")', () => {
+  assert(GONE_OFF.test('Your hair and nails have grown, and the beans have gone off.'), 'the review line is caught');
+  assert(!GONE_OFF.test('The alarm goes off for an hour.'), 'an alarm may still go off');
+  const bad = fresh('gone-off');
+  assert(!bad.length, `say "gone bad":\n     ${show(bad)}`);
+  for (const [id, r] of Object.entries(CONTENT.rewrites)) for (const v of Object.values(r).flat()) assert(!GONE_OFF.test(v), `rewrite ${id}: ${v}`);
+});
+
+test('lint: a hurt line names the old hurt, not "after last time" (review: Exhale Rest, day 86)', () => {
+  assert(LAST_TIME.test('You are weaker than you were after last time, and you cannot keep the smoky fires lit all night.'), 'the review line is caught');
+  const bad = fresh('hurt-last-time');
+  assert(!bad.length, `say "your old hurt":\n     ${show(bad)}`);
+  for (const [id, r] of Object.entries(CONTENT.rewrites)) for (const v of Object.values(r).flat()) assert(!LAST_TIME.test(v), `rewrite ${id}: ${v}`);
 });
 
 test('lint: the baseline only shrinks (a fixed line comes off it)', () => {

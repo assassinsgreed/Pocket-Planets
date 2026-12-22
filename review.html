@@ -100,9 +100,12 @@ if (location.protocol === 'file:') {
 const { generateDay } = await import('./js/generator.js');
 const { mountPlanet } = await import('./js/render/views.js');
 const { CONTENT } = await import('./js/content/index.js');
+const { rollSurveyor, hasSurveyors, traitsOf, classOf } = await import('./js/surveyor.js');
+const { traitLine } = await import('./js/ui/explain.js');
 
 const KIND = { world: 'World', sky: 'Sky', quirk: 'Quirk', life: 'Life', clue: 'Sign', twist: 'Twist', found: 'Found' };
 const ASPECTS = [['look', 'How it looks'], ['name', 'Name'], ['facts', 'Facts fit together'], ['interest', 'Interesting to pick'], ['fate', 'Fate feels fair'], ['diary', 'Diary is fun to read']];
+if (new URLSearchParams(location.search).get('surveyor')) ASPECTS.push(['surveyor', 'Surveyor fits the year']);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const docId = p => p.key.replace(/[^a-z0-9]+/gi, '-');
 
@@ -128,7 +131,13 @@ const abstractYear = (w, lived) => {
 const ABSTRACT = CONTENT.worlds.filter(w => (w.tags || []).includes('abstract'));
 const planets = q.get('rares') ? CONTENT.rares.map(rareYear)
   : q.get('abstract') ? ABSTRACT.flatMap(w => [abstractYear(w, true), abstractYear(w, false)])
-  : PICKS.map(([seed, slot]) => generateDay(seed)[slot]);
+  : PICKS.map(([seed, slot]) => {
+    // ?surveyor=1: each round played by its own surveyor, as samples.html rolled them.
+    const sv = q.get('surveyor') && hasSurveyors(seed) ? rollSurveyor(`${seed}#surveyor`) : null;
+    const p = generateDay(seed, CONTENT, sv ? { surveyor: sv } : {})[slot];
+    p.surveyor = sv;
+    return p;
+  });
 const fb = {};
 for (const p of planets) fb[docId(p)] = { planet: p.key, name: p.name, verdict: '', aspects: {}, note: '' };
 
@@ -147,6 +156,9 @@ document.getElementById('list').innerHTML = planets.map((p, i) => {
     <h3>On the pick card</h3>
     <ul class="facts">${p.lines.filter(l => l.kind !== 'twist' && !l.hidden).map(l => `<li class="${l.kind}"><span class="kind">${KIND[l.kind]}</span><span>${esc(l.text)}</span></li>`).join('')}</ul>
     <div class="brochure">Brightwell says: ${esc(p.brochure)}</div>
+    ${p.surveyor ? `<h3>Surveyor</h3><div class="stats">${esc(p.surveyor.name)} · ${esc(classOf(p.surveyor).name)}</div>
+    <ul class="facts">${traitsOf(p.surveyor).map(t => `<li class="sv"><span class="kind">${esc(t.name)}</span><span>${esc(t.blurb)}</span></li>`).join('')}</ul>
+    ${traitLine(p) ? `<div class="pip">${esc(traitLine(p))}</div>` : ''}` : ''}
     <h3>The year</h3>
     <div class="verdict ${p.fate.survived ? 'alive' : 'dead'}">${p.fate.survived ? 'Survived' : 'Died'}<small>${esc(p.fate.line)}</small></div>
     ${p.lines.some(l => l.kind === 'twist' || l.hidden) ? `<ul class="facts">${p.lines.filter(l => l.kind === 'twist' || l.hidden).map(l => `<li class="twist"><span class="kind">${l.hidden ? 'Found' : 'Twist'}</span><span>${esc(l.text)}</span></li>`).join('')}</ul>` : ''}

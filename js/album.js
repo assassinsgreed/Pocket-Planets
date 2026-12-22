@@ -2,7 +2,8 @@
 // stored, not regenerated, because content changes would alter old planets. A snapshot holds
 // what the reveal showed (js/ui/detail.js draws both); older ones lack pip, brochure, why and
 // the facts' chips, and are shown without them.
-import { explainChips, explainSummary, luckLine } from './ui/explain.js';
+import { explainChips, explainSummary, luckLine, traitLine } from './ui/explain.js';
+import { classOf, traitsOf, traitSign } from './surveyor.js';
 
 /**
  * A compact snapshot of the planet picked in a round.
@@ -31,7 +32,7 @@ export function albumEntry(round, dateKey) {
     pip: p.pip ? { stars: p.pip.stars, comment: p.pip.comment } : null,
     brochure: p.brochure || null,
     // Why your year went the way it did, and whether luck came into it, as the reveal said.
-    why: [explainSummary(p), luckLine(p)].filter(Boolean),
+    why: [explainSummary(p), traitLine(p), luckLine(p)].filter(Boolean),
     facts: p.lines.map(l => {
       const f = { kind: l.hidden ? 'found' : l.kind, text: l.text };
       if (l.danger) f.danger = l.danger;
@@ -40,6 +41,19 @@ export function albumEntry(round, dateKey) {
       return f;
     }),
     log: fate.log.map(e => ({ day: e.day, text: e.text, tone: e.tone })),
+    surveyor: surveyorSnapshot(round),
+  };
+}
+
+/** Who played, as they were: names and blurbs copied, so a content change never rewrites them. Endless keeps traits not yet learned unnamed. */
+export function surveyorSnapshot(round) {
+  const s = round.surveyor;
+  if (!s) return null;
+  const cls = classOf(s);
+  const known = round.mode === 'endless' && round.crew ? new Set([s.traits[0], ...round.crew.known]) : null;
+  return {
+    name: s.name, classId: s.classId, className: cls ? cls.name : s.classId, look: s.look,
+    traits: traitsOf(s).map(t => ({ id: t.id, name: t.name, blurb: t.blurb, sign: traitSign(t), ...(known && !known.has(t.id) ? { hidden: true } : {}) })),
   };
 }
 

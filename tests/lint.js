@@ -40,10 +40,18 @@ export const lines = f => [...(Array.isArray(f.log) ? f.log : f.log ? [f.log] : 
 const LUCKY = /\b(caves?|caverns?|tunnels?|burrows?|lava tubes?|bunkers?|outposts?)\b/i;
 const OWN = LUCKY;
 
+// "The beans have gone off" read oddly in review: food goes bad, or goes green.
+export const GONE_OFF = /\bgone off\b|\bgo(es)? off\b(?= (in|overnight|between))/i;
+// "After last time" points at an injury the diary may never have shown.
+export const LAST_TIME = /after last time/i;
+const diaryText = f => [...lines(f), ...(f.omens || []), ...['escape', 'death', 'survive'].map(k => f[k]).filter(x => typeof x === 'string')];
+
 /** Problems in the content itself, as [{ id, rule, detail }]. */
 export function lintContent(content = CONTENT) {
   const out = [];
   for (const f of allFragments(content)) {
+    for (const l of diaryText(f)) if (GONE_OFF.test(l)) out.push({ id: f.id, rule: 'gone-off', detail: l });
+    if (typeof f.hurt === 'string' && LAST_TIME.test(f.hurt)) out.push({ id: f.id, rule: 'hurt-last-time', detail: f.hurt });
     if (f.text) for (const l of lines(f)) if (restates(f.text, l)) out.push({ id: f.id, rule: 'restates-card', detail: l });
     for (const k of ['escape', 'survive']) {
       const l = f[k];
