@@ -1,6 +1,6 @@
 // Browser persistence with graceful fallback: private mode, quota errors or corrupt
 // JSON must never stop the game from being played.
-const KEYS = { history: 'pp.history', codex: 'pp.codex', settings: 'pp.settings', endless: 'pp.endless', album: 'pp.album', register: 'pp.register', rares: 'pp.rares' };
+const KEYS = { history: 'pp.history', codex: 'pp.codex', settings: 'pp.settings', endless: 'pp.endless', album: 'pp.album', register: 'pp.register', rares: 'pp.rares', played: 'pp.played' };
 /** The most planets the album keeps: your most recent picks; the oldest go first. */
 export const ALBUM_CAP = 20;
 
@@ -143,7 +143,13 @@ export function createStore(backend = defaultBackend()) {
       const list = this.album();
       if (list.some(e => e.key === entry.key)) return false;
       writeAlbum([entry, ...list].slice(0, cap));
+      write(KEYS.played, Math.max(this.planetsPlayed(), list.length) + 1);
       return true;
+    },
+    /** Every planet you have ever picked, however many the album still keeps (never less than the album holds). */
+    planetsPlayed() {
+      const n = read(KEYS.played, Number.isInteger, () => 0);
+      return Math.max(n, this.album().length);
     },
     getSetting(name, dflt) {
       const s = read(KEYS.settings, isObj, () => ({}));

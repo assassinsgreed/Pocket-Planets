@@ -596,7 +596,7 @@ function codexView(fresh = []) {
 // The album, on its Planets, Incident Register or Codex tab.
 const rareCount = () => ({ found: CONTENT.rares.filter(r => store.rares()[r.id]).length, total: CONTENT.rares.length });
 const showAlbum = (tab, { record = store.register(), highlight = null, fresh = [] } = {}) =>
-  openAlbum(modal, store.album(), groupRegister(record), { tab, highlight, rares: rareCount(), codex: () => codexView(fresh) });
+  openAlbum(modal, store.album(), groupRegister(record), { tab, highlight, total: store.planetsPlayed(), rares: rareCount(), codex: () => codexView(fresh) });
 const openRegister = (record, highlight) => showAlbum('incidents', { record, highlight });
 const openCodex = (fresh = []) => showAlbum('codex', { fresh });
 $('#btn-records').addEventListener('click', () => showAlbum('planets'));

@@ -77,7 +77,7 @@ export function helpPages() {
       body: [
         h('p', {}, b('Records'), ' keeps everything you have found. Only your own picks count, daily or endless, whether you lived or died.'),
         h('ul', {},
-          h('li', {}, b('Planets: '), 'your last 20 picks, each with its year.'),
+          h('li', {}, b('Planets: '), 'your last 20 picks, each with its year, and a count of every planet you have played.'),
           h('li', {}, b('Incidents: '), 'the Incident Register, every way you have died so far.'),
           h('li', {}, b('Codex: '), 'lore from the planets you pick. Each story unlocks in order, and the Codex hints at where its next entry turns up.')),
         h('p', {}, 'Anything new pops up as a toast. Tap it to see what you found.'),

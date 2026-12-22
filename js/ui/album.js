@@ -36,11 +36,12 @@ function painter() {
  * @param {HTMLDialogElement} modal
  * @param {object[]} entries newest first
  * @param {object} grouped the Incident Register, from groupRegister (js/register.js)
- * @param {{tab?: 'planets'|'incidents'|'codex', highlight?: string, rares?: {found: number, total: number}, codex?: () => Node[]}} [opts]
+ * @param {{total?: number, tab?: 'planets'|'incidents'|'codex', highlight?: string, rares?: {found: number, total: number}, codex?: () => Node[]}} [opts]
+ *   total: every planet ever picked (the grid only shows the last 20);
  *   highlight: a new incident to star and scroll to; rares: the rare-world collection count;
  *   codex: builds the Codex tab's contents (no tab without it)
  */
-export function openAlbum(modal, entries, grouped, { tab = 'planets', highlight = null, rares = null, codex = null } = {}) {
+export function openAlbum(modal, entries, grouped, { tab = 'planets', highlight = null, rares = null, codex = null, total = entries.length } = {}) {
   clear(modal);
   const paint = painter();
   // The header bar sits outside the scroller, so nothing ever shows above or between the tabs.
@@ -96,7 +97,7 @@ export function openAlbum(modal, entries, grouped, { tab = 'planets', highlight 
   const showGrid = () => {
     head(tabs('planets'));
     clear(panel).append(
-      h('h2', {}, `PLANETS · ${entries.length}`),
+      h('h2', {}, `PLANETS PLAYED · ${Math.max(total, entries.length)}`),
       rares ? h('div', { class: 'rare-count' }, `RARE WORLDS · ${rares.found}/${rares.total}`) : null,
       h('p', {}, entries.length ? 'Your last 20 picked planets, survived or died, newest first. Pick one to read its year again.'
         : 'Your last 20 picks, daily or endless, are kept here with their diaries. Go and pick one!'),
