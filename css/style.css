@@ -21,7 +21,9 @@ html, body { margin: 0; min-height: 100%; }
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 /* the body is the screen: the header on top, frozen, and the page scrolling in #scroller under it */
 body { height: 100vh; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
-#scroller { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; }
+/* a gutter always: the solar map sizes to the page's width, so a scrollbar that came and went
+   would resize the map, which brought the scrollbar back, every frame (phones' float: no cost) */
+#scroller { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-gutter: stable; }
 /* desktop: a gutter on both sides keeps the column centred on the screen, as the header is, so
    their edges line up whether or not the page has a scrollbar (phones' scrollbars float over) */
 @media (min-width: 721px) { #scroller { scrollbar-gutter: stable both-edges; } }
