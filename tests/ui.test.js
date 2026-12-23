@@ -815,3 +815,33 @@ test('surveyor: LEARNED toast, register class, crew tab', () => {
     assert(!tab('Crew'), 'no crew tab without one');
   } finally { modal.close(); modal.remove(); }
 });
+
+import { entryMood, MOODS } from '../js/ui/mood.js';
+import { KINDS as MOOD_KINDS } from '../js/content/kinds.js';
+import { CONTENT as MOOD_CONTENT } from '../js/content/index.js';
+const withAbout = (e, id) => Object.defineProperty(e, 'about', { value: id, enumerable: false });
+test('mood: kinds before tags', () => {
+  const heatId = Object.keys(MOOD_KINDS).find(id => MOOD_KINDS[id].includes('volcanic'));
+  assertEq(entryMood(withAbout({ day: 9, text: 'x', tone: 'omen' }, heatId)), 'heat');
+  const coldId = Object.keys(MOOD_KINDS).find(id => MOOD_KINDS[id][0] === 'ice' || MOOD_KINDS[id][0] === 'cold');
+  assertEq(entryMood(withAbout({ day: 9, text: 'x', tone: 'omen' }, coldId)), 'cold');
+});
+test('mood: unknown or missing about gives none', () => {
+  assertEq(entryMood({ day: 3, text: 'x', tone: 'calm' }), null);
+  assertEq(entryMood(withAbout({ day: 3, text: 'x', tone: 'calm' }, 'no-such-thing')), null);
+  assertEq(entryMood(null), null);
+});
+test('mood: the last entry never reacts', () => {
+  const heatId = Object.keys(MOOD_KINDS).find(id => MOOD_KINDS[id].includes('heat'));
+  assertEq(entryMood(withAbout({ day: 200, text: 'x', tone: 'dead' }, heatId)), null);
+  assertEq(entryMood(withAbout({ day: 365, text: 'x', tone: 'alive' }, heatId)), null);
+});
+test('mood: every table kind and tag exists in the content', () => {
+  const kinds = new Set(Object.values(MOOD_KINDS).flat());
+  const tags = new Set();
+  for (const cat of ['worlds', 'skies', 'quirks', 'life', 'twists']) for (const f of MOOD_CONTENT[cat]) for (const t of f.tags || []) tags.add(t);
+  for (const [mood, m] of MOODS) {
+    for (const k of m.kinds) assert(kinds.has(k), `${mood}: no danger has kind ${k}`);
+    for (const t of m.tags) assert(tags.has(t), `${mood}: no fragment has tag ${t}`);
+  }
+});
