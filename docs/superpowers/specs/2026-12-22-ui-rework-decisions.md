@@ -56,3 +56,33 @@ to the builder, or that came up while building.
 2. The poll total is gone (decision 5). Do you miss it?
 3. The diary's planet is small on phones (150px, with the day counter beside it). Bigger, now
    that it reacts?
+
+## Round two (after the user's review)
+
+The user's notes, each fixed:
+
+19. **OPTIONS moved the header's buttons** (desktop and phones). The panel's slot was a flex
+    item in the header bar, so opening it added a gap. It is `display: contents` now: the panel
+    still floats, and nothing in the bar moves.
+20. **Map view has no card row** (phones and desktop): the map's planets are what you tap, and
+    phones need the room. The row is still built, unshown, to keep the selection for the keys.
+    List view keeps it.
+21. **The diary shows only the entry on show.** The stack of earlier entries is gone (Prev
+    reads them). The text box holds every entry of the year invisibly in one grid cell, so it is
+    as tall as the longest entry from the start and Prev / Next never move. *(My call: a box
+    sized to the longest entry, rather than a fixed height that might clip one.)*
+22. **The reveal's cards were too tall.** The poll's slot kept 26px even when empty (lost, or
+    not yet there). It takes no room now, and bar and percentage share one line.
+23. **Phone reveal: a small stamp on the verdict's line** (24px), with the day and why under it
+    at full width.
+24. **The version on phones** is hidden from the header's day line, where a real tag (v0.1.0)
+    would wrap it beside Daily | Endless. Help ▸ About still shows it.
+25. **The brochure's head** (List view on desktop squeezed it into a narrow side column; phones
+    kept it beside Live here). One layout everywhere now: I · NAME with Live here at its right,
+    then a rare world's badge, PIP and the stats line at full width, then the facts.
+26. **The desktop diary** had an empty band over the text box once it held one entry. The day
+    counter sits beside the planet (240px) and the entry is centred against them.
+27. **Desktop List view: the cards two by two on the left, the brochure on the right**, like Map
+    view (the user's ask). The gold card's ▼ is dropped there, as it would point at nothing.
+28. **Phone stats have labels again**: each number over its label in small VT323 (played,
+    survived, streak, best), where they were bare numbers before.

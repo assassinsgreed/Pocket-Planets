@@ -871,7 +871,7 @@ test('help: last page is About with the credits', () => {
   assert(helpPages()[pages.length - 1].body.every(Boolean), 'no empty nodes without credits');
 });
 
-import { trackTicks, earlierEntries } from '../js/ui/diary.js';
+import { trackTicks } from '../js/ui/diary.js';
 test('diary: track ticks only for read entries', () => {
   const log = [{ day: 1 }, { day: 40 }, { day: 120 }, { day: 212 }];
   assertEq(trackTicks(log, 0), []);
@@ -883,11 +883,6 @@ test('diary: track ticks only for read entries', () => {
   assertEq(trackTicks(log, 9).length, 4);
   assertEq(trackTicks([{ day: 1 }], 1), [{ day: 1, pct: 0, at: true }]);
   assertEq(trackTicks([{ day: 365 }], 1)[0].pct, 100);
-});
-test('diary: stack holds earlier entries, newest last', () => {
-  const log = [{ day: 1 }, { day: 40 }, { day: 120 }];
-  assertEq(earlierEntries(log, 0), []);
-  assertEq(earlierEntries(log, 2).map(e => e.day), [1, 40]);
 });
 
 import { outcomePanel, rollUp, decider } from '../js/ui/outcome.js';

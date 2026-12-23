@@ -317,7 +317,7 @@ header.top nav { display: flex; gap: 8px; flex-wrap: wrap; }
   .status { gap: 8px 10px; }
   /* row 1: portrait, NAME · CLASS, the endless line and the trait chips */
   .status-who { flex: 1 0 100%; align-items: flex-start; }
-  /* row 2: the stats as bare numbers (the labels stay for screen readers), the pips at the right */
+  /* row 2: the stats, each number over its label, the pips at the right */
   .stats-block { flex: 1 0 100%; justify-content: space-between; margin-left: 0; gap: 10px; }
   /* row 3: the modifier as a band, like the diary's; a tap opens its text under it */
   .status-mod { order: 3; flex: 1 0 100%; display: flex; align-items: center; min-height: 40px; padding: 6px 10px; text-align: left;
@@ -326,9 +326,9 @@ header.top nav { display: flex; gap: 8px; flex-wrap: wrap; }
   .status-mod::before { content: '\25B6\FE0E'; color: var(--pip); margin-right: 8px; }
   .status-mod[aria-expanded="true"]::before { content: '\25BC\FE0E'; }
   .status-detail { order: 4; }
-  .stats-block .nums { gap: 8px; flex-wrap: nowrap; }
-  .stats-block .num span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .stats-block .num + .num::before { content: '\00B7'; margin-right: 8px; color: var(--dim); font-family: 'PressStart', monospace; font-size: 10px; }
+  .stats-block .nums { gap: 14px; flex-wrap: nowrap; }
+  .stats-block .num { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+  .stats-block .num span { font-size: 16px; line-height: 1; }
   .stats-block .num b { font-size: 10px; }
   .view-bar button { position: relative; }
   .view-bar button::after { content: ''; position: absolute; inset: -6px -2px -16px; }
@@ -472,6 +472,8 @@ body.fx canvas.planet { filter: blur(0.35px) saturate(1.1); }
   header.top nav { flex: none; }
   header.top nav > #btn-help, header.top nav > #btn-records, header.top nav > #btn-options { display: none; }
   header.top nav .mode-toggle button { min-height: 40px; padding: 6px 8px; }
+  /* the version is in Help ▸ About; a real one (v1.2.3) would wrap the day line here */
+  header.top .sub .ver { display: none; }
   .detail { gap: 10px; }
   .detail { grid-template-columns: 1fr; }
   /* the full panel width, so a planet's moons have the room to swing round it */
@@ -498,7 +500,8 @@ body.fx canvas.planet { filter: blur(0.35px) saturate(1.1); }
 /* ── the frame: OPTIONS panel, and the thumb bar on phones ───────────────── */
 /* the header's bar holds the OPTIONS panel, dropped from its right edge (desktop) */
 header.top .bar { position: relative; }
-#options-slot:empty { display: none; }
+/* no box of its own: opening OPTIONS never moves the header's buttons (the panel floats) */
+#options-slot { display: contents; }
 .options-panel { position: absolute; right: 0; top: calc(100% - 8px); z-index: 40; width: 300px; padding: 12px 14px; }
 .options-panel h2 { font-size: 11px; margin: 0 0 8px; }
 .opt-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin: 8px 0; }
@@ -607,11 +610,16 @@ body:not(.fx) .spark { animation: none; opacity: 1; transform: scale(.8); }
 .pcard .cfate .px { width: 12px; height: 12px; }
 .pcard .cfate.alive { color: var(--good); }
 .pcard .cfate.dead { color: var(--bad); }
-.pcard .cpoll { align-self: stretch; display: flex; flex-direction: column; align-items: center; gap: 3px; min-height: 26px; margin: 2px 4px 0; }
-.pcard .cbar { display: block; align-self: stretch; height: 10px; background: var(--lo); border: 2px solid var(--panel-2); }
+/* the poll: bar and share on one line; nothing (no blank band) while it hasn't come or was lost */
+.pcard .cpoll { align-self: stretch; display: flex; align-items: center; gap: 4px; margin: 2px 2px 0; }
+.pcard .cpoll:empty { display: none; }
+.pcard .cbar { display: block; flex: 1; min-width: 0; height: 10px; background: var(--lo); border: 2px solid var(--panel-2); }
 .pcard .cbar-fill { display: block; height: 100%; background: var(--hi); }
 .pcard.mine .cbar-fill { background: var(--gold); }
-.pcard .cpct { font-family: 'PressStart', monospace; font-size: 10px; color: var(--dim); }
+.pcard .cpct { flex: none; font-family: 'PressStart', monospace; font-size: 10px; color: var(--dim); }
+.pcard .cpoll .cpct:only-child { margin: 0 auto; }
+/* on the reveal the name needs no reserved second line: the fate line under it lines the cards up */
+.card-row.reveal .pcard .cname { min-height: 0; flex: 1; }
 .card-poll-lost { margin: 10px 0 0; text-align: center; font-family: 'PressStart', monospace; font-size: 10px; line-height: 1.6; color: var(--bad); }
 .card-poll-lost[hidden] { display: none; }
 @media (min-width: 721px) {
@@ -623,18 +631,26 @@ body:not(.fx) .spark { animation: none; opacity: 1; transform: scale(.8); }
 
 /* ── pick: the card row, the brochure under it, and the map (Map view) ───── */
 .pick-cards { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
-.brochure-card .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; grid-template-columns: none; }
-.brochure-card .head { flex: 1; }
-.brochure-card .live { flex: none; white-space: nowrap; }
+/* I · NAME with Live here at its right; PIP, the stats line (and a rare world's badge) under
+   them at the card's full width, then the facts */
+.brochure-card .top { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; }
+.brochure-card .head { display: contents; }
+.brochure-card .head > * { grid-column: 1 / -1; }
+.brochure-card .head > .label { grid-column: 1; grid-row: 1; }
+.brochure-card .head > .rare-badge { justify-self: start; }
+.brochure-card .live { grid-column: 2; grid-row: 1; white-space: nowrap; margin: 0; }
 .brochure-card .facts { margin-top: 2px; }
 .pick-map { display: grid; grid-template-columns: minmax(0, 1fr) clamp(420px, 40%, 640px); gap: 20px; align-items: start; }
 .pick-map .solar { display: block; }
 .view-bar ~ .pick-list, .view-bar ~ .pick-map { margin-top: 14px; }
 @media (min-width: 721px) {
-  .pick-list .brochure-card { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 8px 28px; align-items: start; }
-  .pick-list .brochure-card .top { grid-column: 2; grid-row: 1; flex-direction: column; }
-  .pick-list .brochure-card .live { align-self: stretch; }
-  .pick-list .brochure-card .facts { grid-column: 1; grid-row: 1; border-top: 0; padding-top: 0; }
+  /* List, like Map: the four cards two by two on the left, the brochure on the right. The gold
+     card is the chosen one; its ▼ would point at nothing here, so it goes. */
+  .pick-list .pick-cards { display: grid; grid-template-columns: minmax(0, 1fr) clamp(420px, 40%, 640px); gap: 20px; align-items: start; }
+  .pick-list .card-row .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pick-list .pcard { padding: 14px 8px; }
+  .pick-list .pcard .cpic { width: min(140px, 100%); }
+  .pick-list .pcard[aria-pressed="true"]::after { content: none; }
 }
 @media (max-width: 720px) {
   .pick-map { grid-template-columns: minmax(0, 1fr); gap: 6px; }
@@ -664,14 +680,14 @@ body:not(.fx) .spark { animation: none; opacity: 1; transform: scale(.8); }
 .daybox .lbl { font-family: 'PressStart', monospace; font-size: 10px; color: var(--dim); }
 .day-big { font-family: 'PressStart', monospace; font-size: 26px; color: var(--gold); text-shadow: 3px 3px 0 #7a3a00; margin: 8px 0; }
 .stage-right { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-/* the entries read so far, oldest fading; the newest at the bottom, over the text box */
-.stack { max-height: 230px; overflow-y: auto; overscroll-behavior: contain; }
-.stack:empty { display: none; }
-.stack li { opacity: 0.8; font-size: 19px; padding: 5px 8px; }
-.stack li:nth-last-child(n+3) { opacity: 0.5; }
-.textbox { position: relative; min-height: 120px; padding: 22px 14px 18px; background: #0c0920; border: 3px solid; border-color: var(--hi) var(--lo) var(--lo) var(--hi); box-shadow: 0 0 0 3px #000; }
+.textbox { position: relative; padding: 22px 14px 16px; background: #0c0920; border: 3px solid; border-color: var(--hi) var(--lo) var(--lo) var(--hi); box-shadow: 0 0 0 3px #000; }
 .textbox .tb-tag { position: absolute; top: -14px; left: 10px; font-family: 'PressStart', monospace; font-size: 10px; color: var(--gold); background: var(--panel-2); border: 3px solid var(--hi); padding: 4px 8px; }
 .textbox .tb-text { font-size: 24px; line-height: 1.15; }
+/* every entry of the year sits invisibly in the same cell as the one on show, so the box is as
+   tall as the longest: it never changes size, and Prev / Next never move */
+.textbox .tb-cell { display: grid; }
+.textbox .tb-cell > * { grid-area: 1 / 1; }
+.textbox .tb-ghost { visibility: hidden; }
 .textbox.alive .tb-text { color: var(--good); }
 .textbox.dead .tb-text { color: var(--bad); }
 .textbox.omen .tb-text { color: #ffe9b0; }
@@ -682,10 +698,10 @@ body.fx .textbox .tb-more { animation: bob 0.6s steps(2) infinite; }
 @keyframes bob { 50% { transform: translateY(3px); } }
 .journey.stage .actions { display: flex; gap: 10px; justify-content: space-between; }
 @media (min-width: 721px) {
-  .stage-body { grid-template-columns: 300px minmax(0, 1fr); gap: 28px; align-items: end; }
-  .stage-left { flex-direction: column; align-items: flex-start; }
-  .stage-planet { width: 280px; }
-  .stack { max-height: 300px; }
+  /* the planet with the day counter beside it, and the one entry centred against them: no
+     empty band over the text box */
+  .stage-body { grid-template-columns: auto minmax(0, 1fr); gap: 32px; align-items: center; }
+  .stage-planet { width: 240px; }
 }
 @media (max-width: 720px) {
   .journey.stage .actions { position: static; margin: 0; padding: 0; border: 0; background: none; }
@@ -770,6 +786,12 @@ body.fx .stat-box.up { animation: flash 0.5s steps(2) 2; }
 @media (max-width: 720px) {
   .outcome .o-line { display: none; } /* the ending under the cards tells it */
   .outcome .big { font-size: 18px; }
+  /* a small stamp on the verdict's line; the day and the why under it take the full width */
+  .outcome .o-head { gap: 0 10px; }
+  .outcome .o-words { display: contents; }
+  .outcome .o-stamp { width: 24px; height: 24px; grid-column: 1; grid-row: 1; }
+  .outcome .o-head > :not(.o-stamp):not(.o-words), .outcome .o-words > * { grid-column: 1 / -1; }
+  .outcome .o-words > .big { grid-column: 2; grid-row: 1; }
   .reveal { gap: 18px; }
   .reveal-detail { padding: 10px 12px; }
 }

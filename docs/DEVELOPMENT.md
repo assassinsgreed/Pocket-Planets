@@ -70,7 +70,8 @@ hints), `js/sharecard.js` (the share PNG), `js/audio.js` (sound).
   **OPTIONS** (`optionsPanel` in `js/ui/shell.js`) drops from the header on desktop and rises
   from the thumb bar on phones: CRT FUZZ (FX) ON | OFF, SOUND ON | OFF (it reads "Needs FX on"
   while FX is off), and Install app while the browser offers it (`beforeinstallprompt`; never
-  once installed; `?debugInstall=1` shows it anyway). A press outside it or Esc closes it.
+  once installed; `?debugInstall=1` shows it anyway). A press outside it or Esc closes it. Its slot (`#options-slot`) is `display: contents`, so
+  opening it never moves the header's buttons.
   **Records** opens the Records dialog on its Planets tab. The **status strip** (`#stats`,
   built by `statusStrip` in `js/ui/status.js`) hangs under the header on the pick screen only:
   who is going down (portrait, NAME · CLASS, the endless line, trait chips; on phones the chips
@@ -83,28 +84,32 @@ hints), `js/sharecard.js` (the share PNG), `js/audio.js` (sound).
   setting `endlessBest`, raised at each pick) and its last 14 rounds (`results` in the saved run,
   `pp.endless`; runs saved before it resume without them). While a diary is read the stats leave
   that pick out, so they don't give it away. The 14 cells fold into two rows of seven. Under 720px
-  the numbers lose their labels (kept for screen readers) and run `0 · 0% · 0 · 0`. The diary
+  each number sits over its label, small. The diary
   stage (under its head) and the outcome panel (under why) show the modifier's full strip.
 - **Pick** has two views, Map (the default) and List, toggled by two small tabs hanging off the
-  status strip's bottom edge and remembered in the `pickView` setting. Both show the **card row**
-  (`cardRow` in `js/ui/cards.js`): four bevelled cards, each its numeral, the planet and its
-  name (no temperature), the chosen one gold with a ▼ under it. Under the row the chosen
+  status strip's bottom edge and remembered in the `pickView` setting. Both show the chosen
   planet's **brochure card**: `I · NAME`, PIP's stars and comment, the stats line, a gold Live
-  here button, then the facts. Planet I is chosen when the screen opens. On desktop Map view
-  puts the map on the left and the cards and brochure on the right; on phones the map sits above
-  the cards. List view is the cards and brochure alone.
+  here button, then the facts. Planet I is chosen when the screen opens. **List** puts the
+  **card row** (`cardRow` in `js/ui/cards.js`) over the brochure: four bevelled cards, each its
+  numeral, the planet and its name (no temperature), the chosen one gold with a ▼ under it. On desktop
+  List puts the cards two by two on the left and the brochure on the right, like Map (no ▼ there).
+  **Map** has no card row (the map's planets are what you tap, and phones need the room): on
+  desktop the map is on the left and the brochure on the right; on phones the map sits above it.
+  The row is still built in Map view, unshown, to hold the selection for the keys.
   - **Map** (`js/ui/solar.js`): the four planets circle a sun, hottest nearest. It has no
-    panel of its own: a click or tap on a planet chooses it in the card row, and choosing a
-    card rings it on the map. Each planet's label is its numeral only (what keys `1`–`4` go
+    panel of its own: a click or tap on a planet chooses it (its brochure shows), and the chosen
+    planet is ringed on the map. Each planet's label is its numeral only (what keys `1`–`4` go
     by). The geometry is
 - **Turning planets:** a planet in a card or the diary (`planetCanvas` in `app.js`, so not
   the map's or the reveal's cards) can be dragged round: `mountPlanet(..., { turnable: true })` in
   `js/render/views.js`. Both renderers take the `{ yaw, pitch }` turn and keep the light
   where it is. A drag never counts as a click (so it doesn't read the diary on).
 - **Diary** is a stage: the head (I · NAME, YOUR YEAR, the read-on hint, Skip ▶▶), the
-  modifier, the **year track**, then the planet beside a big DAY counter, and on the right the
-  entries read so far (a short scroll box, oldest dimmest) over a **text box** holding the entry
-  on show (DAY d · ENTRY n tag, typed out, a ▼ when it's done), with ◀ Prev and Next ▶ under it.
+  modifier, the **year track**, then the planet beside a big DAY counter, and on the right a
+  **text box** holding only the entry on show (DAY d · ENTRY n tag, typed out, a ▼ when it's
+  done), with ◀ Prev and Next ▶ under it; Prev is how you read earlier entries. Every entry of
+  the year sits invisibly in the box's one grid cell (`.tb-ghost`), so the box is as tall as the
+  longest entry from the start and Prev / Next never move as you read.
   The track (`trackTicks` in `js/ui/diary.js`) draws a tick for each entry read so far and a ▼
   over the day on show, never one for an entry still to come, so it can't give away a short year.
   The label has no total for the same reason. Space/Enter anywhere, or a tap on the stage, reads
@@ -125,9 +130,11 @@ hints), `js/sharecard.js` (the share PNG), `js/audio.js` (sound).
   played, survived %, streak, best; endless: played, survived, survival %, best run) and the 14
   pips. The boxes roll up from the numbers before this pick (`rollUp`), and a box whose number
   went up (streak and best in daily, best run in endless) flashes gold. On desktop the stamp and
-  text sit left, the actions and boxes right. Then the **card row** again, now with each planet's
-  name, LIVED or DIED, and the crew poll as a bar and percentage on each card (daily only; your
-  pick's bar gold). `pollShares` in `js/ui/poll.js` turns the counts into shares, counting you
+  text sit left, the actions and boxes right. On phones the stamp is small, on the verdict's line,
+  and the day and why under it take the panel's full width. Then the **card row** again, now with each planet's
+  name, LIVED or DIED, and the crew poll as a bar and percentage on one line under it (daily
+  only; your pick's bar gold). The poll's slot takes no room while it is empty (lost, or not
+  there), so the cards stay short. `pollShares` in `js/ui/poll.js` turns the counts into shares, counting you
   in when no counts have come back yet. While it loads each card shows …; if it fails, the row
   says "Connection to Brightwell Interstellar lost." The day's total is not shown. Choosing a
   card shows that planet below. **On phones** only its ending: the last entry, then the
@@ -145,7 +152,8 @@ hints), `js/sharecard.js` (the share PNG), `js/audio.js` (sound).
   (only the page text scrolls), so Prev, the dots and Next stay in one place as you click through.
 - **The version** rides on the day line under the title (DAY #3 · v0.1.0), dimmed, never in the
   title itself, so a long release tag can't widen the title's row and push the nav onto
-  another row.
+  another row. Phones hide it there (it would wrap the day line beside Daily | Endless); Help ▸
+  About still shows it.
 - On desktop `#scroller` reserves a scrollbar gutter on both sides, so the column stays centred
   on the screen like the header and their edges line up.
 - **Facts** are coloured by `lines[i].danger` like the diary's tones; `clue`

@@ -28,7 +28,7 @@ import { shareCardBlob } from '../sharecard.js';
 import { mountSolarMap } from './solar.js';
 import { pollShares } from './poll.js';
 import { cardRow } from './cards.js';
-import { trackTicks, earlierEntries } from './diary.js';
+import { trackTicks } from './diary.js';
 import { entryMood } from './mood.js';
 import { optionsPanel, iconSvg, PLANET_RING, LEDGER, QUESTION, SLIDERS } from './shell.js';
 import { sendPick, fetchPoll } from '../poll.js';
@@ -261,8 +261,8 @@ function brochureBody(p, i) {
   ];
 }
 
-// Both views: the four cards in a row, and the chosen planet's brochure under them; Map view
-// puts the solar map above them (beside them, on wide screens).
+// List view: the four cards in a row, and the chosen planet's brochure under them. Map view:
+// the solar map, and the brochure under it (beside it, on wide screens).
 function renderPickCards(view) {
   const planets = current.planets;
   const brochure = h('section', { class: 'planet-card brochure-card panel', 'aria-live': 'polite' });
@@ -278,7 +278,9 @@ function renderPickCards(view) {
     canvas: (p, i) => planetCanvas(p, `Planet ${ROMAN[i]}: ${p.name}`, { turnable: false }),
     onSelect: i => { play('select'); show(i); },
   });
-  const side = h('div', { class: 'pick-cards' }, row.el, brochure);
+  // Map view leaves the card row out: the map's planets are what you tap (the row still keeps
+  // the selection for the keys).
+  const side = h('div', { class: 'pick-cards' }, view === 'map' ? null : row.el, brochure);
   if (view === 'map') {
     const box = h('div', { class: 'solar-box' });
     screen.append(h('div', { class: 'pick-map' }, box, side));
@@ -325,8 +327,8 @@ function renderJourney(newLore, newIncident = null, newRare = null, bestBefore =
   const i = current.picked;
   const p = current.planets[i];
   const { log } = p.fate;
-  // The stage: the planet beside a day counter, the year track, the entries read so far stacked
-  // up, and the entry being read in a text box. The planet reacts to that entry (js/ui/mood.js).
+  // The stage: the planet beside a day counter, the year track, and only the entry being read,
+  // in a text box (Prev goes back to earlier ones). The planet reacts to it (js/ui/mood.js).
   const back = h('button', { type: 'button', class: 'back' }, '\u25C0\uFE0E Prev');
   const next = h('button', { type: 'button', class: 'gold next' }, 'Next \u25B6\uFE0E'); // ▶ is in the pixel font (▸ isn't); FE0E stops iOS drawing it as an emoji
   const skip = h('button', { type: 'button', class: 'skip', 'aria-label': 'Skip to the end' }, 'Skip \u25B6\u25B6\uFE0E');
@@ -334,11 +336,12 @@ function renderJourney(newLore, newIncident = null, newRare = null, bestBefore =
   const hint = h('div', { class: 'sub hint', 'aria-hidden': 'true' }, matchMedia('(pointer: coarse)').matches ? 'TAP TO READ ON' : 'CLICK OR PRESS SPACE TO READ ON');
   const dayNum = h('div', { class: 'day-big' });
   const track = h('div', { class: 'year-track', 'aria-hidden': 'true' }, h('span', { class: 'yt-end' }, 'DAY 365'));
-  const stack = h('ol', { class: 'log stack' });
   const tag = h('span', { class: 'tb-tag' });
   const textEl = h('div', { class: 'tb-text' });
   const more = h('span', { class: 'tb-more', 'aria-hidden': 'true' }, '\u25BC\uFE0E');
-  const textbox = h('div', { class: 'textbox', 'aria-live': 'polite' }, tag, textEl, more);
+  // the year's entries, unseen, size the box to its longest entry: it never grows as you read
+  const ghosts = log.map(e => h('div', { class: 'tb-text tb-ghost', 'aria-hidden': 'true' }, e.text));
+  const textbox = h('div', { class: 'textbox', 'aria-live': 'polite' }, tag, h('div', { class: 'tb-cell' }, ...ghosts, textEl), more);
   const planetBox = h('div', { class: 'stage-planet' }, canvas, h('div', { class: 'stage-sparks', 'aria-hidden': 'true' }));
   const panel = h('div', { class: 'journey stage panel' },
     h('div', { class: 'stage-head' },
@@ -348,7 +351,7 @@ function renderJourney(newLore, newIncident = null, newRare = null, bestBefore =
     h('div', { class: 'stage-body' },
       h('div', { class: 'stage-left' }, planetBox,
         h('div', { class: 'daybox', 'aria-hidden': 'true' }, h('div', { class: 'lbl' }, 'DAY'), dayNum, h('div', { class: 'lbl' }, 'OF 365'))),
-      h('div', { class: 'stage-right' }, stack, textbox, h('div', { class: 'actions' }, back, next))));
+      h('div', { class: 'stage-right' }, textbox, h('div', { class: 'actions' }, back, next))));
   screen.append(panel);
   const pane = textbox;
 
@@ -381,8 +384,6 @@ function renderJourney(newLore, newIncident = null, newRare = null, bestBefore =
     }
     // ▼ over the day on show (going back, an earlier one)
     const here = h('i', { class: 'tick here' }); here.style.left = `${trackTicks([e], 1)[0].pct}%`; track.append(here);
-    clear(stack).append(...earlierEntries(log, n).map(x => logItem(x)));
-    stack.scrollTop = stack.scrollHeight;
     // the planet reacts to this entry, and turns a little further through the year
     panel.dataset.mood = entryMood(e) || '';
     panel.classList.remove('react'); void panel.offsetWidth; panel.classList.add('react');
