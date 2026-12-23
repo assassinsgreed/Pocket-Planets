@@ -792,3 +792,16 @@ test('rares: none on dates before rareFrom, daily or endless', () => {
   assert(!generateDay(`endless:${d}:3`, before).some(p => p.rare), 'endless before launch');
   assert(generateDay(CONTENT.rareFrom, before).some(p => p.rare), 'launch day can have one');
 });
+
+test('fate log: entries carry a hidden about, the id of the fragment they came from', () => {
+  let told = 0, tagged = 0;
+  for (const day of days.slice(0, 400)) for (const p of day) for (const e of p.fate.log) {
+    assert(!Object.keys(e).includes('about'), 'about is enumerable');
+    assert(!('about' in JSON.parse(JSON.stringify(e))), 'about reaches JSON');
+    if (e.about !== undefined) assert(fragById.has(e.about), `about ${e.about} is no fragment`);
+    if (e.generic || e.tone === 'alive' || e.tone === 'dead') continue;
+    told++;
+    if (e.about) tagged++;
+  }
+  assert(tagged / told >= 0.6, `only ${tagged}/${told} entries say what they are about`);
+});

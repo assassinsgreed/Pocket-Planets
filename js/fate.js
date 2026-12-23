@@ -400,11 +400,17 @@ const MAX_ENTRIES = 9;
 
 // tidy: from rewriteFrom on (js/generator.js), a lived year tells one other danger at most too,
 // and a twist with `at` is told on that day (or not at all, if the year ends first).
+// What a diary entry is about: the id of the fragment its line came from, for the UI (the
+// diary's planet reacts to it, js/ui/mood.js). Not enumerable, so JSON (the pinned legacy
+// hashes, album snapshots) never sees it, and nothing in the fate reads it.
+const tagAbout = (e, id) => { if (id) Object.defineProperty(e, 'about', { value: id, enumerable: false, configurable: true, writable: true }); return e; };
+
 function buildLog(fragments, tags, outcome, rng, ctx, twistId, hiddenIds, legacy = false, tidy = false) {
   const fill = (text, f) => fillTemplate(text, rng, ctx, f || {});
   const end = outcome.day;
   const used = new Set([1, end]);
   const entries = [{ day: 1, text: fill(pickArrival(tags, fragments.slice(0, 2).flatMap(f => f.tags || []), rng.fork('arrival'), legacy)), tone: 'calm' }];
+  if (fragments[0]) tagAbout(entries[0], fragments[0].id);
   // The latest day anything but the end may use. On a fatal year it drops to the day
   // before the killer's first warning, so the diary runs calm, then dangerous, then dead,
   // and the killer's warnings run unbroken to the end.
@@ -422,10 +428,12 @@ function buildLog(fragments, tags, outcome, rng, ctx, twistId, hiddenIds, legacy
   // No line is ever written twice, and nothing earlier repeats the last entry.
   const norm = t => t.trim().toLowerCase();
   const seen = new Set([norm(entries[0].text), norm(outcome.endText)]);
-  const add = (day, text, tone) => {
+  // Quiet lines carry their fragment's id by their text (they are drawn as plain strings).
+  const quietAbout = new Map();
+  const add = (day, text, tone, about = quietAbout.get(text)) => {
     if (day == null) return null;
     if (seen.has(norm(text))) { used.delete(day); return null; }
-    seen.add(norm(text)); entries.push({ day, text, tone }); return day;
+    seen.add(norm(text)); entries.push(tagAbout({ day, text, tone }, about)); return day;
   };
 
   // Warning signs for whatever ends the year, spread through the days before it. When
@@ -444,18 +452,18 @@ function buildLog(fragments, tags, outcome, rng, ctx, twistId, hiddenIds, legacy
     cause.omens.forEach((o, i) => {
       const want = Math.round(lo + ((top - lo) * (i + 1)) / (k + 1)) + rng.int(-2, 2);
       const day = claim(want, prev + 1, end - 1);
-      if (day != null && add(day, fill(o, cause), 'omen') != null) { prev = day; omenDays.push(day); }
+      if (day != null && add(day, fill(o, cause), 'omen', cause.id) != null) { prev = day; omenDays.push(day); }
     });
   }
   // What made the killer worse: said between its first warning and its last.
   const worse = !outcome.survived && cause ? aggravation(cause, fragments) : null;
   if (worse && omenDays.length) {
     const last = omenDays[omenDays.length - 1], first = omenDays.length > 1 ? omenDays[0] : Math.max(2, Math.floor(last / 2));
-    add(claim(Math.round((first + last) / 2), first + 1 - (omenDays.length > 1 ? 0 : 1), last - 1), fill(worse.line, cause), 'worse');
+    add(claim(Math.round((first + last) / 2), first + 1 - (omenDays.length > 1 ? 0 : 1), last - 1), fill(worse.line, cause), 'worse', cause.id);
   }
   if (resolves && omenDays.length) {
     const last = omenDays[omenDays.length - 1];
-    if (add(claim(last + rng.int(3, 12), last + 1, end - 1), fill(cause.escape, cause), 'close') != null) entries[entries.length - 1].src = cause.id;
+    if (add(claim(last + rng.int(3, 12), last + 1, end - 1), fill(cause.escape, cause), 'close', cause.id) != null) entries[entries.length - 1].src = cause.id;
   }
   if (!outcome.survived && omenDays.length) limit = omenDays[0] - 1;
   // The twist's line always makes the diary, so the budget keeps a slot for it. A twist
@@ -471,7 +479,7 @@ function buildLog(fragments, tags, outcome, rng, ctx, twistId, hiddenIds, legacy
   const meet = (f, hi) => {
     if (met.has(f.id) || !f.meet) return true;
     const day = claim(rng.int(3, Math.max(3, Math.min(40, hi))), 2, hi);
-    if (add(day, fill(f.meet, f), 'bond') == null) return false;
+    if (add(day, fill(f.meet, f), 'bond', f.id) == null) return false;
     met.add(f.id); return true;
   };
 
@@ -486,7 +494,7 @@ function buildLog(fragments, tags, outcome, rng, ctx, twistId, hiddenIds, legacy
     const gap = Math.min(20, Math.max(3, Math.floor((hi - 2) / 3)));
     if (hi >= 8 && meet(bonded, hi - gap)) {
       const from = [...entries].reverse().find(e => e.tone === 'bond').day;
-      turnDay = add(claim(rng.int(from + gap, Math.max(from + gap, hi)), from + gap, hi), fill(bonded.bonded.turn, bonded), 'bond');
+      turnDay = add(claim(rng.int(from + gap, Math.max(from + gap, hi)), from + gap, hi), fill(bonded.bonded.turn, bonded), 'bond', bonded.id);
     }
   }
 
@@ -497,7 +505,7 @@ function buildLog(fragments, tags, outcome, rng, ctx, twistId, hiddenIds, legacy
     const day = claim(last + rng.int(2, 10), last + 1, end - 1);
     if (day != null) {
       if (room(2)) meet(endAlly, firstOmen - 7);
-      if (add(day, fill(endAlly.rescue, endAlly), 'rescue') != null) rescued.add(endAlly.id);
+      if (add(day, fill(endAlly.rescue, endAlly), 'rescue', endAlly.id) != null) rescued.add(endAlly.id);
     }
   }
 
@@ -545,20 +553,20 @@ function buildLog(fragments, tags, outcome, rng, ctx, twistId, hiddenIds, legacy
     // At least a few days pass between a warning and how it turned out.
     const endDay = claim(omenDay + rng.int(scar ? 5 : 3, scar ? 40 : 30), omenDay + 3, last);
     if (endDay == null) { used.delete(omenDay); continue; }
-    if (add(omenDay, fill(f.omens[0], f), 'omen') == null) { used.delete(endDay); continue; }
+    if (add(omenDay, fill(f.omens[0], f), 'omen', f.id) == null) { used.delete(endDay); continue; }
     if (by) {
       // You meet the ally a week or more before it is needed, when there is room.
       if (room(2)) meet(by, omenDay - 7);
-      if (add(endDay, fill(by.rescue, by), 'rescue') != null) rescued.add(by.id);
-    } else if (scar) scarred = add(endDay, fill(f.aftermath, f), 'scar') != null;
-    else if (add(endDay, fill(f.escape, f), 'close') != null) entries[entries.length - 1].src = f.id;
+      if (add(endDay, fill(by.rescue, by), 'rescue', by.id) != null) rescued.add(by.id);
+    } else if (scar) scarred = add(endDay, fill(f.aftermath, f), 'scar', f.id) != null;
+    else if (add(endDay, fill(f.escape, f), 'close', f.id) != null) entries[entries.length - 1].src = f.id;
   }
   // An old injury catches up with you: the killer's `hurt` line, between its warnings.
   if (!legacy && scarred && cause && cause.hurt && omenDays.length > 1 && !outcome.survived) {
     const keep = limit;
     limit = end - 1;
     const first = omenDays[0], last = omenDays[omenDays.length - 1];
-    add(claim(Math.round((first + last) / 2) + 2, first + 1, last - 1), fill(cause.hurt, cause), 'worse');
+    add(claim(Math.round((first + last) / 2) + 2, first + 1, last - 1), fill(cause.hurt, cause), 'worse', cause.id);
     limit = keep;
   }
 
@@ -597,7 +605,7 @@ function buildLog(fragments, tags, outcome, rng, ctx, twistId, hiddenIds, legacy
       const day = claim(want, prev + 1, end - 1);
       if (day == null) break;
       prev = day;
-      add(day, fill(beats[i], story), 'story');
+      add(day, fill(beats[i], story), 'story', story.id);
     }
   }
 
@@ -605,9 +613,9 @@ function buildLog(fragments, tags, outcome, rng, ctx, twistId, hiddenIds, legacy
   const twist = twistFrag && twistFrag !== story ? twistFrag : null;
   // A `late` twist (a reveal about the year so far) waits until the diary has a past.
   const lateDay = twist && twist.late && !legacy ? claim(rng.int(Math.round(end * 0.55), end - 1), Math.round(end * 0.5), end - 1) : null;
-  if (tidy && twist && twist.at) { if (end > twist.at) add(claim(twist.at, twist.at, end - 1), fill(twist.log, twist), 'twist'); }
-  else if (lateDay != null) add(lateDay, fill(twist.log, twist), 'twist');
-  else if (twist) add(claim(rng.int(2, Math.max(2, Math.round(end * 0.6))), 2, end - 1), fill(twist.log, twist), 'twist');
+  if (tidy && twist && twist.at) { if (end > twist.at) add(claim(twist.at, twist.at, end - 1), fill(twist.log, twist), 'twist', twist.id); }
+  else if (lateDay != null) add(lateDay, fill(twist.log, twist), 'twist', twist.id);
+  else if (twist) add(claim(rng.int(2, Math.max(2, Math.round(end * 0.6))), 2, end - 1), fill(twist.log, twist), 'twist', twist.id);
   // The diary gets going in the first weeks: if nothing has happened by day 21, the next
   // discovery or quiet day lands in the first fortnight.
   const early = () => !entries.some(e => e.day >= 2 && e.day <= 21);
@@ -625,11 +633,11 @@ function buildLog(fragments, tags, outcome, rng, ctx, twistId, hiddenIds, legacy
   const quietDay = () => early() ? claim(rng.int(2, 14), 2, 21) ?? claim(rng.int(2, limit), 2, end - 1)
     : !legacy ? gapDay() ?? claim(rng.int(2, limit), 2, end - 1) : claim(rng.int(2, limit), 2, end - 1);
   for (const f of found) {
-    const day = add(quietDay(), fill(f.log, f), 'found');
+    const day = add(quietDay(), fill(f.log, f), 'found', f.id);
     if (day != null) entries[entries.length - 1].id = f.id;
   }
   const calm = rng.shuffle(fragments.filter(f => f.log && f !== cause && f !== twist && f !== story && !found.includes(f)
-    && !rescued.has(f.id) && !(f.bonded && f.bonded.way === 'foe'))).map(f => fill(f.log, f));
+    && !rescued.has(f.id) && !(f.bonded && f.bonded.way === 'foe'))).map(f => { const t = fill(f.log, f); if (!quietAbout.has(t)) quietAbout.set(t, f.id); return t; });
   while (entries.length + 1 < target && room(1) && calm.length) {
     const day = quietDay();
     if (day == null) break;
@@ -660,7 +668,7 @@ function buildLog(fragments, tags, outcome, rng, ctx, twistId, hiddenIds, legacy
     }
   }
 
-  const last = { day: end, text: cap(outcome.endText), tone: outcome.survived ? 'alive' : 'dead' };
+  const last = tagAbout({ day: end, text: cap(outcome.endText), tone: outcome.survived ? 'alive' : 'dead' }, endsStory ? story.id : (cause && cause.id) || null);
   if (endsStory) {
     last.text = fill(story.story[story.story.length - 1], story);
     outcome.line = `Day ${end}: ${uncap(last.text)}`;
@@ -741,7 +749,7 @@ function traitLines(outcome, surveyor, rng, ctx, fragments) {
     const spare = room ? null : generics()[0] || [...log].reverse().find(e => e.tone === 'calm' && e.day > 1 && e.day !== day);
     if (day != null && (room || spare)) {
       if (spare) log.splice(log.indexOf(spare), 1);
-      log.push({ day, text, tone: kind === 'got' ? 'worse' : 'close' });
+      log.push(tagAbout({ day, text, tone: kind === 'got' ? 'worse' : 'close' }, about));
       log.sort((a, b) => a.day - b.day);
     }
   }
