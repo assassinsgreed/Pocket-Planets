@@ -476,6 +476,25 @@ test('album: rare tiles are gold and the heading counts rare worlds', () => {
     assert(!modal.querySelector('[data-key="b"]').classList.contains('rare'));
   } finally { modal.close(); modal.remove(); }
 });
+test('solar map: the panel fits again when the status strip above it changes height', async () => {
+  const wrap = document.createElement('div');
+  const strip = document.createElement('section'); strip.id = 'stats';
+  const main = document.createElement('main');
+  const box = document.createElement('div'); box.style.width = '160px';
+  main.append(box); wrap.append(strip, main); document.body.prepend(wrap);
+  const planets = [10, 60, -30, 20].map((tempC, i) => ({ name: `P${i}`, stats: { tempC } }));
+  const map = mountSolarMap(box, planets, { details: () => document.createElement('div'), mount: () => () => {}, seed: 'x' });
+  const frames = () => new Promise(r => setTimeout(r, 50));
+  try {
+    const panel = box.querySelector('.solar-panel');
+    await frames();
+    const before = parseFloat(panel.style.maxHeight);
+    assert(before >= 345, `room to shrink (${before})`);
+    const grow = document.createElement('div'); grow.style.height = '20px'; strip.append(grow);
+    strip.dispatchEvent(new Event('statuschange', { bubbles: true }));
+    assertEq(parseFloat(panel.style.maxHeight), before - 20);
+  } finally { map.destroy(); wrap.remove(); }
+});
 test('solar map: a rare world sparkles and says so', () => {
   const box = document.createElement('div');
   box.style.width = '600px';
@@ -729,6 +748,19 @@ test('status: trait and modifier share one detail row', () => {
   assertEq(mod.getAttribute('aria-expanded'), 'false');
   s.unmount();
 });
+test('status: opening or closing a detail tells the page the strip changed', () => {
+  const s = statusStrip({ who: { v: sv }, modifier: solarMax, stats: stBlock() });
+  document.body.append(s.el);
+  let n = 0;
+  const count = () => { n++; };
+  document.addEventListener('statuschange', count);
+  try {
+    s.el.querySelector('.trait-chip').click();
+    s.el.querySelector('.status-mod').click();
+    s.el.querySelector('.status-mod').click();
+    assertEq(n, 3);
+  } finally { document.removeEventListener('statuschange', count); s.unmount(); s.el.remove(); }
+});
 test('status: no surveyor, no modifier', () => {
   const bare = statusStrip({ stats: stBlock() });
   assert(!bare.el.querySelector('.status-who') && !bare.el.querySelector('.status-mod'));
@@ -740,30 +772,6 @@ test('status: hidden traits stay hidden', () => {
   const s = statusStrip({ who: { v: sv }, modifier: solarMax, stats: stBlock() });
   s.el.querySelectorAll('.trait-chip').forEach(c => c.click());
   assert(!s.el.textContent.includes('Lab Rat') && !s.el.textContent.includes('Hates weather'));
-  s.unmount();
-});
-test('status: the fold opens and closes, and says so', () => {
-  let saw = null;
-  const s = statusStrip({ who: { v: sv }, stats: stBlock(), onFold: o => { saw = o; } });
-  const tog = s.el.querySelector('.brief-toggle');
-  assert(!s.el.classList.contains('open'));
-  tog.click();
-  assert(s.el.classList.contains('open') && saw === true);
-  assertEq(tog.getAttribute('aria-expanded'), 'true');
-  s.unmount();
-  assert(statusStrip({ who: { v: sv }, stats: stBlock(), open: true }).el.classList.contains('open'));
-});
-test('status: folding shuts an open trait, but not the modifier (its tag stays in view)', () => {
-  const s = statusStrip({ who: { v: sv }, modifier: solarMax, stats: stBlock(), open: true });
-  const tog = s.el.querySelector('.brief-toggle'), chip = s.el.querySelector('.trait-chip'), mod = s.el.querySelector('.status-mod'), detail = s.el.querySelector('.status-detail');
-  chip.click();
-  tog.click();
-  assert(detail.hidden, 'trait text gone with its chips');
-  assertEq(chip.getAttribute('aria-expanded'), 'false');
-  tog.click();
-  mod.click();
-  tog.click();
-  assert(!detail.hidden && detail.textContent === 'Flares double.');
   s.unmount();
 });
 test('status: stats block', () => {

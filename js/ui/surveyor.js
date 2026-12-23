@@ -24,9 +24,9 @@ export function traitChips(traits, { blurb: shared = null } = {}) {
       onclick: () => {
         const open = blurb.dataset.open === key ? null : key;
         if (open) blurb.dataset.open = open; else delete blurb.dataset.open;
-        blurb.dispatchEvent(new Event('detailchange'));
         blurb.hidden = open == null;
         if (open != null) blurb.textContent = hidden ? UNKNOWN : t.blurb;
+        blurb.dispatchEvent(new Event('detailchange'));
       } },
     hidden ? '???' : t.name,
     !hidden && SIGN[t.sign] ? h('span', { class: 'sign', 'aria-label': t.sign === 'good' ? ' (helps)' : ' (hurts)' }, ` ${SIGN[t.sign]}`) : null);

@@ -107,7 +107,7 @@ header.top nav { display: flex; gap: 8px; flex-wrap: wrap; }
 .mode-toggle button + button { margin-left: -3px; }
 .mode-toggle button[aria-pressed="true"] { background: #4a3300; color: var(--gold); border-color: #ffdf80 #2a1a00 #2a1a00 #ffdf80; cursor: default; }
 /* the round's modifier: the title as a tag, the text under it. In the game it always sits inside
-   the screen's top card (briefing, diary, result card), full width and left aligned */
+   the screen's top card (diary, result card), full width and left aligned */
 .modifier { max-width: 760px; margin: 0 auto 14px; padding: 5px 10px; text-align: center; background: #2a0d2a; border-left: 3px solid #ff8ad8; color: #f3c9e6; line-height: 1.25; }
 .modifier .mt { display: block; margin-bottom: 4px; font-family: 'PressStart', monospace; font-size: 9px; color: #ff8ad8; text-transform: uppercase; }
 .modifier .mx { display: block; }
@@ -355,7 +355,6 @@ header.top nav { display: flex; gap: 8px; flex-wrap: wrap; }
 .stats-block .strip i { width: 10px; height: 10px; border-width: 2px; }
 .status-detail { flex: 1 0 100%; margin: 0; padding: 4px 0 2px; border-top: 2px solid #2a2450; font-size: 19px; line-height: 1.2; color: var(--pip); }
 .status-detail[hidden] { display: none; }
-.brief-toggle { display: none; }
 /* Map | List: two small tabs hanging off the status strip's bottom edge, at the right, as they
    hung off the old briefing card; they take no height of their own */
 #screen { position: relative; }
@@ -368,14 +367,8 @@ header.top nav { display: flex; gap: 8px; flex-wrap: wrap; }
     padding: 8px max(10px, env(safe-area-inset-right)) 8px max(10px, env(safe-area-inset-left));
     border-left: 0; border-right: 0; box-shadow: 0 3px 0 #000; }
   .status { gap: 8px 10px; }
-  /* row 1: portrait, NAME · CLASS, the endless line, and a Records-style ▶ TRAITS that folds the chips */
+  /* row 1: portrait, NAME · CLASS, the endless line and the trait chips */
   .status-who { flex: 1 0 100%; align-items: flex-start; }
-  .brief-toggle { display: flex; align-items: center; position: relative; min-height: 0; min-width: 0; margin: 2px 0 0; padding: 4px 0;
-    background: none; border: 0; box-shadow: none; color: var(--dim); font-size: 10px; text-align: left; }
-  .brief-toggle::before { content: '\25B6\FE0E'; color: var(--pip); margin-right: 8px; }
-  .brief-toggle::after { content: ''; position: absolute; inset: -10px -60px -10px -4px; }
-  .status.open .brief-toggle::before { content: '\25BC\FE0E'; }
-  .status:not(.open) .status-who .traits { display: none; }
   /* row 2: the stats as bare numbers (the labels stay for screen readers), the pips at the right */
   .stats-block { flex: 1 0 100%; justify-content: space-between; margin-left: 0; gap: 10px; }
   /* row 3: the modifier as a band, like the diary's; a tap opens its text under it */

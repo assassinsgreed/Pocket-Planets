@@ -605,7 +605,7 @@ function renderStats({ hideCurrent = false, bestBefore = endlessBest(store) } = 
     stats = statsBlock({ label: 'Your stats', nums: [[st.played, 'played'], [`${st.rate}%`, 'survived'], [st.streak, 'streak'], [st.best, 'best']],
       pips: st.strip, pipsLabel: 'Last 14 days', none: 'not played' });
   }
-  const s = statusStrip({ ...(pickStatus || {}), stats, open: store.getSetting('briefOpen', false) === true, onFold: o => store.setSetting('briefOpen', o) });
+  const s = statusStrip({ ...(pickStatus || {}), stats });
   unmounts.push(s.unmount);
   statsEl.append(s.el);
 }

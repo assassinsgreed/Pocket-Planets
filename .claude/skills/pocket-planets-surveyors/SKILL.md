@@ -116,8 +116,8 @@ fixed for good.
 ## Screens
 
 - Pick screen: the status strip under the header (`js/ui/status.js`) holds the surveyor, the
-  modifier tag and the stats; trait and modifier taps share one detail row. On a phone it folds
-  (portrait, NAME · CLASS, chevron; then modifier tag and stats) and remembers `briefOpen`.
+  modifier tag and the stats; trait and modifier taps share one detail row. On a phone it runs
+  full width: the surveyor with their chips, then the stats, then the modifier as a band.
 - Trait chips show + / − and the blurb on tap; endless shows `???` for traits not yet learned.
 - Reveal and Records: the Surveyor block; the why line names the danger by kind ("Green Thumb saw
   you through the spores.") and never says "trait".

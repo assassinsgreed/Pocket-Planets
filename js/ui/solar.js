@@ -236,6 +236,9 @@ export function mountSolarMap(container, planets, { details, mount, seed = '', m
   const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(relayout) : null;
   if (ro) ro.observe(container); else addEventListener('resize', relayout);
   addEventListener('resize', fitPanel);         // a shorter window, same width
+  // the status strip above the map grows and shrinks (a trait's or the modifier's text opening),
+  // which moves the panel's top: fit it again
+  document.addEventListener('statuschange', fitPanel);
   relayout();
   show(null);
 
@@ -248,6 +251,7 @@ export function mountSolarMap(container, planets, { details, mount, seed = '', m
       cancelAnimationFrame(raf);
       if (ro) ro.disconnect(); else removeEventListener('resize', relayout);
       removeEventListener('resize', fitPanel);
+      document.removeEventListener('statuschange', fitPanel);
       unmounts.forEach(u => u());
       clear(container);
     },
