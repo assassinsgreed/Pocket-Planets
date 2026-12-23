@@ -72,7 +72,7 @@ hints), `js/sharecard.js` (the share PNG), `js/audio.js` (sound).
   that pick out, so they don't give it away. The 14 cells fold into two rows of seven. Under 720px
   the numbers lose their labels (kept for screen readers) and run `0 · 0% · 0 · 0`. The diary
   panel (under its head) and the result card (under why) show the modifier's full strip.
-- **Pick** has two views, Map (the default) and List, toggled by two small tabs above them and
+- **Pick** has two views, Map (the default) and List, toggled by two small tabs hanging off the status strip's bottom edge and
   remembered in the `pickView` setting.
   - **Map** (`js/ui/solar.js`): the four planets circle a sun, hottest nearest,
     with a panel beside them showing the chosen planet's card (on phones, a sheet

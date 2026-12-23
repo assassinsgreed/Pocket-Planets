@@ -334,7 +334,7 @@ header.top nav { display: flex; gap: 8px; flex-wrap: wrap; }
    edge of its own). One row on desktop: who is going down, the modifier tag, the stats pushed
    right; the detail row (a trait's or the modifier's text) opens full width under it. */
 #stats { margin: -22px 0 12px; border-top: 0; padding: 6px 14px; }
-.status { display: flex; align-items: center; gap: 8px 18px; flex-wrap: wrap; }
+.status { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; }
 .status-who { flex: 0 1 auto; gap: 10px; align-items: center; min-width: 0; }
 .status-who .portrait-frame { width: 40px; height: 44px; border-width: 2px; }
 .status-who .sv-name { font-size: 10px; }
@@ -345,19 +345,21 @@ header.top nav { display: flex; gap: 8px; flex-wrap: wrap; }
 /* slim, with a full-size tap area round it */
 .status-mod { position: relative; }
 .status-mod::after { content: ''; position: absolute; inset: -9px -2px; }
-.stats-block { display: flex; align-items: center; gap: 14px; margin-left: auto; }
-.stats-block .nums { display: flex; gap: 14px; flex-wrap: wrap; }
+.stats-block { display: flex; align-items: center; gap: 12px; margin-left: auto; }
+.stats-block .nums { display: flex; gap: 10px; flex-wrap: wrap; }
 .stats-block .num { white-space: nowrap; }
 .stats-block .num b { font-family: 'PressStart', monospace; font-size: 11px; color: var(--gold); font-weight: normal; }
-.stats-block .num span { font-size: 18px; color: var(--dim); }
+.stats-block .num span { font-size: 17px; color: var(--dim); }
 /* the 14 pips folded into two rows of seven */
 .stats-block .strip { display: grid; grid-template-columns: repeat(7, 10px); grid-auto-rows: 10px; gap: 2px; flex: none; }
 .stats-block .strip i { width: 10px; height: 10px; border-width: 2px; }
 .status-detail { flex: 1 0 100%; margin: 0; padding: 4px 0 2px; border-top: 2px solid #2a2450; font-size: 19px; line-height: 1.2; color: var(--pip); }
 .status-detail[hidden] { display: none; }
 .brief-toggle { display: none; }
-/* Map | List: two small tabs over the top of the map (or the list) */
-.view-bar { justify-content: flex-start; margin: 0 0 8px; }
+/* Map | List: two small tabs hanging off the status strip's bottom edge, at the right, as they
+   hung off the old briefing card; they take no height of their own */
+#screen { position: relative; }
+.view-bar { position: absolute; top: -25px; right: 14px; z-index: 3; margin: 0; }
 .view-bar button { min-width: 0; min-height: 0; padding: 4px 10px; font-size: 10px; line-height: 1.4; border-width: 2px; }
 .view-bar button + button { margin-left: -2px; }
 @media (max-width: 720px) {
@@ -388,8 +390,8 @@ header.top nav { display: flex; gap: 8px; flex-wrap: wrap; }
   .stats-block .num + .num::before { content: '\00B7'; margin-right: 8px; color: var(--dim); font-family: 'PressStart', monospace; font-size: 10px; }
   .stats-block .num b { font-size: 10px; }
   .view-bar button { position: relative; }
-  .view-bar button::after { content: ''; position: absolute; inset: -12px -2px; }
-  .view-bar { margin-bottom: 14px; }
+  .view-bar button::after { content: ''; position: absolute; inset: -6px -2px -16px; }
+  .view-bar { top: -23px; right: 0; }
 }
 .strip { display: flex; gap: 4px; }
 .strip i { width: 16px; height: 16px; background: #221c44; border: 2px solid; border-color: #3a3170 #0a0818 #0a0818 #3a3170; }
