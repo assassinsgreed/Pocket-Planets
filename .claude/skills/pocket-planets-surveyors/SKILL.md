@@ -1,6 +1,6 @@
 ---
 name: pocket-planets-surveyors
-description: "Use when adding, renaming or tuning Pocket Planets surveyors: classes, traits (names, blurbs, guards, exposes, luck), how traits change a year and its diary (saved, got and quiet lines, {thing}, kinds), class knowledge lines, danger kinds and nouns, the endless crew, the surveyor's portrait and look, or the screens that show a surveyor (pick strip, phone briefing, reveal, Crew tab, help). Also when a review says a surveyor didn't fit the year, or a trait line or description reads oddly."
+description: "Use when adding, renaming or tuning Pocket Planets surveyors: classes, traits (names, blurbs, guards, exposes, luck), how traits change a year and its diary (saved, got and quiet lines, {thing}, kinds), class knowledge lines, danger kinds and nouns, the endless crew, the surveyor's portrait and look, or the screens that show a surveyor (status strip, reveal, Crew tab, help). Also when a review says a surveyor didn't fit the year, or a trait line or description reads oddly."
 ---
 
 # Pocket Planets surveyors
@@ -106,7 +106,7 @@ fixed for good.
 
 - The portrait is a low-poly bust drawn by a tiny software rasterizer (`js/render/surveyor.js`,
   40 × 44 px, Bayer-dithered like the ships, up to about 320 triangles), scaled up pixelated.
-  Frames: 80 × 88 on desktop, 60 × 66 on phones, 40 × 44 in the folded briefing.
+  Frames: 80 × 88 on desktop, 60 × 66 on phones, 40 × 44 in the status strip.
 - The look (`LOOKS` in `js/surveyor.js`: skin, suit, hair, hair colour, prop colour) is rolled on
   its own stream (`fork('look')`), so changing it never changes traits. The class picks the prop
   (`prop` on the class: jar, goggles, hardhat, brim, tie, visor, cross, bubble).
@@ -115,8 +115,9 @@ fixed for good.
 
 ## Screens
 
-- Pick screen: the briefing card holds the intro, the modifier and the surveyor. On a phone it
-  folds to one row (portrait, NAME · CLASS, ★ modifier title, chevron) and remembers `briefOpen`.
+- Pick screen: the status strip under the header (`js/ui/status.js`) holds the surveyor, the
+  modifier tag and the stats; trait and modifier taps share one detail row. On a phone it folds
+  (portrait, NAME · CLASS, chevron; then modifier tag and stats) and remembers `briefOpen`.
 - Trait chips show + / − and the blurb on tap; endless shows `???` for traits not yet learned.
 - Reveal and Records: the Surveyor block; the why line names the danger by kind ("Green Thumb saw
   you through the spores.") and never says "trait".

@@ -70,7 +70,7 @@ export function mountSolarMap(container, planets, { details, mount, seed = '', m
     slots.forEach((s, j) => s.classList.toggle('shown', j === at));
     fitPanel();
   }
-  // On wide screens the panel ends where the stats bar and footer begin, so the page fits the
+  // On wide screens the panel ends where the footer begins, so the page fits the
   // screen; a long card's facts scroll inside it. (Not below 320px: then the page scrolls.)
   function fitPanel() {
     if (getComputedStyle(panel).position === 'fixed') { panel.style.maxHeight = ''; return; }
@@ -108,13 +108,13 @@ export function mountSolarMap(container, planets, { details, mount, seed = '', m
     onSelect(i);
   }
   // On phones the panel is a sheet fixed to the bottom of the screen. It never moves the page:
-  // its height is set as it opens, reaching up to the briefing card (or the header, if the
-  // briefing has scrolled away), so the card has room to read; the ✕ brings the map back.
+  // its height is set as it opens, reaching up to the status strip (or the header, if the
+  // strip has scrolled away), so the card has room to read; the ✕ brings the map back.
   // It stays put while it is open, whatever card it holds. Cards scroll inside.
   function sizeSheet() {
     if (getComputedStyle(panel).position !== 'fixed') { panel.style.height = ''; return; }
     const vh = innerHeight;
-    const brief = document.querySelector('.intro-card');
+    const brief = document.querySelector('#stats');
     const header = document.querySelector('header');
     const top = Math.max(brief ? brief.getBoundingClientRect().bottom : 0, header ? header.getBoundingClientRect().bottom : 0) + 6;
     panel.style.height = `${Math.round(Math.max(vh * 0.4, vh - top))}px`;

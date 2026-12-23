@@ -106,33 +106,13 @@ header.top nav { display: flex; gap: 8px; flex-wrap: wrap; }
 .mode-toggle { display: flex; }
 .mode-toggle button + button { margin-left: -3px; }
 .mode-toggle button[aria-pressed="true"] { background: #4a3300; color: var(--gold); border-color: #ffdf80 #2a1a00 #2a1a00 #ffdf80; cursor: default; }
-/* the pick screen's briefing bar: welcome, modifier, Map/List toggle */
-.intro-card { position: relative; margin: 16px 0 14px; padding: 16px 14px 10px; }
-/* Map/List: two small tabs on the card's top edge, at the right */
-.intro-card .view-toggle { position: absolute; top: -13px; right: 14px; margin: 0; }
-.intro-card .view-toggle button { min-width: 0; padding: 4px 10px; font-size: 9px; line-height: 1.4; border-width: 2px; }
-.intro-card .view-toggle button + button { margin-left: -2px; }
-@media (max-width: 720px) {
-  /* small on the edge, but with a full-size tap area round each one */
-  .intro-card .view-toggle button { position: relative; min-height: 0; padding: 4px 10px; font-size: 9px; }
-  .intro-card .view-toggle button::after { content: ''; position: absolute; inset: -12px -2px; }
-  /* slimmer briefing on phones: drop the flavour headline (the header already names the round),
-     and run the modifier's title and text together on one flow */
-  .intro-card { margin: 14px 0 10px; padding: 14px 12px 8px; }
-  .intro-card .intro b { display: none; }
-  .intro-card .modifier { margin-top: 6px; padding: 4px 8px; }
-  .intro-card .modifier .mt, .intro-card .modifier .mx { display: inline; }
-  .intro-card .modifier .mt { margin: 0 6px 0 0; }
-}
-.intro { margin: 0; color: var(--dim); line-height: 1.25; }
-.intro b { color: var(--gold); font-weight: normal; }
 /* the round's modifier: the title as a tag, the text under it. In the game it always sits inside
    the screen's top card (briefing, diary, result card), full width and left aligned */
 .modifier { max-width: 760px; margin: 0 auto 14px; padding: 5px 10px; text-align: center; background: #2a0d2a; border-left: 3px solid #ff8ad8; color: #f3c9e6; line-height: 1.25; }
 .modifier .mt { display: block; margin-bottom: 4px; font-family: 'PressStart', monospace; font-size: 9px; color: #ff8ad8; text-transform: uppercase; }
 .modifier .mx { display: block; }
 .modifier .mt::before { content: '★ '; }
-.intro-card .modifier, .journey .modifier, .result-card .modifier { max-width: none; margin: 8px 0 0; text-align: left; }
+.journey .modifier, .result-card .modifier { max-width: none; margin: 8px 0 0; text-align: left; }
 .journey .modifier { margin: 0 0 14px; }
 
 /* ── pick grid ────────────────────────────────────────────────────────── */
@@ -350,12 +330,55 @@ header.top nav { display: flex; gap: 8px; flex-wrap: wrap; }
 
 /* ── stats ────────────────────────────────────────────────────────────── */
 #stats[hidden] { display: none; }
-/* Daily's stats bar, just under the header */
-/* it hangs off the header: pulled up over the header's bottom margin, no top edge of its own */
-#stats { margin: -22px 0 22px; border-top: 0; padding: 8px 16px; display: flex; gap: 18px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
-#stats .nums { display: flex; gap: 20px; flex-wrap: wrap; }
-#stats .num b { display: block; font-family: 'PressStart', monospace; font-size: 16px; color: var(--gold); font-weight: normal; }
-#stats .num span { font-size: 18px; color: var(--dim); }
+/* The status strip: it hangs off the header (pulled up over the header's bottom margin, no top
+   edge of its own). One row on desktop: who is going down, the modifier tag, the stats pushed
+   right; the detail row (a trait's or the modifier's text) opens full width under it. */
+#stats { margin: -22px 0 12px; border-top: 0; padding: 6px 14px; }
+.status { display: flex; align-items: center; gap: 8px 18px; flex-wrap: wrap; }
+.status-who { flex: 0 1 auto; gap: 10px; align-items: center; min-width: 0; }
+.status-who .portrait-frame { width: 40px; height: 44px; border-width: 2px; }
+.status-who .sv-name { font-size: 10px; }
+.status-who .sv-sub { margin-top: 0; }
+.status-who .traits { margin-top: 4px; gap: 6px; }
+.status-mod { flex: none; min-height: 0; padding: 4px 8px; font-size: 10px; line-height: 1.5; color: #ff8ad8; background: #2a0d2a; border-width: 2px; border-color: #ff8ad8 #5a1a50 #5a1a50 #ff8ad8; }
+.status-mod[aria-expanded="true"] { background: #4a1a44; }
+.stats-block { display: flex; align-items: center; gap: 14px; margin-left: auto; }
+.stats-block .nums { display: flex; gap: 14px; flex-wrap: wrap; }
+.stats-block .num { white-space: nowrap; }
+.stats-block .num b { font-family: 'PressStart', monospace; font-size: 11px; color: var(--gold); font-weight: normal; }
+.stats-block .num span { font-size: 18px; color: var(--dim); }
+/* the 14 pips folded into two rows of seven */
+.stats-block .strip { display: grid; grid-template-columns: repeat(7, 10px); grid-auto-rows: 10px; gap: 2px; flex: none; }
+.stats-block .strip i { width: 10px; height: 10px; border-width: 2px; }
+.status-detail { flex: 1 0 100%; margin: 0; padding: 4px 0 2px; border-top: 2px solid #2a2450; font-size: 19px; line-height: 1.2; color: var(--pip); }
+.status-detail[hidden] { display: none; }
+.brief-toggle { display: none; }
+/* Map | List: two small tabs over the top of the map (or the list) */
+.view-bar { justify-content: flex-start; margin: 0 0 8px; }
+.view-bar button { min-width: 0; min-height: 0; padding: 4px 10px; font-size: 10px; line-height: 1.4; border-width: 2px; }
+.view-bar button + button { margin-left: -2px; }
+@media (max-width: 720px) {
+  #stats { margin-top: -16px; margin-bottom: 10px; padding: 6px 10px; }
+  .status { gap: 6px 10px; }
+  /* row 1: portrait, NAME · CLASS and the ▼ (while folded, the whole row is the button) */
+  .status-who { flex: 1 0 100%; position: relative; padding-right: 36px; }
+  .brief-toggle { display: block; position: absolute; top: 0; right: 0; width: 44px; height: 44px; min-height: 44px; min-width: 0; margin: 0; padding: 0;
+    background: none; border: 0; box-shadow: none; color: var(--gold); }
+  .brief-toggle .chev::before { content: '\25BC\FE0E'; font-family: 'PressStart', monospace; font-size: 10px; }
+  .status.open .brief-toggle .chev::before { content: '\25B2\FE0E'; }
+  .status:not(.open) .brief-toggle { width: 100%; height: 100%; }
+  .status:not(.open) .brief-toggle .chev { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); }
+  .status:not(.open) .status-who .traits, .status:not(.open) .status-who .sv-sub { display: none; }
+  /* row 2: the modifier tag, then the stats as bare numbers (the labels stay for screen readers) */
+  .stats-block { gap: 10px; }
+  .stats-block .nums { gap: 8px; flex-wrap: nowrap; }
+  .stats-block .num span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .stats-block .num + .num::before { content: '\00B7'; margin-right: 8px; color: var(--dim); font-family: 'PressStart', monospace; font-size: 10px; }
+  .stats-block .num b { font-size: 10px; }
+  .view-bar button { position: relative; }
+  .view-bar button::after { content: ''; position: absolute; inset: -12px -2px; }
+  .view-bar { margin-bottom: 14px; }
+}
 .strip { display: flex; gap: 4px; }
 .strip i { width: 16px; height: 16px; background: #221c44; border: 2px solid; border-color: #3a3170 #0a0818 #0a0818 #3a3170; }
 .strip i.w { background: #2fae55; border-color: #8affaa #0a3a18 #0a3a18 #8affaa; }
@@ -514,7 +537,6 @@ body.fx canvas.planet { filter: blur(0.35px) saturate(1.1); }
   button, .btn { font-size: 10px; padding: 8px 10px; min-height: 44px; }
   .tabs button { font-size: 10px; padding: 8px 10px; }
   .wrap { padding-top: 16px; }
-  #stats { margin-top: -16px; margin-bottom: 16px; }
   header.top { padding: 0 10px; padding-left: max(10px, env(safe-area-inset-left)); padding-right: max(10px, env(safe-area-inset-right)); }
   header.top .bar { gap: 10px; padding: 10px 0 12px; }
   footer { padding: 8px 10px calc(6px + env(safe-area-inset-bottom)); font-size: 15px; }
@@ -535,15 +557,6 @@ body.fx canvas.planet { filter: blur(0.35px) saturate(1.1); }
   .journey .actions button { white-space: nowrap; }
   .journey .skip .wide { display: none; }
   .detail { gap: 10px; }
-  /* one short row: the four numbers, then the 14 days folded into two rows of seven */
-  #stats { margin-top: -16px; padding: 6px 12px; gap: 10px; flex-wrap: nowrap; }
-  #stats .nums { gap: 12px; flex-wrap: nowrap; min-width: 0; }
-  #stats .num { line-height: 1; }
-  /* Press Start stays at 16px: its 8px grid blurs at sizes in between, like 12px */
-  #stats .num b { margin-bottom: 2px; }
-  #stats .num span { font-size: 16px; white-space: nowrap; }
-  #stats .strip { display: grid; grid-template-columns: repeat(7, 10px); grid-auto-rows: 10px; gap: 2px; flex: none; }
-  #stats .strip i { width: 10px; height: 10px; border-width: 2px; }
   .detail { grid-template-columns: 1fr; }
   /* the full panel width, so a planet's moons have the room to swing round it */
   .detail canvas { max-width: 100%; margin: 0 auto; }
@@ -690,34 +703,13 @@ body:not(.fx) .spark { animation: none; opacity: 1; transform: scale(.8); }
 .chip.trait-chip.unknown { color: var(--dim); border-color: var(--dim); background: #0d0a24; }
 .chip.trait-chip[aria-expanded="true"] { color: var(--gold); border-color: var(--gold); background: #4a3300; }
 .trait-blurb { margin: 8px 0 0; font-size: 19px; line-height: 1.2; color: var(--pip); }
-.intro-card .surveyor { margin-top: 10px; padding-top: 10px; border-top: 2px solid #2a2450; }
 .handover { display: flex; gap: 10px; align-items: center; margin: 0 0 12px; padding: 8px 10px; text-align: left; background: #1a0a14; border-left: 3px solid var(--bad); }
 .handover p { margin: 0; font-size: 19px; line-height: 1.2; }
 .handover .portrait-frame { width: 60px; height: 66px; }
 .crew .surveyor { margin: 0 0 10px; padding: 8px 10px; background: #0d0a24; border-left: 3px solid var(--dim); }
 .chip.trait-learned { background: #0a2a14; color: var(--good); border-color: var(--good); }
-/* the foldable briefing: open everywhere but a phone */
-.brief-toggle, .sv-mod { display: none; }
-@media (max-width: 720px) {
-  .intro-card.foldable { padding-right: 44px; }
-  .brief-toggle { display: block; position: absolute; top: 0; right: 0; width: 44px; height: 100%; min-height: 44px; min-width: 0; margin: 0; padding: 0;
-    background: none; border: 0; box-shadow: none; color: var(--gold); }
-  .brief-toggle .chev::before { content: '\25BC\FE0E'; font-family: 'PressStart', monospace; font-size: 10px; }
-  .intro-card.open .brief-toggle { height: 44px; top: 8px; }
-  .intro-card.open .brief-toggle .chev::before { content: '\25B2\FE0E'; }
-  /* folded: the whole row is the button */
-  .intro-card.foldable:not(.open) .brief-toggle { width: 100%; }
-  .intro-card.foldable:not(.open) .brief-toggle .chev { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); }
-  .intro-card.foldable:not(.open) .brief, .intro-card.foldable:not(.open) .trait-box, .intro-card.foldable:not(.open) .sv-sub { display: none; }
-  .intro-card.foldable:not(.open) .surveyor { margin-top: 0; padding-top: 0; border-top: 0; align-items: center; }
-  .intro-card.foldable:not(.open) .portrait-frame { width: 40px; height: 44px; }
-  .intro-card.foldable:not(.open) .sv-mod { display: block; font-family: 'PressStart', monospace; font-size: 10px; line-height: 1.6; color: #ff8ad8; text-transform: uppercase; }
-  .intro-card.foldable .view-toggle { z-index: 1; }
-}
 @media (max-width: 720px) {
   .portrait-frame { width: 60px; height: 66px; }
-  .intro-card .surveyor { gap: 10px; margin-top: 8px; padding-top: 8px; }
-  .intro-card .traits { margin-top: 6px; }
 }
 @media (max-width: 720px) {
   /* four Records tabs and the ✕ on one row */

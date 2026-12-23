@@ -17,6 +17,7 @@ import { helpPages } from './help.js';
 import { openAlbum } from './album.js';
 import { albumEntry, surveyorSnapshot } from '../album.js';
 import { surveyorCard, handoverCard, crewLine, crewMemorial } from './surveyor.js';
+import { statusStrip, statsBlock } from './status.js';
 import { crewSurveyor, classOf } from '../surveyor.js';
 import { generateDay } from '../generator.js';
 import { codexGoals } from '../codex.js';
@@ -77,6 +78,7 @@ const withDebugMod = round => {
   return round;
 };
 let daily = withDebugMod(startDaily(today, store));
+let pickStatus = null;         // the pick screen's part of the status strip: { who, modifier }
 let current = daily;           // the round on screen (daily or endless)
 let endlessRun = null;
 let sessionNewLore = new Set();
@@ -135,7 +137,7 @@ function planetCanvas(planet, label, { revealed = false } = {}) {
   c.reveal = un.reveal;
   return c;
 }
-function resetScreen() { unmounts.forEach(u => u()); unmounts = []; screenKeys = null; inDiary = false; clearUnlockToasts(); clear(screen); }
+function resetScreen() { unmounts.forEach(u => u()); unmounts = []; pickStatus = null; screenKeys = null; inDiary = false; clearUnlockToasts(); clear(screen); }
 // Keys reach the screen only with no dialog open and nobody typing.
 document.addEventListener('keydown', e => {
   if (modal.open || e.defaultPrevented || isTyping(e.target) || !screenKeys) return;
@@ -167,7 +169,7 @@ function unlockToasts(buttons) {
 }
 // A round's modifier: the same on all four planets, or none.
 const modifierOf = round => (round.planets[0] && round.planets[0].modifier) || null;
-// One strip, always inside the screen's top card (the briefing, the diary, the result card):
+// One strip, always inside the screen's top card (the diary, the result card; the pick screen's strip has its own tag):
 // the title as a tag, the text under it.
 function modifierBanner(round) {
   const m = modifierOf(round);
@@ -193,33 +195,13 @@ function renderPick() {
   resetScreen(); header();
   const view = store.getSetting('pickView', 'map') === 'list' ? 'list' : 'map';
   const setView = v => { if (v !== view) { store.setSetting('pickView', v); renderPick(); } };
-  // One full-width briefing bar: the intro and the modifier, with the Map/List toggle on its top edge.
-  const banner = modifierBanner(current);
-  const intro = current.mode === 'daily'
-    ? [h('b', {}, 'Brightwell Interstellar thanks you for your service!'), ' Pick a planet. Survive a year.']
-    : [h('b', {}, `Endless survey, round ${current.round + 1}.`), ' Pick one, survive a year, repeat. The run ends at midnight.'];
-  // On a phone, a round with a surveyor folds the briefing to one row (portrait, NAME · CLASS,
-  // the modifier's title, a chevron); tapping it opens the intro, the modifier and the traits.
-  const strip = surveyorStrip(current);
-  const m = modifierOf(current);
-  let card;
-  const fold = open => {
-    store.setSetting('briefOpen', open);
-    card.classList.toggle('open', open);
-    toggle.setAttribute('aria-expanded', String(open));
-    toggle.setAttribute('aria-label', open ? 'Hide the briefing' : 'Show the briefing');
-  };
-  const toggle = strip ? h('button', { type: 'button', class: 'brief-toggle', onclick: () => fold(!card.classList.contains('open')) },
-    h('span', { class: 'chev', 'aria-hidden': 'true' })) : null;
-  if (strip && m) strip.querySelector('.sv-name').after(h('div', { class: 'sv-mod', 'aria-hidden': 'true' }, `\u2605 ${m.title}`));
-  screen.append(card = h('section', { class: `intro-card panel${strip ? ' foldable' : ''}` },
-    h('div', { class: 'brief' }, h('p', { class: 'intro' }, ...intro), banner),
-    strip, toggle,
-    h('div', { class: 'view-toggle', role: 'group', 'aria-label': 'View' },
-      ...[['map', 'Map'], ['list', 'List']].map(([v, label]) =>
-        h('button', { type: 'button', 'aria-pressed': String(view === v), onclick: () => setView(v) }, label)))));
-  if (toggle) fold(store.getSetting('briefOpen', false) === true);
-  if (banner) {
+  // The status strip (renderStats, below) carries the surveyor, the modifier and the stats;
+  // Map | List sits in a small bar on the map's top edge.
+  pickStatus = { who: surveyorWho(current), modifier: modifierOf(current) };
+  screen.append(h('div', { class: 'view-bar view-toggle', role: 'group', 'aria-label': 'View' },
+    ...[['map', 'Map'], ['list', 'List']].map(([v, label]) =>
+      h('button', { type: 'button', 'aria-pressed': String(view === v), onclick: () => setView(v) }, label))));
+  if (pickStatus.modifier) {
     // The alert sounds once per round (keyed by its seed), not on every visit to its pick screen.
     // Only marked heard if it played: on a fresh load, audio can't start before the first tap.
     if (store.getSetting('modifierHeard', null) !== current.seedKey && play('modifier')) store.setSetting('modifierHeard', current.seedKey);
@@ -228,15 +210,13 @@ function renderPick() {
   renderStats();
 }
 
-// Who is going down this round: the portrait (turning while motion is on), NAME · CLASS and the
-// traits. Endless adds where this surveyor is in the run and how many years they've lived.
-function surveyorStrip(round) {
+// Who is going down this round, for the status strip: the snapshot, the portrait turning while
+// motion is on, and in endless where this surveyor is in the run and how many years they've lived.
+function surveyorWho(round) {
   const v = surveyorSnapshot(round);
   if (!v) return null;
-  const extra = round.mode === 'endless' && round.crew ? [h('div', { class: 'sv-sub' }, crewLine(round.crew.n, round.crew.survived))] : [];
-  const c = surveyorCard(v, { turning: true, motion: () => fx && !reducedMotion, extra, className: 'strip-card' });
-  unmounts.push(c.unmount);
-  return c.el;
+  const sub = round.mode === 'endless' && round.crew ? crewLine(round.crew.n, round.crew.survived) : null;
+  return { v, sub, motion: () => fx && !reducedMotion };
 }
 // What a trait is called on this round's chips: endless hides traits not yet learned.
 function roundTraitName(round) {
@@ -613,24 +593,21 @@ async function share() {
 // During the diary the pick being read is left out (hideCurrent), so nothing gives it away.
 function renderStats({ hideCurrent = false, bestBefore = endlessBest(store) } = {}) {
   clear(statsEl);
-  const num = (v, label) => h('div', { class: 'num' }, h('b', {}, String(v)), h('span', {}, label));
-  const strip = (cells, label, none) => h('div', { class: 'strip', 'aria-label': label },
-    ...cells.map(x => h('i', { class: x === true ? 'w' : x === false ? 'l' : '', title: x === true ? 'survived' : x === false ? 'died' : none })));
+  let stats;
   if (current.mode === 'endless') {
     const st = endlessStats(current, hideCurrent ? bestBefore : endlessBest(store), { hideCurrent });
-    statsEl.setAttribute('aria-label', 'Your endless run');
-    statsEl.append(
-      h('div', { class: 'nums' }, num(st.played, 'played'), num(st.survived, 'survived'), num(`${st.rate}%`, 'survival'), num(st.best, 'best run')),
-      strip(st.strip, 'Last 14 rounds', 'not played'));
-    return;
+    stats = statsBlock({ label: 'Your endless run', nums: [[st.played, 'played'], [st.survived, 'survived'], [`${st.rate}%`, 'survival'], [st.best, 'best run']],
+      pips: st.strip, pipsLabel: 'Last 14 rounds', none: 'not played' });
+  } else {
+    const history = store.history();
+    if (hideCurrent) delete history[today];
+    const st = computeStats(history, today);
+    stats = statsBlock({ label: 'Your stats', nums: [[st.played, 'played'], [`${st.rate}%`, 'survived'], [st.streak, 'streak'], [st.best, 'best']],
+      pips: st.strip, pipsLabel: 'Last 14 days', none: 'not played' });
   }
-  const history = store.history();
-  if (hideCurrent) delete history[today];
-  const st = computeStats(history, today);
-  statsEl.setAttribute('aria-label', 'Your stats');
-  statsEl.append(
-    h('div', { class: 'nums' }, num(st.played, 'played'), num(`${st.rate}%`, 'survived'), num(st.streak, 'streak'), num(st.best, 'best')),
-    strip(st.strip, 'Last 14 days', 'not played'));
+  const s = statusStrip({ ...(pickStatus || {}), stats, open: store.getSetting('briefOpen', false) === true, onFold: o => store.setSetting('briefOpen', o) });
+  unmounts.push(s.unmount);
+  statsEl.append(s.el);
 }
 
 // ── codex: a tab of the album ─────────────────────────────────────────────

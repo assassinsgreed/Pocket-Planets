@@ -59,21 +59,25 @@ hints), `js/sharecard.js` (the share PNG), `js/audio.js` (sound).
   12×12 pixel icons (a screen with a sparkle, two notes), dimmed and struck through when off, so
   all five fit one row on a 412px phone; under 400px the toggle takes a row of its own. Its subtitle
   reads `DAY #N` or `ENDLESS ROUND R`.
-  **Records** opens the Records dialog on its Planets tab. The stats bar (`#stats`) shows in both:
+  **Records** opens the Records dialog on its Planets tab. The **status strip** (`#stats`,
+  built by `statusStrip` in `js/ui/status.js`) hangs under the header on every screen. On the
+  pick screen it holds who is going down (portrait, NAME · CLASS, the endless line, trait chips),
+  the round's ★ modifier tag and the stats; on the diary and the reveal, the stats alone. A tap on
+  a trait chip or the modifier tag opens its text in the strip's one detail row (one at a time:
+  the row's `data-open`). There is no intro card: Help and the welcome explain the game. The stats show in both modes:
   daily's played / survived % / streak / best and the last 14 days; endless's this run's rounds
   played / survived / survived % / best run (most rounds survived in one day's run, all time:
   setting `endlessBest`, raised at each pick) and its last 14 rounds (`results` in the saved run,
   `pp.endless`; runs saved before it resume without them). While a diary is read the stats leave
-  that pick out, so they don't give it away. Under 720px the bar is one short row: the numbers
-  stay at 16px (Press Start blurs between multiples of 8) and the 14 cells fold into two rows
-  of seven. A round's **modifier** strip always sits inside the
-  screen's top card: the briefing, the diary panel (under its head), the result card (under why).
-- **Pick** has two views, Map (the default) and List, toggled above them and
+  that pick out, so they don't give it away. The 14 cells fold into two rows of seven. Under 720px
+  the numbers lose their labels (kept for screen readers) and run `0 · 0% · 0 · 0`. The diary
+  panel (under its head) and the result card (under why) show the modifier's full strip.
+- **Pick** has two views, Map (the default) and List, toggled by two small tabs above them and
   remembered in the `pickView` setting.
   - **Map** (`js/ui/solar.js`): the four planets circle a sun, hottest nearest,
     with a panel beside them showing the chosen planet's card (on phones, a sheet
     from the bottom that never moves the page: its height is fixed as it opens, to
-    reach up to the briefing card, covering the map until ✕ closes it; the card
+    reach up to the status strip, covering the map until ✕ closes it; the card
     scrolls inside it, below a header bar
     holding the ✕ that never scrolls). Hover
     previews, click or tap chooses, Live here in the panel picks. Each planet's label
@@ -497,9 +501,10 @@ rolling in `js/surveyor.js`; the portrait in `js/render/surveyor.js`; the screen
 - **Tidy years.** From `rewriteFrom` (`content.rewritten`), a lived year tells at most two
   danger threads, trait-guarded dangers first, and a twist with a set day is told on that day
   or not at all.
-- **Pick screen on a phone.** The briefing folds to one row (portrait, NAME · CLASS, the
-  modifier's title, a chevron); a tap opens the intro, modifier and traits. The choice is kept
-  in the `briefOpen` setting. Desktop always shows it open.
+- **Pick screen on a phone.** The status strip folds to two rows: portrait, NAME · CLASS and a
+  chevron, then the modifier tag and the stats (the tag takes its own row when it doesn't fit). The
+  chevron opens the trait chips and the endless line; the choice is kept in the `briefOpen`
+  setting. Desktop always shows them.
 - **Endless crew.** The run saves `crew: { n, rounds, survived, known, lost }`. A random trait
   is learned (`known`) the first time it matters on your own pick; until then it shows `???`.
   A death sets `lost` and files the surveyor in the Crew memorial (`pp.crew`, newest first, at

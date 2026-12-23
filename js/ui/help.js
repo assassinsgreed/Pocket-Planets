@@ -36,7 +36,7 @@ export function helpPages() {
         h('p', {}, 'The ', b('map'), ' shows the four planets circling their sun, hottest nearest. Tap or click a planet to see its card ',
           '(on phones it slides up from the bottom), then ', b('Live here'), ' picks it. Drag the map to turn and tip the system. ',
           'On a keyboard, ', b('1–4'), ' or the arrows choose a planet and ', b('Enter'), ' picks it.'),
-        h('p', {}, b('List'), ' (the Map | List switch on the briefing) lays all four cards out at once: a 2×2 grid, or on phones a row you swipe sideways, with ',
+        h('p', {}, b('List'), ' (the Map | List switch above the map) lays all four cards out at once: a 2×2 grid, or on phones a row you swipe sideways, with ',
           b('I–IV'), ' tabs.'),
       ],
     },
