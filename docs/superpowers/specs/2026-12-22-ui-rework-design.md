@@ -42,10 +42,9 @@ year, then seeing how it went and sharing it.
 
 ## Approaches
 
-Mockups, in five rounds, are in the repo root: `ui-review.html` (round 1), `ui-review-2.html`,
-`ui-review-3.html`, `ui-review-4.html` (the agreed whole) and `ui-review-5.html` (the trimmed
-phone reveal). The user's notes are quoted per part
-below.
+The design came from five rounds of mockup pages (round 4 was the agreed whole, round 5 the
+trimmed phone reveal). The pages were deleted after the build; the user's notes are quoted per
+part below, and `2026-12-22-ui-rework-decisions.md` records the builder's calls.
 
 1. **Shell:** a thumb bar on phones (chosen, round 1).
 2. **Choose:**
@@ -195,7 +194,7 @@ tint), `cold` (pale), `dark` (the stage darkens), `glow` (bright, with a few bli
 - The heading reads `YOUR YEAR`, or `IF YOU HAD PICKED THIS: YOU WOULD SURVIVE / DIE`.
 - Facts carry their chips (`KILLED YOU`, `SAVED YOU`, `SIGN`, ...) as today.
 - **Phones: only how the year ended.** The user found the full year and every fact under the
-  cards "bloated" (round 5, `ui-review-5.html`). Under the heading:
+  cards "bloated" (round 5). Under the heading:
   - the last entry: its day and text, edged red for a death or green for a year lived;
   - the one fact that decided it, with its chip: `KILLED YOU` / `SAVED YOU`, or for the other
     planets `WOULD KILL YOU` / `WOULD SAVE YOU`. The chip sits on its own line with the fact's

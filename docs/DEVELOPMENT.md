@@ -22,6 +22,8 @@ Debug switches, which only work on `localhost` or `127.0.0.1`:
 | `?debugAlbum=1` | open the Records (an empty album is filled with past days) |
 | `?debugRare=rare-ark` / `=1` | put that rare world (ids in `js/content/rares.js`; 1 = the first) in slot I of every round |
 | `?debugRegister=1` | open the Records' Incidents tab (an empty register shows past days' deaths, unsaved) |
+| `?debugInstall=1` | show OPTIONS' Install app button even where the browser doesn't offer it |
+| `?debugPoll=fail` / `=loading` | show the crew poll's lost-connection or loading state on the reveal |
 | `?debugShare=1` | open the share card after the pick (use with `debugPick`) |
 | `?sw=1` | register the service worker (it is off on local servers) |
 
@@ -40,10 +42,11 @@ horizontal overflow. Everything in its query goes to the game, plus `w`/`h`
 `wait` (ms before that) and `scroll` (px, or `end`):
 
 ```sh
-bash scripts/shot.sh "phone.html?debugPick=1&click=.journey%20.actions%20button|.journey%20.next" out.png 560,940
+bash scripts/shot.sh "phone.html?debugPick=1&click=.journey%20.skip" out.png 560,940
 ```
 
-Keep Press Start text at 10px or more, and tap targets at 44px.
+Keep Press Start text at 10px or more, and tap targets at 44px. For desktop screenshots
+that click, use `phone.html?w=1280&h=800&...` with a `1500,900` window.
 
 ## The UI
 
@@ -51,18 +54,28 @@ Keep Press Start text at 10px or more, and tap targets at 44px.
 of `js/ui/` holds its parts: `keys.js` (keyboard rules), `explain.js` (chips and
 summaries from `fate.explain`), `help.js` (the Help pages), `detail.js` (how a
 planet is shown: PIP's rating, stats, facts, and the full planet view), `album.js` (the
-Records dialog). Outside it: `js/album.js` (album snapshots), `js/codex.js` (Codex
+Records dialog), `shell.js` (the pixel icons and the OPTIONS panel), `cards.js` (the row of
+four planet cards), `diary.js` (the year track), `mood.js` (how the diary's planet reacts),
+`outcome.js` (the reveal's outcome panel, stat roll-up and decider chip), `poll.js` (the crew
+poll's shares). Outside it: `js/album.js` (album snapshots), `js/codex.js` (Codex
 hints), `js/sharecard.js` (the share PNG), `js/audio.js` (sound).
 
-- **Daily and Endless share one set of screens.** The header's `Daily | Endless` toggle
-  (`aria-pressed` on the mode on show, gold like Map | List) switches mode. FX and sound are
-  12×12 pixel icons (a screen with a sparkle, two notes), dimmed and struck through when off, so
-  all five fit one row on a 412px phone; under 400px the toggle takes a row of its own. Its subtitle
-  reads `DAY #N` or `ENDLESS ROUND R`.
+- **Daily and Endless share one set of screens.** The header is one slim row: the title and
+  its day line (`DAY #N` or `ENDLESS ROUND R`), then Help, Records, the `Daily | Endless`
+  toggle (`aria-pressed` on the mode on show, gold like Map | List) and OPTIONS. On phones
+  (720px and under) only the title and the toggle stay up there; Help, Records and OPTIONS move
+  to the **thumb bar**, four equal buttons at the bottom (PLANETS, RECORDS, HELP, OPTIONS, each a
+  12×12 pixel icon over its label; PLANETS is a ringed planet). The one whose screen or dialog is
+  open is gold. The footer's credits move into Help ▸ About on phones.
+  **OPTIONS** (`optionsPanel` in `js/ui/shell.js`) drops from the header on desktop and rises
+  from the thumb bar on phones: CRT FUZZ (FX) ON | OFF, SOUND ON | OFF (it reads "Needs FX on"
+  while FX is off), and Install app while the browser offers it (`beforeinstallprompt`; never
+  once installed; `?debugInstall=1` shows it anyway). A press outside it or Esc closes it.
   **Records** opens the Records dialog on its Planets tab. The **status strip** (`#stats`,
-  built by `statusStrip` in `js/ui/status.js`) hangs under the header on every screen. On the
-  pick screen it holds who is going down (portrait, NAME · CLASS, the endless line, trait chips),
-  the round's ★ modifier tag and the stats; on the diary and the reveal, the stats alone. A tap on
+  built by `statusStrip` in `js/ui/status.js`) hangs under the header on the pick screen only:
+  who is going down (portrait, NAME · CLASS, the endless line, trait chips; on phones the chips
+  are three equal columns), the round's ★ modifier tag and the stats. The diary has no stats
+  (they would give the pick away) and the reveal has its own stat boxes. A tap on
   a trait chip or the modifier tag opens its text in the strip's one detail row (one at a time:
   the row's `data-open`). There is no intro card: Help and the welcome explain the game. The stats show in both modes:
   daily's played / survived % / streak / best and the last 14 days; endless's this run's rounds
@@ -71,83 +84,75 @@ hints), `js/sharecard.js` (the share PNG), `js/audio.js` (sound).
   `pp.endless`; runs saved before it resume without them). While a diary is read the stats leave
   that pick out, so they don't give it away. The 14 cells fold into two rows of seven. Under 720px
   the numbers lose their labels (kept for screen readers) and run `0 · 0% · 0 · 0`. The diary
-  panel (under its head) and the result card (under why) show the modifier's full strip.
-- **Pick** has two views, Map (the default) and List, toggled by two small tabs hanging off the status strip's bottom edge and
-  remembered in the `pickView` setting.
-  - **Map** (`js/ui/solar.js`): the four planets circle a sun, hottest nearest,
-    with a panel beside them showing the chosen planet's card (on phones, a sheet
-    from the bottom that never moves the page: its height is fixed as it opens, to
-    reach up to the status strip, covering the map until ✕ closes it; the card
-    scrolls inside it, below a header bar
-    holding the ✕ that never scrolls). Hover
-    previews, click or tap chooses, Live here in the panel picks. Each planet's label
-    reads `I · NAME` like the cards (the numeral is what keys `1`–`4` go by); a long name
-    is cut short with an ellipsis, never the numeral. The geometry is
-    in `js/ui/orbits.js`: seen from straight above, every orbit clears the sun (tilted, an
-    inner planet may pass in front of it or partly behind it); inner rings go round faster (`LAPS`, 2–5 minutes a lap), so planets
-    sometimes pass in front of one another, the nearer drawn on top. Each day's
-    `systemShape(seed)` (its own random stream, cosmetic only) makes the orbits ellipses
-    (eccentricity 0.3–0.6, or nearly round one day in seven) with the sun at a focus, pointing
-    roughly one way so they nest, with Kepler timing, and picks the sun: yellow, orange, red,
-    white or blue, its size, sometimes spots. `fitOrbits` nests them so none comes within
-    `MIN_GAP` of the next all the way round, rounding them all off until the outermost fits. A test checks
-    the sun clearance and bounds at several widths. FX off or reduced motion stops them.
-    Dragging anywhere on the map (planets included) works like dragging a planet: sideways
-    turns the system about the sun, up and down tips it (`tiltedLayout`, from 10° to straight
-    down; steeper, the system shrinks to fit the same box, but only outside the sun's
-    clearance, so rings are drawn as SVG paths and ships are carried by `toView`). The side you grab follows the
-    pointer, so a drag on the far side works the other way round. Tipped flat, far planets
-    pass behind the sun. The planets' globes turn and tip with the system (each map
-    planet's unmount has `.turnTo(yaw, pitch)`), so steeper shows more of their tops.
-    Every 45 s to 2 min (`COMET_GAP`, a fresh random wait each visit) a comet crosses the map
-    (`js/render/comet.js`): a jittered 20-triangle rock drawn like the ships, with a dithered
-    tail streaming away from the sun, on a path bent toward the sun but never into it. Like
-    the ships, it only runs while motion is on.
-    A drag never chooses a planet. The map takes touch drags too, so on
-    phones the page scrolls from outside it.
-  - **List:** on screens up to 720px the cards are a scroll-snap carousel with
-    I–IV tabs; wider, a 2×2 grid.
-  - In both, keys `1`–`4` (and arrows) move between planets and focus the Live
-    here button; on the map, Esc closes the phone sheet.
-- **Turning planets:** a planet in a card or panel (`planetCanvas` in `app.js`, so not
-  the map's) can be dragged round: `mountPlanet(..., { turnable: true })` in
+  stage (under its head) and the outcome panel (under why) show the modifier's full strip.
+- **Pick** has two views, Map (the default) and List, toggled by two small tabs hanging off the
+  status strip's bottom edge and remembered in the `pickView` setting. Both show the **card row**
+  (`cardRow` in `js/ui/cards.js`): four bevelled cards, each its numeral, the planet and its
+  name (no temperature), the chosen one gold with a ▼ under it. Under the row the chosen
+  planet's **brochure card**: `I · NAME`, PIP's stars and comment, the stats line, a gold Live
+  here button, then the facts. Planet I is chosen when the screen opens. On desktop Map view
+  puts the map on the left and the cards and brochure on the right; on phones the map sits above
+  the cards. List view is the cards and brochure alone.
+  - **Map** (`js/ui/solar.js`): the four planets circle a sun, hottest nearest. It has no
+    panel of its own: a click or tap on a planet chooses it in the card row, and choosing a
+    card rings it on the map. Each planet's label is its numeral only (what keys `1`–`4` go
+    by). The geometry is
+- **Turning planets:** a planet in a card or the diary (`planetCanvas` in `app.js`, so not
+  the map's or the reveal's cards) can be dragged round: `mountPlanet(..., { turnable: true })` in
   `js/render/views.js`. Both renderers take the `{ yaw, pitch }` turn and keep the light
   where it is. A drag never counts as a click (so it doesn't read the diary on).
-- **Diary:** Space/Enter anywhere, or a tap on the diary panel, reads on. It has no verdict of its
-  own: The end ▶︎ (or Skip to the end) goes straight to the reveal, animated (the verdict pops,
-  its line types out, the survive or death sound plays) with the unlock toasts. Back on the reveal
-  later (a reload, a mode switch) it is still.
-- **Reveal:** one layout in both modes. The result card is the verdict (YOU SURVIVED / YOU DIED,
-  the death or survival line, why, the modifier; on narrow screens the line
-  is hidden to save space, as the diary already tells it) | a side column split off by a rule: daily, the
-  crew poll with SHARE and NEXT PLANETS IN hh:mm:ss; endless, Next planets ▶︎ and RUN ENDS
-  IN hh:mm:ss (the run ends at midnight). The countdown sits beside its button, its label over
-  the time, so the row fits a phone; in daily it lines up with the poll's numerals and SHARE sits
-  at the right. On narrow screens the side column stacks under the verdict. On phones (720px
-  and under) the planet tabs below draw each planet at half width and leave out the
-  BRIGHTWELL SAYS brochure (not typed out either, so no tick sound), to save space; the
-  Records still show both.
-- **Unlock toasts** (tappable, gone after 5 s): NEW RARE WORLD REGISTERED, NEW CODEX ENTRY: title
+- **Diary** is a stage: the head (I · NAME, YOUR YEAR, the read-on hint, Skip ▶▶), the
+  modifier, the **year track**, then the planet beside a big DAY counter, and on the right the
+  entries read so far (a short scroll box, oldest dimmest) over a **text box** holding the entry
+  on show (DAY d · ENTRY n tag, typed out, a ▼ when it's done), with ◀ Prev and Next ▶ under it.
+  The track (`trackTicks` in `js/ui/diary.js`) draws a tick for each entry read so far and a ▼
+  over the day on show, never one for an entry still to come, so it can't give away a short year.
+  The label has no total for the same reason. Space/Enter anywhere, or a tap on the stage, reads
+  on. **The planet reacts:** it turns a little further through the year with each entry
+  (`turnTo`), and `entryMood(entry)` (`js/ui/mood.js`) gives the entry a mood from what it is
+  about: heat, cold, quake, dark or glow, from the danger kind first, then the fragment's tags.
+  The stage's `data-mood` tints the planet (with FX off too); the quake shake and the glow's
+  sparks need FX on and no reduced motion. Entries know what they are about through a hidden
+  `about` field (a fragment id) that `js/fate.js` sets on each log entry: it is not enumerable,
+  so it never reaches JSON and the legacy hashes stay put. The arrival, the alive/dead line and
+  calm days without one have no mood. The end ▶︎ (or Skip) goes straight to the reveal,
+  animated (the stamp pops, the why types out, the survive or death sound plays, the stat boxes
+  roll up) with the unlock toasts. Back on the reveal later (a reload, a mode switch) it is still.
+- **Reveal:** one layout in both modes. The **outcome panel** (`outcomePanel` in
+  `js/ui/outcome.js`): a pixel skull or check stamp, YOU DIED / YOU SURVIVED, DAY d · NAME, why
+  and the luck line, the modifier; then the actions: daily, SHARE and NEXT PLANETS hh:mm:ss;
+  endless, Next planets ▶︎ and RUN ENDS IN hh:mm:ss. Under them four **stat boxes** (daily:
+  played, survived %, streak, best; endless: played, survived, survival %, best run) and the 14
+  pips. The boxes roll up from the numbers before this pick (`rollUp`), and a box whose number
+  went up (streak and best in daily, best run in endless) flashes gold. On desktop the stamp and
+  text sit left, the actions and boxes right. Then the **card row** again, now with each planet's
+  name, LIVED or DIED, and the crew poll as a bar and percentage on each card (daily only; your
+  pick's bar gold). `pollShares` in `js/ui/poll.js` turns the counts into shares, counting you
+  in when no counts have come back yet. While it loads each card shows …; if it fails, the row
+  says "Connection to Brightwell Interstellar lost." The day's total is not shown. Choosing a
+  card shows that planet below. **On phones** only its ending: the last entry, then the
+  **decider** (`decider()`: the fact that decided the year, by its chip: what killed you, else
+  what saved you, a friend, or what you countered; the chip on its own line, the fact under it), then two folds, THE YEAR · n ENTRIES and THE PLANET · n FACTS (the
+  brochure, stats, luck, facts with chips, the surveyor card). Whether each fold is open is
+  remembered while you move between cards. **On desktop** the facts sit left and the year right,
+  in its own scroll box (THE YEAR · n ENTRIES), so the two scroll apart. The layout is drawn again
+  when the window crosses 720px.
+- **Unlock toasts** (tappable, gone after 5 s; on phones they sit just above the thumb bar): NEW RARE WORLD REGISTERED, NEW CODEX ENTRY: title
   (or N NEW CODEX ENTRIES), NEW INCIDENT REGISTERED: #007 (`unlockLabel` in `js/ui/detail.js`).
 - **Arrows** in buttons are ▶ / ◀ followed by U+FE0E (`\u25B6\uFE0E`), so iOS never draws an emoji.
 - **Help** pages through `js/ui/help.js`, with its title and a ✕ pinned at the top like the
-  Records'. However it closes, the player counts as welcomed. Every page is the same height
+  Records'. Its last page, About, holds the credits and the version. However it closes, the player counts as welcomed. Every page is the same height
   (only the page text scrolls), so Prev, the dots and Next stay in one place as you click through.
-- **Install app** is a gold button in the header, just left of the nav, with a 12×12 download
-  icon. It reads "Install app" from 1360px up and "App" below that, so the title, it and the nav
-  keep one row; on phones the nav has its own row and the button sits beside the title. It shows
-  only while the browser offers to install the game (`beforeinstallprompt`), and hides once it is
-  installed. `?debugInstall=1` shows it anyway, to check the layout.
 - **The version** rides on the day line under the title (DAY #3 · v0.1.0), dimmed, never in the
-  title itself, so a long release tag can't widen the title's row and push the nav or the
-  Install button onto another row.
+  title itself, so a long release tag can't widen the title's row and push the nav onto
+  another row.
 - On desktop `#scroller` reserves a scrollbar gutter on both sides, so the column stays centred
   on the screen like the header and their edges line up.
 - **Facts** are coloured by `lines[i].danger` like the diary's tones; `clue`
   lines show as SIGN. After the verdict each fact gets chips from
   `fate.explain`, and your pick a summary and luck line.
 - **One look for a planet** (`js/ui/detail.js`): `pipBlock` (PIP's stars on one line, its
-  comment under them) on the pick card, the map panel, the reveal and the Records alike;
+  comment under them) on the brochure card, the reveal and the Records alike;
   `fmtStats`, `factItems`/`facts`. `planetDetail(view, { canvas, extra, writeBrochure })`
   draws a whole planet (rare badge, name, PIP, brochure, stats, luck, facts with chips,
   the year) from a normalised view: `planetView(planet, { isPick, label })` for a live one
@@ -178,7 +183,7 @@ hints), `js/sharecard.js` (the share PNG), `js/audio.js` (sound).
   fragment's `requires`) and kinds of the fragments linked to a thread. A new
   theme tag needs a phrase in `THEMES` in `js/codex.js` to be named.
 - **Sound** is synthesised at 11 kHz and crushed to 4 bits. It plays only with
-  FX on and the note button not muted (setting `sound`), and only after the first
+  FX on and SOUND on in OPTIONS (setting `sound`), and only after the first
   press or key. The modifier alert sounds once per round (setting `modifierHeard`, the round's seed key).
 - Storage errors must never stop the game: `js/storage.js` falls back to
   memory (taking what was already saved with it), and the album, the largest key, trims itself rather than fail.
