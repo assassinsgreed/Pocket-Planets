@@ -12,16 +12,19 @@ const SIGN = { good: '+', bad: '-' };
 /**
  * The traits as chips. A tap shows the trait's one-line description under them (a second tap
  * on the same chip hides it). Traits not yet learned read `???`.
+ * blurb: an element elsewhere to show the description in (the status strip's detail row); what
+ * is open there is `blurb.dataset.open` ("t0", "t1", ...), so other openers can share the row.
  */
-export function traitChips(traits) {
-  const blurb = h('p', { class: 'trait-blurb', 'aria-live': 'polite', hidden: true });
-  let open = null;
+export function traitChips(traits, { blurb: shared = null } = {}) {
+  const blurb = shared || h('p', { class: 'trait-blurb', 'aria-live': 'polite', hidden: true });
   const chips = traits.map((t, i) => {
     const hidden = t.hidden || !t.name;
+    const key = `t${i}`;
     const b = h('button', { type: 'button', class: `chip trait-chip${hidden ? ' unknown' : ` ${t.sign || ''}`}`, 'aria-expanded': 'false',
       onclick: () => {
-        open = open === i ? null : i;
-        chips.forEach((c, j) => c.setAttribute('aria-expanded', String(open === j)));
+        const open = blurb.dataset.open === key ? null : key;
+        if (open) blurb.dataset.open = open; else delete blurb.dataset.open;
+        blurb.dispatchEvent(new Event('detailchange'));
         blurb.hidden = open == null;
         if (open != null) blurb.textContent = hidden ? UNKNOWN : t.blurb;
       } },
@@ -29,7 +32,8 @@ export function traitChips(traits) {
     !hidden && SIGN[t.sign] ? h('span', { class: 'sign', 'aria-label': t.sign === 'good' ? ' (helps)' : ' (hurts)' }, ` ${SIGN[t.sign]}`) : null);
     return b;
   });
-  return h('div', { class: 'trait-box' }, h('div', { class: 'traits', role: 'group', 'aria-label': 'Traits' }, ...chips), blurb);
+  blurb.addEventListener('detailchange', () => chips.forEach((c, i) => c.setAttribute('aria-expanded', String(blurb.dataset.open === `t${i}`))));
+  return h('div', { class: 'trait-box' }, h('div', { class: 'traits', role: 'group', 'aria-label': 'Traits' }, ...chips), shared ? null : blurb);
 }
 
 /**

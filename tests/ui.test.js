@@ -703,6 +703,62 @@ test('surveyor: a tap on a trait shows its line, a second tap hides it; unknown 
   b.click();
   assert(blurb.hidden);
 });
+import { statusStrip, statsBlock } from '../js/ui/status.js';
+const stBlock = () => statsBlock({ label: 'Your stats', nums: [[3, 'played'], ['50%', 'survived']], pips: [true, false, null], pipsLabel: 'Last 14 days', none: 'not played' });
+const solarMax = { title: 'Solar Maximum', text: 'Flares double.' };
+test('status: strip shows surveyor, chips, modifier and stats', () => {
+  const s = statusStrip({ who: { v: sv, sub: 'SURVEYOR 1 · 0 YEARS LIVED' }, modifier: solarMax, stats: stBlock() });
+  const t = s.el.textContent;
+  for (const x of ['Fern Yeats · Scientist', 'SURVEYOR 1 · 0 YEARS LIVED', 'Solar Maximum', 'played']) assert(t.includes(x), x);
+  assert(s.el.querySelector('canvas.portrait'));
+  assert(s.el.querySelector('.status-detail').hidden);
+  s.unmount();
+});
+test('status: trait and modifier share one detail row', () => {
+  const s = statusStrip({ who: { v: sv }, modifier: solarMax, stats: stBlock() });
+  const chip = s.el.querySelector('.trait-chip'), mod = s.el.querySelector('.status-mod'), detail = s.el.querySelector('.status-detail');
+  chip.click();
+  assertEq(detail.textContent, 'Spots the odd thing.');
+  assert(!detail.hidden);
+  mod.click();
+  assertEq(detail.textContent, 'Flares double.');
+  assertEq(chip.getAttribute('aria-expanded'), 'false');
+  assertEq(mod.getAttribute('aria-expanded'), 'true');
+  mod.click();
+  assert(detail.hidden);
+  assertEq(mod.getAttribute('aria-expanded'), 'false');
+  s.unmount();
+});
+test('status: no surveyor, no modifier', () => {
+  const bare = statusStrip({ stats: stBlock() });
+  assert(!bare.el.querySelector('.status-who') && !bare.el.querySelector('.status-mod'));
+  const s = statusStrip({ who: { v: sv }, stats: stBlock() });
+  assert(s.el.querySelector('.status-who') && !s.el.querySelector('.status-mod'));
+  s.unmount();
+});
+test('status: hidden traits stay hidden', () => {
+  const s = statusStrip({ who: { v: sv }, modifier: solarMax, stats: stBlock() });
+  s.el.querySelectorAll('.trait-chip').forEach(c => c.click());
+  assert(!s.el.textContent.includes('Lab Rat') && !s.el.textContent.includes('Hates weather'));
+  s.unmount();
+});
+test('status: the fold opens and closes, and says so', () => {
+  let saw = null;
+  const s = statusStrip({ who: { v: sv }, stats: stBlock(), onFold: o => { saw = o; } });
+  const tog = s.el.querySelector('.brief-toggle');
+  assert(!s.el.classList.contains('open'));
+  tog.click();
+  assert(s.el.classList.contains('open') && saw === true);
+  assertEq(tog.getAttribute('aria-expanded'), 'true');
+  s.unmount();
+  assert(statusStrip({ who: { v: sv }, stats: stBlock(), open: true }).el.classList.contains('open'));
+});
+test('status: stats block', () => {
+  const b = stBlock();
+  assertEq(b.querySelectorAll('.num').length, 2);
+  assertEq([...b.querySelectorAll('.strip i')].map(i => i.className), ['w', 'l', '']);
+  assertEq(b.querySelector('.strip').getAttribute('aria-label'), 'Last 14 days');
+});
 test('surveyor: card, handover and crew memorial read right', () => {
   const c = surveyorCard(sv, { extra: [crewLine(1, 3)] });
   assert(c.el.textContent.includes('Fern Yeats · Scientist'));
