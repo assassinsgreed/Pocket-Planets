@@ -7,17 +7,22 @@ import { SHAPES } from '../js/render/shapes.js';
 
 const byId = new Map([...['worlds', 'skies', 'quirks', 'life', 'twists'].flatMap(k => CONTENT[k]), ...CONTENT.rares.flatMap(r => [r.world, r.sky, r.twist])].map(f => [f.id, f]));
 const abstractWorlds = CONTENT.worlds.filter(w => (w.tags || []).includes('abstract'));
+// The old cube is retired from wondersFrom on, so it has its own date; the rest start with the wonders or earlier.
+const liveWorlds = abstractWorlds.filter(w => !w.retired);
+const dateFor = w => (w.retired ? CONTENT.newFrom : CONTENT.wondersFrom);
 const N = 1500;
 const planets = [];
 for (let i = 0; i < N; i++) planets.push(...generateDay(addDays(CONTENT.newFrom, i), CONTENT, { modifier: null }));
 const isAbs = p => p.tags.includes('abstract');
 
-test('abstract: eleven worlds, one per shape, each drawn as its shape', () => {
-  assertEq(abstractWorlds.length, 11);
+test('abstract: eighteen worlds, one per shape, each drawn as its shape (the old cube is retired)', () => {
+  assertEq(abstractWorlds.length, 18);
+  assertEq(abstractWorlds.filter(w => w.retired).map(w => w.id).join(), 'w-cube');
   const shapes = abstractWorlds.map(w => w.visual.shape).sort();
   assertEq(JSON.stringify(shapes), JSON.stringify([...SHAPES].sort()));
   for (const w of abstractWorlds) {
     assert(w.fresh, `${w.id} not fresh`);
+    assert(w.retired || w.wonders || w.visual.shape !== 'puzzle', `${w.id} not gated`);
     assert(w.tags.includes(w.visual.shape) && ABSTRACT_TAGS.includes(w.visual.shape), `${w.id} lacks its shape tag`);
   }
 });
@@ -30,7 +35,9 @@ test('abstract: about one planet in ten, never on a pre-launch day', () => {
 
 test('abstract: every world turns up', () => {
   const seen = new Set(planets.filter(isAbs).map(p => p.world));
-  for (const w of abstractWorlds) assert(seen.has(w.id), `${w.id} never drawn`);
+  for (const w of liveWorlds) assert(seen.has(w.id), `${w.id} never drawn`);
+  // The old cube was drawn only in the days before the wonders; none after.
+  assert(!planets.some(p => p.world === 'w-cube' && p.key.slice(0, 10) >= CONTENT.wondersFrom), 'the retired cube turned up after wondersFrom');
 });
 
 test('abstract: closed rule holds both ways', () => {
@@ -50,7 +57,7 @@ test('abstract: a round never repeats a world, even when every slot rolls abstra
   for (let i = 0; i < 40; i++) {
     const day = generateDay(addDays(CONTENT.newFrom, i), content, { modifier: null });
     assertEq(new Set(day.map(p => p.world)).size, 4);
-    assert(day.every(p => isAbs(p) || p.rare), 'with eleven abstract worlds and chance 1, every slot but the rare one is abstract');
+    assert(day.every(p => isAbs(p) || p.rare), 'with many abstract worlds and chance 1, every slot but the rare one is abstract');
   }
   const one = { ...content, worlds: CONTENT.worlds.filter(w => !w.tags.includes('abstract') || w.id === abstractWorlds[0].id) };
   const day = generateDay(CONTENT.newFrom, one, { modifier: null });
@@ -59,7 +66,7 @@ test('abstract: a round never repeats a world, even when every slot rolls abstra
 });
 
 test('abstract: forcing one puts it in that slot', () => {
-  for (const w of abstractWorlds) assertEq(generateDay(CONTENT.newFrom, CONTENT, { abstract: { id: w.id, slot: 0 } })[0].world, w.id);
+  for (const w of abstractWorlds) assertEq(generateDay(dateFor(w), CONTENT, { abstract: { id: w.id, slot: 0 } })[0].world, w.id);
 });
 
 test('abstract: worlds that are not round survive about as often as round ones', () => {
@@ -76,14 +83,14 @@ test('abstract: each world survived on 15–85% of seeds', () => {
   for (const w of abstractWorlds) {
     let lived = 0;
     const n = 300;
-    for (let i = 0; i < n; i++) if (generateDay(`abs-${w.id}:${addDays(CONTENT.newFrom, i)}`, CONTENT, { abstract: { id: w.id, slot: 0 }, modifier: null })[0].fate.survived) lived++;
+    for (let i = 0; i < n; i++) if (generateDay(`abs-${w.id}-${i}:${dateFor(w)}`, CONTENT, { abstract: { id: w.id, slot: 0 }, modifier: null })[0].fate.survived) lived++;
     const pct = (100 * lived) / n;
     assert(pct >= 15 && pct <= 85, `${w.id}: ${pct.toFixed(0)}% survived`);
   }
 });
 
 test('abstract: each world has enough of its own content to vary', () => {
-  for (const w of abstractWorlds) {
+  for (const w of liveWorlds) {
     const tag = w.visual.shape;
     const own = k => CONTENT[k].filter(f => [...(f.requires || []), ...(f.requiresAny || [])].includes(tag));
     assert(own('skies').length >= 3, `${w.id} skies ${own('skies').length}`);
@@ -228,8 +235,29 @@ test('abstract: every abstract world is named for its shape, never an alien name
 });
 
 test('abstract: every world wears each of its looks', () => {
-  for (const w of abstractWorlds.filter(w => w.visual.variants)) {
+  for (const w of liveWorlds.filter(w => w.visual.variants)) {
     const looks = new Set(planets.filter(p => p.world === w.id).map(p => JSON.stringify(p.visual.palette)));
     assert(looks.size >= w.visual.variants.length, `${w.id}: ${looks.size} looks`);
   }
+});
+
+test('wonders: before wondersFrom nothing new and the old cube; from it, the cube is retired', () => {
+  const NEW = id => /^(w-puzzle|w-hulk|w-topiary|w-compass|w-carcass|w-cheese|w-flesh|w-dino)$/.test(id);
+  for (let i = 1; i <= 400; i++) {
+    for (const p of generateDay(addDays(CONTENT.wondersFrom, -i))) {
+      assert(!NEW(p.world), `${p.key}: ${p.world} before wondersFrom`);
+      assert(!p.fragments.some(f => byId.get(f) && byId.get(f).wonders), `${p.key}: wonders fragment before wondersFrom`);
+    }
+  }
+  for (let i = 0; i < 200; i++) {
+    for (const p of generateDay(addDays(CONTENT.wondersFrom, i))) {
+      assert(p.world !== 'w-cube', `${p.key}: retired cube`);
+      assert(!p.fragments.some(f => byId.get(f) && byId.get(f).retired), `${p.key}: retired fragment`);
+    }
+  }
+});
+test('wonders: the dinosaur world is ordinary, not abstract, and turns up', () => {
+  const dino = planets.filter(p => p.world === 'w-dino');
+  assert(dino.length >= 15, `${dino.length} dinosaur planets in ${N} days`);
+  assert(dino.every(p => !p.tags.includes('abstract')), 'dinosaurs are not abstract');
 });

@@ -44,6 +44,9 @@ const params = new URLSearchParams(location.search);
 const isLocal = ['localhost', '127.0.0.1'].includes(location.hostname);
 const dateOverride = isLocal && /^\d{4}-\d\d-\d\d$/.test(params.get('date') || '') ? params.get('date') : null;
 const today = dateOverride || localDateKey();
+// On a local dev server, content dated after today (surveyors, wonders, anything still behind a
+// `*From` date) is switched on so it can be tested before it ships. The live site never does this.
+if (isLocal) for (const k of Object.keys(CONTENT)) if (/From$/.test(k) && typeof CONTENT[k] === 'string' && CONTENT[k] > today) CONTENT[k] = today;
 
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let fx = store.getSetting('fx', !reducedMotion);

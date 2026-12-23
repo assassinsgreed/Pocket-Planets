@@ -13,6 +13,7 @@
   bash scripts/samples.sh "n=30&seed=batch-7"            any planets
   bash scripts/samples.sh "has=w-flat,qk-spill&n=12"      planets with any of these fragments (or id prefixes)
   bash scripts/samples.sh "tag=volcanic"                  planets with this tag
+  bash scripts/samples.sh "world=w-puzzle&n=10"           that abstract world, forced into slot 0 of every round
   Lived and died alternate where the sample allows, so both endings get read.
 -->
 <pre id="report">running…</pre>
@@ -26,12 +27,12 @@
   try {
     const q = new URLSearchParams(location.search);
     const n = +(q.get('n') || 30), seed = q.get('seed') || 'samples';
-    const has = (q.get('has') || '').split(',').filter(Boolean), tag = q.get('tag');
+    const has = (q.get('has') || '').split(',').filter(Boolean), tag = q.get('tag'), world = q.get('world');
     // surveyor=1: each round played by its own surveyor (the seed must hold a date from charactersFrom on,
     // e.g. seed=2027-01-05-sv); trait=1 keeps only years a trait mattered in, trait=decided only years one decided.
     const withSurveyor = q.get('surveyor'), traitOnly = q.get('trait');
     const sv = key => (withSurveyor && hasSurveyors(key) ? rollSurveyor(`${key}#surveyor`) : null);
-    const wants = p => (!has.length || p.fragments.some(id => has.some(h => id === h || id.startsWith(h)))) && (!tag || p.tags.includes(tag))
+    const wants = p => (!world || p.world === world) && (!has.length || p.fragments.some(id => has.some(h => id === h || id.startsWith(h)))) && (!tag || p.tags.includes(tag))
       && (!traitOnly || (traitOnly === 'decided' ? decided(p) : !!(p.fate.explain && p.fate.explain.traits)));
     // A trait decided the year: a guard saw a danger off on a year lived, or a trait made the killer worse or tipped the roll.
     function decided(p) {
@@ -44,7 +45,7 @@
     for (let i = 0; picked.length < n && i < 4000; i++) {
       const key = `${seed}:${i}`;
       const s = sv(key);
-      generateDay(key, CONTENT, s ? { surveyor: s } : {}).forEach((p, slot) => {
+      generateDay(key, CONTENT, { ...(s ? { surveyor: s } : {}), ...(world ? { abstract: { id: world, slot: 0 } } : {}) }).forEach((p, slot) => {
         p.surveyor = s;
         if (picked.length >= n || !wants(p)) return;
         const item = { p, ref: `${key}~${slot}` };
