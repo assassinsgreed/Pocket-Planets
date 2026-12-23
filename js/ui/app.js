@@ -12,7 +12,8 @@ import { startStarfield } from '../render/starfield.js';
 import { CONTENT } from '../content/index.js';
 import { slotForKey, isAdvanceKey, ownsKeys, isTyping } from './keys.js';
 import { explainSummary, luckLine, traitLine, traitName } from './explain.js';
-import { pipBlock, fmtStats, facts, factItems, planetView, planetDetail, pickFlag, unlockLabel } from './detail.js';
+import { pipBlock, fmtStats, facts, factItems, planetView, yearHeading, unlockLabel } from './detail.js';
+import { outcomePanel, rollUp, decider } from './outcome.js';
 import { helpPages } from './help.js';
 import { openAlbum } from './album.js';
 import { albumEntry, surveyorSnapshot } from '../album.js';
@@ -22,10 +23,13 @@ import { crewSurveyor, classOf } from '../surveyor.js';
 import { generateDay } from '../generator.js';
 import { codexGoals } from '../codex.js';
 import { groupRegister, incidentNo, killers } from '../register.js';
-import { sparkles, rareBadge } from './rare.js';
+import { rareBadge, rareTitle } from './rare.js';
 import { shareCardBlob } from '../sharecard.js';
 import { mountSolarMap } from './solar.js';
-import { pollPanel } from './poll.js';
+import { pollShares } from './poll.js';
+import { cardRow } from './cards.js';
+import { trackTicks, earlierEntries } from './diary.js';
+import { entryMood } from './mood.js';
 import { optionsPanel, iconSvg, PLANET_RING, LEDGER, QUESTION, SLIDERS } from './shell.js';
 import { sendPick, fetchPoll } from '../poll.js';
 
@@ -145,14 +149,17 @@ $('#tb-planets').addEventListener('click', () => { closeOptions(); if (modal.ope
 
 // ── helpers ────────────────────────────────────────────────────────────────
 // revealed: draw secret story features in full (only once the year is over).
-function planetCanvas(planet, label, { revealed = false } = {}) {
+// turnable: false for a planet inside a button (the card row's), where a drag would fight the tap.
+function planetCanvas(planet, label, { revealed = false, turnable = true } = {}) {
   const c = h('canvas', { class: 'planet', role: 'img', 'aria-label': label });
-  const un = mountPlanet(c, planet, { revealed, turnable: true });
+  const un = mountPlanet(c, planet, { revealed, turnable });
   unmounts.push(un);
   c.reveal = un.reveal;
+  c.turnTo = un.turnTo;
   return c;
 }
-function resetScreen() { unmounts.forEach(u => u()); unmounts = []; pickStatus = null; screenKeys = null; inDiary = false; clearUnlockToasts(); clear(screen); }
+// The status strip shows on the pick screen only (renderStats): the diary has its day counter, the reveal its stat boxes.
+function resetScreen() { unmounts.forEach(u => u()); unmounts = []; pickStatus = null; screenKeys = null; inDiary = false; clearUnlockToasts(); clear(screen); clear(statsEl); statsEl.hidden = true; }
 // Keys reach the screen only with no dialog open and nobody typing.
 document.addEventListener('keydown', e => {
   if (modal.open || e.defaultPrevented || isTyping(e.target) || !screenKeys) return;
@@ -221,7 +228,7 @@ function renderPick() {
     // Only marked heard if it played: on a fresh load, audio can't start before the first tap.
     if (store.getSetting('modifierHeard', null) !== current.seedKey && play('modifier')) store.setSetting('modifierHeard', current.seedKey);
   }
-  if (view === 'map') renderPickMap(); else renderPickList();
+  renderPickCards(view);
   renderStats();
 }
 
@@ -239,95 +246,60 @@ function roundTraitName(round) {
   return id => (!known || known.has(id) ? traitName(id) : null);
 }
 
-// The card's contents: picture, name, PIP, stats, Live here, and the facts.
-function cardBody(p, i, onfocus) {
+// The brochure under the card row: name, PIP, stats and Live here, then every fact. Always
+// open: the planet's information is never behind a tap.
+function brochureBody(p, i) {
   return [
     h('div', { class: 'top' },
-      p.rare ? h('div', { class: 'rare-wrap' }, planetCanvas(p, `Planet ${ROMAN[i]}: ${p.name}, a rare world`), sparkles()) : planetCanvas(p, `Planet ${ROMAN[i]}: ${p.name}`),
       h('div', { class: 'head' },
         p.rare ? rareBadge() : null,
         h('div', { class: 'label' }, h('span', {}, `${ROMAN[i]} · ${p.name}`)),
         pipBlock(p.pip),
-        h('div', { class: 'statsline' }, fmtStats(p.stats)),
-        h('button', { type: 'button', class: 'gold', onclick: () => doPick(i), onfocus }, 'Live here'))),
+        h('div', { class: 'statsline' }, fmtStats(p.stats))),
+      h('button', { type: 'button', class: 'gold live', onclick: () => doPick(i) }, 'Live here')),
     facts(factItems(p, { twist: false })),
   ];
 }
 
-// The map: the planets circle a sun; choosing one shows its card in the panel.
-function renderPickMap() {
-  const box = h('div', { class: 'solar-box' });
-  screen.append(box);
-  const map = mountSolarMap(box, current.planets, {
-    details: i => h('div', { class: 'details' }, ...cardBody(current.planets[i], i)),
-    mount: (canvas, planet) => mountPlanet(canvas, planet),
-    seed: current.seedKey,
-    moving: () => fx && !reducedMotion,
+// Both views: the four cards in a row, and the chosen planet's brochure under them; Map view
+// puts the solar map above them (beside them, on wide screens).
+function renderPickCards(view) {
+  const planets = current.planets;
+  const brochure = h('section', { class: 'planet-card brochure-card panel', 'aria-live': 'polite' });
+  let map = null;
+  const show = (i, { focus = false } = {}) => {
+    row.select(i);
+    if (map) map.select(i);
+    clear(brochure).append(...brochureBody(planets[i], i));
+    if (focus) brochure.querySelector('button.live').focus({ preventScroll: true });
+  };
+  const row = cardRow(planets, {
+    selected: 0,
+    canvas: (p, i) => planetCanvas(p, `Planet ${ROMAN[i]}: ${p.name}`, { turnable: false }),
+    onSelect: i => { play('select'); show(i); },
   });
-  unmounts.push(map.destroy);
-  // 1–4 and the arrows choose a planet and focus its Live here, so Enter picks it. Esc closes the sheet.
-  screenKeys = e => {
-    if (e.key === 'Escape') { map.closeSheet(); return; }
-    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: 3, ArrowUp: 3 }[e.key];
-    const i = step ? ((map.selected ?? (step === 1 ? 3 : 0)) + step) % 4 : slotForKey(e);
-    if (i == null) return;
-    e.preventDefault();
-    if (i !== map.selected) play('select');
-    map.select(i, { focus: true });
-  };
-}
-
-function renderPickList() {
-  const grid = h('div', { class: 'grid', role: 'group', 'aria-label': 'Choose a planet' });
-  let cursor = 0;
-  const cards = current.planets.map((p, i) => {
-    const card = h('div', { class: 'planet-card panel', 'aria-label': `Planet ${ROMAN[i]}` }, ...cardBody(p, i, () => setCursor(i)));
-    // Mouse only: on touch screens a tap would move the cursor before the button's click.
-    card.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') setCursor(i); });
-    return card;
-  });
-  // On phones the cards are a swiping carousel; the I–IV tabs show where you are and jump.
-  const dots = h('div', { class: 'dots', role: 'tablist', 'aria-label': 'Planets' });
-  const dotButtons = cards.map((_, i) => h('button', { type: 'button', role: 'tab', 'aria-label': `Planet ${ROMAN[i]}`, onclick: () => { setCursor(i); scrollToCard(i); } }, ROMAN[i]));
-  dots.append(...dotButtons);
-  const setCursor = i => {
-    cursor = i;
-    cards.forEach((c, j) => c.classList.toggle('cursor', i === j));
-    dotButtons.forEach((b, j) => b.setAttribute('aria-selected', String(i === j)));
-  };
-  const carousel = () => narrow.matches && grid.scrollWidth > grid.clientWidth + 4;
-  const scrollToCard = i => {
-    if (!carousel()) return;
-    const c = cards[i];
-    grid.scrollTo({ left: c.offsetLeft - (grid.clientWidth - c.offsetWidth) / 2, behavior: fx && !reducedMotion ? 'smooth' : 'auto' });
-  };
-  // Follow the swipe: the card nearest the middle is the one you're on.
-  let raf = 0;
-  grid.addEventListener('scroll', () => {
-    if (raf) return;
-    raf = requestAnimationFrame(() => {
-      raf = 0;
-      const mid = grid.scrollLeft + grid.clientWidth / 2;
-      let best = 0;
-      cards.forEach((c, j) => { if (Math.abs(c.offsetLeft + c.offsetWidth / 2 - mid) < Math.abs(cards[best].offsetLeft + cards[best].offsetWidth / 2 - mid)) best = j; });
-      if (best !== cursor) setCursor(best);
+  const side = h('div', { class: 'pick-cards' }, row.el, brochure);
+  if (view === 'map') {
+    const box = h('div', { class: 'solar-box' });
+    screen.append(h('div', { class: 'pick-map' }, box, side));
+    map = mountSolarMap(box, planets, {
+      mount: (canvas, planet) => mountPlanet(canvas, planet),
+      seed: current.seedKey,
+      moving: () => fx && !reducedMotion,
+      onSelect: i => { play('select'); show(i); },
     });
-  }, { passive: true });
-  const focusCard = i => { if (i !== cursor) play('select'); setCursor(i); cards[i].querySelector('button').focus({ preventScroll: true }); scrollToCard(i); };
-  setCursor(0);
-  grid.append(...cards);
-  screen.append(dots, grid);
-  grid.addEventListener('keydown', e => {
-    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { focusCard((cursor + 1) % 4); e.preventDefault(); }
-    if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { focusCard((cursor + 3) % 4); e.preventDefault(); }
-  });
-  // 1–4 jump to a planet and focus its button, so Enter picks it.
+    unmounts.push(map.destroy);
+  } else screen.append(h('div', { class: 'pick-list' }, side));
+  show(0);
+  // 1–4 and the arrows choose a planet and focus its Live here, so Enter picks it.
   screenKeys = e => {
-    const i = slotForKey(e);
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: 3, ArrowUp: 3 }[e.key];
+    if (step && ownsKeys(e.target) && !e.target.closest('.pcard, .live')) return;
+    const i = step ? (row.selected + step) % 4 : slotForKey(e);
     if (i == null) return;
     e.preventDefault();
-    focusCard(i);
-    (carousel() ? grid : cards[i]).scrollIntoView({ block: 'nearest' });
+    if (i !== row.selected) play('select');
+    show(i, { focus: true });
   };
 }
 
@@ -353,21 +325,32 @@ function renderJourney(newLore, newIncident = null, newRare = null, bestBefore =
   const i = current.picked;
   const p = current.planets[i];
   const { log } = p.fate;
-  const page = h('ol', { class: 'log diary-page', 'aria-live': 'polite' });
-  const pane = h('div', { class: 'diary-pane' }, page);
+  // The stage: the planet beside a day counter, the year track, the entries read so far stacked
+  // up, and the entry being read in a text box. The planet reacts to that entry (js/ui/mood.js).
   const back = h('button', { type: 'button', class: 'back' }, '\u25C0\uFE0E Prev');
   const next = h('button', { type: 'button', class: 'gold next' }, 'Next \u25B6\uFE0E'); // ▶ is in the pixel font (▸ isn't); FE0E stops iOS drawing it as an emoji
-  const skip = h('button', { type: 'button', class: 'skip', 'aria-label': 'Skip to the end' }, 'Skip', h('span', { class: 'wide' }, ' to the end'));
+  const skip = h('button', { type: 'button', class: 'skip', 'aria-label': 'Skip to the end' }, 'Skip \u25B6\u25B6\uFE0E');
   const canvas = planetCanvas(p, `Planet ${ROMAN[i]}: ${p.name}`);
-  const hint = h('div', { class: 'sub hint', 'aria-hidden': 'true' }, matchMedia('(pointer: coarse)').matches ? 'TAP THE DIARY TO READ ON' : 'CLICK OR PRESS SPACE TO READ ON');
-  const panel = h('div', { class: 'journey panel' },
-    h('div', { class: 'journey-head' },
-      canvas,
-      h('div', {}, h('div', { class: 'name' }, `${ROMAN[i]} · ${p.name}`), h('div', { class: 'sub' }, 'YOUR YEAR ON THE PLANET'), hint)),
+  const hint = h('div', { class: 'sub hint', 'aria-hidden': 'true' }, matchMedia('(pointer: coarse)').matches ? 'TAP TO READ ON' : 'CLICK OR PRESS SPACE TO READ ON');
+  const dayNum = h('div', { class: 'day-big' });
+  const track = h('div', { class: 'year-track', 'aria-hidden': 'true' }, h('span', { class: 'yt-end' }, 'DAY 365'));
+  const stack = h('ol', { class: 'log stack' });
+  const tag = h('span', { class: 'tb-tag' });
+  const textEl = h('div', { class: 'tb-text' });
+  const more = h('span', { class: 'tb-more', 'aria-hidden': 'true' }, '\u25BC\uFE0E');
+  const textbox = h('div', { class: 'textbox', 'aria-live': 'polite' }, tag, textEl, more);
+  const planetBox = h('div', { class: 'stage-planet' }, canvas, h('div', { class: 'stage-sparks', 'aria-hidden': 'true' }));
+  const panel = h('div', { class: 'journey stage panel' },
+    h('div', { class: 'stage-head' },
+      h('div', {}, h('div', { class: 'name' }, `${ROMAN[i]} · ${p.name}`), h('div', { class: 'sub' }, 'YOUR YEAR'), hint), skip),
     modifierBanner(current),
-    pane,
-    h('div', { class: 'actions' }, back, skip, next));
+    track,
+    h('div', { class: 'stage-body' },
+      h('div', { class: 'stage-left' }, planetBox,
+        h('div', { class: 'daybox', 'aria-hidden': 'true' }, h('div', { class: 'lbl' }, 'DAY'), dayNum, h('div', { class: 'lbl' }, 'OF 365'))),
+      h('div', { class: 'stage-right' }, stack, textbox, h('div', { class: 'actions' }, back, next))));
   screen.append(panel);
+  const pane = textbox;
 
   // at: the entry on the page. seen: how many entries have been read (only those type out).
   let at = -1, seen = 0, busy = false, pressBusy = false, done = false;
@@ -386,14 +369,32 @@ function renderJourney(newLore, newIncident = null, newRare = null, bestBefore =
     const fresh = n >= seen;
     seen = Math.max(seen, n + 1);
     // no total in the label: a short diary would give away a lost year
-    const li = logItem(e, fresh ? '' : e.text, `ENTRY ${n + 1}: `);
-    clear(page).append(li);
+    tag.textContent = `DAY ${e.day} \u00b7 ENTRY ${n + 1}`;
+    textbox.className = `textbox ${e.tone}`;
+    dayNum.textContent = String(e.day);
+    // ticks for the entries read so far only: the track never shows how far there is to go
+    track.querySelectorAll('.tick').forEach(t => t.remove());
+    for (const t of trackTicks(log, seen)) {
+      const tick = h('i', { class: 'tick' });
+      tick.style.left = `${t.pct}%`;
+      track.append(tick);
+    }
+    // ▼ over the day on show (going back, an earlier one)
+    const here = h('i', { class: 'tick here' }); here.style.left = `${trackTicks([e], 1)[0].pct}%`; track.append(here);
+    clear(stack).append(...earlierEntries(log, n).map(x => logItem(x)));
+    stack.scrollTop = stack.scrollHeight;
+    // the planet reacts to this entry, and turns a little further through the year
+    panel.dataset.mood = entryMood(e) || '';
+    panel.classList.remove('react'); void panel.offsetWidth; panel.classList.add('react');
+    if (canvas.turnTo) canvas.turnTo((e.day / 365) * Math.PI * 2, 0);
     syncButtons();
     pane.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-    if (!fresh) return;
+    if (!fresh) { textEl.textContent = e.text; more.hidden = false; return; }
+    more.hidden = true;
     busy = true;
-    await typeInto(li.querySelector('.text'), e.text, { cps: 55 });
+    await typeInto(textEl, e.text, { cps: 55 });
     busy = false;
+    if (at === n) more.hidden = false;
   };
   // Past the last entry: the reveal, animated (the verdict pops, its line types out, the sound
   // plays), with the unlock toasts.
@@ -403,7 +404,7 @@ function renderJourney(newLore, newIncident = null, newRare = null, bestBefore =
     skipAll();
     // After this press is through: the typewriter finishes everything on a Space/Enter keydown,
     // which would cut the verdict's line short as it starts.
-    setTimeout(() => { if (!panel.isConnected) return; renderReveal(true, newLore, newIncident, newRare, newTraits); scrollPageTop(); });
+    setTimeout(() => { if (!panel.isConnected) return; renderReveal(true, newLore, newIncident, newRare, newTraits, bestBefore); scrollPageTop(); });
   };
   const forward = () => { if (atEnd()) finish(); else show(at + 1); };
   const backward = () => { if (at > 0) show(at - 1); };
@@ -434,59 +435,66 @@ function renderJourney(newLore, newIncident = null, newRare = null, bestBefore =
   skip.onclick = finish;
   show(0);
   next.focus();
-  // This pick is already saved; the stats leave it out until the reveal, so they don't spoil it.
-  renderStats({ hideCurrent: true, bestBefore });
 }
 
 // ── reveal ─────────────────────────────────────────────────────────────────
-// animate: straight from the diary (the verdict pops, its line types out, the sound plays);
-// false when coming back to it (a reload, a mode switch).
-function renderReveal(animate, newLore = [], newIncident = null, newRare = null, newTraits = []) {
+// animate: straight from the diary (the verdict pops, the stats count up, the sound plays);
+// false when coming back to it (a reload, a mode switch). bestBefore: the best run before this
+// pick, so endless's count starts where the diary left it.
+function renderReveal(animate, newLore = [], newIncident = null, newRare = null, newTraits = [], bestBefore = endlessBest(store)) {
   resetScreen(); header();
   const picked = current.picked;
   const pickedPlanet = current.planets[picked];
   const fate = pickedPlanet.fate;
+  const daily = current.mode === 'daily';
 
-  // The result card, one layout in both modes: the verdict (and why, and the round's modifier)
-  // | a side column. Daily's side is the crew poll, with Share and the countdown to new planets;
-  // endless's is Next planets and the countdown to the run's end. On a phone they stack.
-  const big = h('div', { class: 'big' }, fate.survived ? 'YOU SURVIVED' : 'YOU DIED');
-  // How the year ended (hidden on phones to save space: the diary already tells it).
-  const line = h('div', { class: 'line' });
-  // Why it went that way: what killed or saved you, and whether luck came into it.
+  // The outcome: stamp and verdict, why, SHARE (daily) or Next planets (endless) beside the
+  // countdown, and the stats as four boxes that count up from before this pick.
   const why = [explainSummary(pickedPlanet), traitLine(pickedPlanet), luckLine(pickedPlanet)].filter(Boolean);
-  const whyEl = why.length ? h('div', { class: 'why-sum' }, ...why.map(t => h('div', {}, t))) : null;
-  const verdict = h('div', { class: `verdict ${fate.survived ? 'alive' : 'dead'}${animate ? ' pop' : ''}` }, big, line, whyEl, modifierBanner(current));
-  const side = current.mode === 'daily'
-    ? pollPanel({
-      yourSlot: picked, names: current.planets.map(p => p.name), load: pollLoader(current.seedKey),
-      actions: [countdownEl('NEXT PLANETS IN'), h('button', { type: 'button', class: 'gold', onclick: share, 'aria-label': 'Share result' }, 'Share')],
-      card: false,
-    })
-    : h('div', { class: 'side-actions' },
-      handover(current),
-      h('button', { type: 'button', class: 'gold', onclick: () => { withDebugMod(nextEndlessRound(current, store)); renderPick(); scrollPageTop(); } }, 'Next planets \u25B6\uFE0E'),
-      countdownEl('RUN ENDS IN'));
+  const line = h('div', { class: 'o-line' });
+  const actions = daily
+    ? [h('button', { type: 'button', class: 'gold o-share', onclick: share, 'aria-label': 'Share result' }, 'Share'), countdownEl('NEXT PLANETS')]
+    : [h('button', { type: 'button', class: 'gold o-share', onclick: () => { withDebugMod(nextEndlessRound(current, store)); renderPick(); scrollPageTop(); } }, 'Next planets \u25B6\uFE0E'), countdownEl('RUN ENDS IN')];
+  const now = statsData();
+  const before = animate ? statsData({ hideCurrent: true, bestBefore }) : now;
+  const out = outcomePanel({
+    survived: fate.survived, dayLine: `DAY ${fate.day} \u00b7 ${pickedPlanet.name.toUpperCase()}`, why, line,
+    modifier: modifierBanner(current), actions,
+    stats: before.nums.map(([v, l]) => [v, l.toUpperCase()]), pips: statsPips(now),
+    extra: daily ? [] : [handover(current)].filter(Boolean),
+  });
+  if (animate) out.el.classList.add('pop');
+  unmounts.push(rollUp(out.boxes, before.nums.map(n => n[0]), now.nums.map(n => n[0]),
+    { animate: animate && fx && !reducedMotion, tick: () => play('blip'), flash: daily ? [2, 3] : [3] }));
 
-  const tabs = h('div', { class: 'tabs', role: 'tablist' });
-  const panel = h('div', { class: 'panel', role: 'tabpanel' });
+  // The four cards: how each year went, and the crew poll (daily) as a bar on each.
   let shown = picked;
-  const tabButtons = current.planets.map((p, i) => h('button', {
-    type: 'button', role: 'tab', 'aria-selected': String(i === shown),
-    onclick: () => show(i),
-  }, ROMAN[i], h('span', { class: 'mark' },
-    i === picked ? pickFlag() : null,
-    p.fate.survived
-      ? h('span', { class: 'px px-check', title: 'Survived', 'aria-label': 'survived' })
-      : h('span', { class: 'px px-skull', title: 'Died', 'aria-label': 'died' }))));
-  tabs.append(...tabButtons);
-
+  const row = cardRow(current.planets, {
+    selected: picked, reveal: { picked },
+    canvas: (p, i) => planetCanvas(p, `Planet ${ROMAN[i]}: ${p.name}`, { revealed: true, turnable: false }),
+    onSelect: i => show(i),
+  });
+  if (daily) {
+    row.setPoll('loading');
+    pollShares({ yourSlot: picked, load: pollLoader(current.seedKey) })
+      .then(r => row.setPoll(r))
+      .catch(e => { console.warn('poll: not loaded', e); row.setPoll('lost'); });
+  }
+  const panel = h('section', { class: 'panel reveal-detail', 'aria-live': 'polite' });
+  // the phone's folds stay as you left them when you choose another card
+  const folds = { year: false, planet: false };
   const show = (i, typing = false) => {
     shown = i;
-    tabButtons.forEach((b, j) => b.setAttribute('aria-selected', String(i === j)));
-    unmounts.forEach(u => u()); unmounts = [];
-    clear(panel).append(detail(current.planets[i], i, typing));
+    row.select(i);
+    detailUnmounts.forEach(u => u()); detailUnmounts = [];
+    clear(panel).append(...revealDetail(current.planets[i], i, { typing, folds }));
   };
+  let detailUnmounts = [];
+  unmounts.push(() => detailUnmounts.forEach(u => u()));
+  // phone and desktop lay a planet out differently: switching across 720px lays it out again
+  const relay = () => show(shown);
+  narrow.addEventListener('change', relay);
+  unmounts.push(() => narrow.removeEventListener('change', relay));
 
   // Anything this pick unlocked, as toasts. Codex: one however many unlocked (a first play can
   // open five); the Codex stars the new entries, so the titles are there one tap away.
@@ -497,43 +505,71 @@ function renderReveal(animate, newLore = [], newIncident = null, newRare = null,
   const incident = newIncident && killers().find(k => k.id === newIncident);
   if (newRare) chips.push(h('button', { type: 'button', class: 'chip rare-chip', onclick: () => showAlbum('planets') }, unlockLabel('rare')));
   if (incident) chips.push(h('button', { type: 'button', class: 'chip incident-chip', onclick: () => openRegister(undefined, newIncident) }, unlockLabel('incident', incidentNo(incident.num))));
-  // A random trait shown for the first time: the toast takes you to the Surveyor block.
-  for (const id of newTraits) chips.push(h('button', { type: 'button', class: 'chip trait-learned', onclick: () => { show(picked); panel.querySelector('.surveyor')?.scrollIntoView({ block: 'center' }); } },
-    unlockLabel('trait', traitName(id))));
+  // A random trait shown for the first time: the toast takes you to the Surveyor block (in THE PLANET, on phones).
+  for (const id of newTraits) chips.push(h('button', { type: 'button', class: 'chip trait-learned', onclick: () => {
+    folds.planet = true; show(picked); panel.querySelector('.surveyor')?.scrollIntoView({ block: 'center' });
+  } }, unlockLabel('trait', traitName(id))));
   if (chips.length) {
     setTimeout(() => play('codex'), animate ? 900 : 250);
     unlockToasts(chips);
   }
 
-  screen.append(h('section', { class: 'result-card panel' }, verdict, h('aside', { class: 'reveal-side' }, side)),
-    h('div', { class: 'reveal-main' }, tabs, panel));
-
+  screen.append(h('div', { class: 'reveal' }, out.el, row.el, panel));
   show(picked, animate);
   if (animate) {
     play(fate.survived ? 'survive' : 'death');
     typeInto(line, fate.line, { cps: 45 });
   } else line.textContent = fate.line;
-  renderStats();
 }
 
-// One planet on the reveal, as the Records show it too (js/ui/detail.js).
-function detail(p, i, typing) {
-  // Phones hide the brochure on the reveal (css), so don't type it out with its tick sound.
-  if (globalThis.matchMedia?.('(max-width: 720px)').matches) typing = false;
+// One planet under the reveal's cards. Phones: how its year ended (the last entry and the fact
+// that decided it), then THE YEAR and THE PLANET folded. Wider: its facts on the left and its
+// year on the right, in a box of its own that scrolls.
+function revealDetail(p, i, { typing = false, folds }) {
   const isPick = i === current.picked;
-  let extra = [];
+  const v = planetView(p, { isPick, label: `${ROMAN[i]} \u00b7 ${p.name}`, traitName: roundTraitName(current) });
+  const head = [
+    v.rare ? rareBadge() : null,
+    h('div', { class: 'name' }, v.label),
+    v.rare ? rareTitle(v.rare) : null,
+    h('h3', { class: `log-head ${v.survived ? 'alive' : 'dead'}` }, yearHeading(isPick, v.survived)),
+  ];
   // Your own pick shows who played it.
-  const v = isPick && surveyorSnapshot(current);
-  if (v) {
-    const c = surveyorCard(v, { className: 'block' });
+  const sv = isPick && surveyorSnapshot(current);
+  let surveyor = [];
+  if (sv) {
+    const c = surveyorCard(sv, { className: 'block' });
     unmounts.push(c.unmount);
-    extra = [h('h3', { class: 'sv-head' }, 'SURVEYOR'), c.el];
+    surveyor = [h('h3', { class: 'sv-head' }, 'SURVEYOR'), c.el];
   }
-  return planetDetail(planetView(p, { isPick, label: `${ROMAN[i]} · ${p.name}`, traitName: roundTraitName(current) }), {
-    canvas: () => planetCanvas(p, `Planet ${ROMAN[i]}: ${p.name}`, { revealed: true }),
-    extra,
-    writeBrochure: typing ? (el, t) => typeInto(el, t, { cps: 90 }) : undefined,
-  });
+  const year = h('ol', { class: 'log' }, v.log.map(e => logItem(e)));
+  const factsPart = [
+    pipBlock(v.pip),
+    v.stats && fmtStats(v.stats) ? h('div', { class: 'statsline' }, fmtStats(v.stats)) : null,
+    v.luck ? h('div', { class: 'why-sum small' }, v.luck) : null,
+    facts(v.facts),
+    ...surveyor,
+  ];
+  if (narrow.matches) {
+    const last = v.log[v.log.length - 1];
+    const d = decider(p, isPick, { traitName: roundTraitName(current) });
+    const ending = h('div', { class: 'ending' },
+      last ? h('ol', { class: 'log' }, logItem(last)) : null,
+      d ? h('div', { class: 'decider' }, h('span', { class: `why why-${d.kind}` }, d.chip), h('div', { class: 'dtext' }, d.text)) : null);
+    const yearFold = fold('THE YEAR', `${v.log.length} ${v.log.length === 1 ? 'ENTRY' : 'ENTRIES'}`, { open: folds.year }, year);
+    const planetFold = fold('THE PLANET', `${v.facts.length} ${v.facts.length === 1 ? 'FACT' : 'FACTS'}`, { open: folds.planet }, ...factsPart);
+    yearFold.addEventListener('toggle', () => { folds.year = yearFold.open; });
+    planetFold.addEventListener('toggle', () => { folds.planet = planetFold.open; });
+    return [...head.filter(Boolean), ending, h('div', { class: 'reveal-folds' }, yearFold, planetFold)];
+  }
+  const brochure = v.brochure ? h('div', { class: 'brochure' }) : null;
+  if (brochure) {
+    const text = `BRIGHTWELL SAYS: ${v.brochure}`;
+    if (typing) typeInto(brochure, text, { cps: 90 }); else brochure.textContent = text;
+  }
+  return [...head.filter(Boolean), h('div', { class: 'reveal-cols' },
+    h('div', { class: 'rc-facts' }, factsPart[0], brochure, ...factsPart.slice(1)),
+    h('div', { class: 'rc-year' }, h('h3', { class: 'year-count' }, `THE YEAR \u00b7 ${v.log.length} ${v.log.length === 1 ? 'ENTRY' : 'ENTRIES'}`), h('div', { class: 'year-scroll' }, year)))];
 }
 
 // After an endless death: the fallen surveyor listed as missing, and who Brightwell sends next.
@@ -606,21 +642,26 @@ async function share() {
 // One bar for both modes. Daily: played, survived %, streak, best streak, the last 14 days.
 // Endless: this run's rounds, survived, survived %, the best run, its last 14 rounds.
 // During the diary the pick being read is left out (hideCurrent), so nothing gives it away.
-function renderStats({ hideCurrent = false, bestBefore = endlessBest(store) } = {}) {
-  clear(statsEl);
-  let stats;
+// The numbers and pips for either mode; hideCurrent leaves today's pick out (the reveal counts
+// up from those).
+function statsData({ hideCurrent = false, bestBefore = endlessBest(store) } = {}) {
   if (current.mode === 'endless') {
     const st = endlessStats(current, hideCurrent ? bestBefore : endlessBest(store), { hideCurrent });
-    stats = statsBlock({ label: 'Your endless run', nums: [[st.played, 'played'], [st.survived, 'survived'], [`${st.rate}%`, 'survival'], [st.best, 'best run']],
-      pips: st.strip, pipsLabel: 'Last 14 rounds', none: 'not played' });
-  } else {
-    const history = store.history();
-    if (hideCurrent) delete history[today];
-    const st = computeStats(history, today);
-    stats = statsBlock({ label: 'Your stats', nums: [[st.played, 'played'], [`${st.rate}%`, 'survived'], [st.streak, 'streak'], [st.best, 'best']],
-      pips: st.strip, pipsLabel: 'Last 14 days', none: 'not played' });
+    return { label: 'Your endless run', nums: [[st.played, 'played'], [st.survived, 'survived'], [`${st.rate}%`, 'survival'], [st.best, 'best run']],
+      pips: st.strip, pipsLabel: 'Last 14 rounds', none: 'not played' };
   }
-  const s = statusStrip({ ...(pickStatus || {}), stats });
+  const history = store.history();
+  if (hideCurrent) delete history[today];
+  const st = computeStats(history, today);
+  return { label: 'Your stats', nums: [[st.played, 'played'], [`${st.rate}%`, 'survived'], [st.streak, 'streak'], [st.best, 'best']],
+    pips: st.strip, pipsLabel: 'Last 14 days', none: 'not played' };
+}
+// The 14 pips alone, for the reveal's stat boxes.
+const statsPips = d => statsBlock(d).querySelector('.strip');
+function renderStats() {
+  clear(statsEl);
+  statsEl.hidden = false;
+  const s = statusStrip({ ...(pickStatus || {}), stats: statsBlock(statsData()) });
   unmounts.push(s.unmount);
   statsEl.append(s.el);
 }

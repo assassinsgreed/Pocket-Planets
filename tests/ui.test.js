@@ -302,30 +302,28 @@ test('orbits: tipped any way, the system stays in the map and clear of the sun f
 });
 
 import { mountSolarMap } from '../js/ui/solar.js';
-test('solar map: four planet buttons; choosing one fills the panel; destroy cleans up', () => {
+test('solar map: four numbered planet buttons; a tap chooses and tells; destroy cleans up', () => {
   const box = document.createElement('div');
   box.style.width = '600px';
   document.body.append(box);
   const planets = [10, 60, -30, 20].map((tempC, i) => ({ name: `P${i}`, stats: { tempC } }));
-  let unmounted = 0, chosen = null;
-  const map = mountSolarMap(box, planets, {
-    details: i => { const d = document.createElement('div'); d.className = 'd'; d.textContent = `details ${i}`; d.append(document.createElement('button')); d.lastChild.className = 'gold'; return d; },
-    mount: () => () => unmounted++, seed: 'x', onSelect: i => { chosen = i; },
-  });
+  let unmounted = 0;
+  const chosen = [];
+  const map = mountSolarMap(box, planets, { mount: () => () => unmounted++, seed: 'x', onSelect: i => chosen.push(i) });
   const btns = box.querySelectorAll('.orbit-planet');
   assertEq(btns.length, 4);
   assertEq(btns[0].getAttribute('aria-label'), 'Planet I: P0');
-  assert(box.querySelector('.solar-panel .shown .hint'), 'hint before any choice');
+  assertEq([...btns].map(b => b.querySelector('.orbit-name').textContent), ['I', 'II', 'III', 'IV']);
+  assert(!box.querySelector('.solar-panel'), 'no panel of its own');
   btns[2].click();
-  assertEq(chosen, 2);
-  assertEq(box.querySelector('.solar-panel .shown .d').textContent, 'details 2');
-  assertEq(box.querySelectorAll('.solar-panel .shown').length, 1);
+  assertEq(chosen, [2]);
   assertEq(btns[2].getAttribute('aria-pressed'), 'true');
   assertEq(btns[0].getAttribute('aria-pressed'), 'false');
   assert(box.querySelector('.ring.chosen'), 'its ring is marked');
-  map.select(1, { focus: true });
-  assertEq(document.activeElement, box.querySelector('.solar-panel .shown button.gold'));
-  assertEq(box.querySelector('.solar-panel .shown .d').textContent, 'details 1');
+  map.select(1);
+  assertEq(chosen, [2], 'select() from outside does not tell');
+  assertEq(map.selected, 1);
+  assertEq(btns[1].getAttribute('aria-pressed'), 'true');
   assert(box.querySelector('.solar-map').style.width, 'laid out');
   map.destroy();
   assertEq(unmounted, 4);
@@ -333,41 +331,60 @@ test('solar map: four planet buttons; choosing one fills the panel; destroy clea
   box.remove();
 });
 
-import { pollPanel } from '../js/ui/poll.js';
+import { pollShares } from '../js/ui/poll.js';
+import { cardRow, POLL_LOST } from '../js/ui/cards.js';
 const settle = () => new Promise(r => setTimeout(r, 0));
 
-test('poll panel: loading, then rows and total', async () => {
-  let resolve; const el = pollPanel({ yourSlot: 0, names: ['Vessa', 'Orl', 'Kettle Moon', 'Brine'], load: () => new Promise(r => { resolve = r; }) });
-  assertEq(el.querySelector('.poll-title').textContent, 'BRIGHTWELL CREW POLL');
-  assertEq(el.querySelector('.poll-status').textContent, 'Receiving transmission…');
-  resolve([491, 144, 362, 207]); await settle();
-  assertEq(el.querySelectorAll('.poll-row').length, 4);
-  assertEq([...el.querySelectorAll('tbody .poll-label')].map(e => e.textContent), ['I', 'II', 'III', 'IV']);
-  assertEq([...el.querySelectorAll('tbody .poll-name')].map(e => e.textContent), ['Vessa', 'Orl', 'Kettle Moon', 'Brine']);
-  assertEq([...el.querySelectorAll('tbody .poll-pct')].map(e => e.textContent), ['41%', '12%', '30%', '17%']);
-  assert(el.querySelectorAll('.poll-row')[0].classList.contains('mine'));
-  assertEq([...el.querySelectorAll('tbody .poll-you')].map(e => !!e.querySelector('.px-flag')), [true, false, false, false]);
-  assertEq(el.querySelector('.poll-row').getAttribute('aria-label'), 'Planet I (Vessa): 41 percent, your pick');
-  assertEq(el.querySelector('.poll-total').textContent, `${(1204).toLocaleString()} colonists today`);
-  assert(!el.querySelector('.poll-status'), 'status line gone once loaded');
+test('poll: shares are percentages of the counts', async () => {
+  assertEq(await pollShares({ yourSlot: 0, load: async () => [491, 144, 362, 207] }), { pct: [41, 12, 30, 17], total: 1204 });
 });
-test('poll panel: failure shows the lost-connection line', async () => {
-  const el = pollPanel({ yourSlot: 1, load: async () => { throw new Error('429'); } });
-  await settle();
-  assertEq(el.querySelector('.poll-status').textContent, 'Connection to Brightwell Interstellar lost.');
-  assertEq(el.querySelectorAll('.poll-row').length, 0);
+test('poll: shares count you in when all zero; a failure rejects', async () => {
+  assertEq(await pollShares({ yourSlot: 3, load: () => [0, 0, 0, 0] }), { pct: [0, 0, 0, 100], total: 1 });
+  let failed = false;
+  try { await pollShares({ yourSlot: 1, load: async () => { throw new Error('429'); } }); } catch { failed = true; }
+  assert(failed, 'rejects');
 });
-test('poll panel: all zeros counts you in', async () => {
-  const el = pollPanel({ yourSlot: 3, load: async () => [0, 0, 0, 0] });
-  await settle();
-  assertEq([...el.querySelectorAll('tbody .poll-pct')].map(e => e.textContent), ['0%', '0%', '0%', '100%']);
-  assertEq(el.querySelector('.poll-total').textContent, '1 colonist today');
+
+const rowPlanets = [10, 60, -30, 20].map((tempC, i) => ({ name: `Planet ${'ABCD'[i]}`, stats: { tempC, gravity: 1, dayHours: 20 }, fate: { survived: i === 3 }, rare: i === 2 ? { id: 'r' } : null }));
+const rowCanvas = () => document.createElement('canvas');
+test('cards: four named cards, no temperature, select moves aria-pressed', () => {
+  const seen = [];
+  const row = cardRow(rowPlanets, { canvas: rowCanvas, onSelect: i => seen.push(i) });
+  const cards = row.el.querySelectorAll('.pcard');
+  assertEq(cards.length, 4);
+  assertEq([...cards].map(c => c.querySelector('.cname').textContent), ['Planet A', 'Planet B', 'Planet C', 'Planet D']);
+  assertEq([...cards].map(c => c.querySelector('.cnum').textContent), ['I', 'II', 'III', 'IV']);
+  assert(!/°C|-30|60 /.test(row.el.textContent), 'no temperature on the cards');
+  assertEq(cards[0].getAttribute('aria-pressed'), 'true');
+  cards[2].click();
+  assertEq(seen, [2]);
+  assertEq(row.selected, 2);
+  assertEq([...cards].map(c => c.getAttribute('aria-pressed')), ['false', 'false', 'true', 'false']);
+  assertEq(cards[2].querySelectorAll('.spark').length, 4, 'a rare card sparkles');
+  row.select(1);
+  assertEq(cards[1].getAttribute('aria-pressed'), 'true');
 });
-test('poll panel: a result arriving after the panel is removed does not throw', async () => {
-  let resolve; const host = document.createElement('div');
-  const el = pollPanel({ yourSlot: 0, names: ['Vessa', 'Orl', 'Kettle Moon', 'Brine'], load: () => new Promise(r => { resolve = r; }) });
-  host.append(el); el.remove();
-  resolve([1, 0, 0, 0]); await settle();
+test('cards: before the pick no fate or poll shows', () => {
+  const row = cardRow(rowPlanets, { canvas: rowCanvas });
+  assert(!row.el.querySelector('.cfate, .cpoll, .px-flag'), 'nothing of the fate');
+  assert(!/LIVED|DIED|survived|died/.test(row.el.textContent + [...row.el.querySelectorAll('.pcard')].map(c => c.getAttribute('aria-label')).join()), 'no fate words');
+});
+test('cards: poll loading, shares and lost', () => {
+  const row = cardRow(rowPlanets, { canvas: rowCanvas, reveal: { picked: 1 }, selected: 1 });
+  const cards = row.el.querySelectorAll('.pcard');
+  assertEq([...cards].map(c => c.querySelector('.cfate').textContent), ['DIED', 'DIED', 'DIED', 'LIVED']);
+  assert(cards[1].querySelector('.px-flag') && cards[1].classList.contains('mine'), 'your flag');
+  assert(!cards[0].querySelector('.px-flag'));
+  row.setPoll('loading');
+  assertEq([...cards].map(c => c.querySelector('.cpoll').textContent), ['…', '…', '…', '…']);
+  row.setPoll({ pct: [41, 12, 30, 17] });
+  assertEq([...cards].map(c => c.querySelector('.cpct').textContent), ['41%', '12%', '30%', '17%']);
+  assertEq(cards[0].querySelector('.cbar-fill').style.width, '41%');
+  assert(row.el.querySelector('.card-poll-lost').hidden);
+  row.setPoll('lost');
+  assert(!row.el.querySelector('.cbar'), 'no broken bars');
+  assert(!row.el.querySelector('.card-poll-lost').hidden);
+  assertEq(row.el.querySelector('.card-poll-lost').textContent, POLL_LOST);
 });
 
 import { renderRegister } from '../js/ui/register.js';
@@ -476,35 +493,12 @@ test('album: rare tiles are gold and the heading counts rare worlds', () => {
     assert(!modal.querySelector('[data-key="b"]').classList.contains('rare'));
   } finally { modal.close(); modal.remove(); }
 });
-test('solar map: the panel fits again when the status strip above it changes height', async () => {
-  const wrap = document.createElement('div');
-  const strip = document.createElement('section'); strip.id = 'stats';
-  const main = document.createElement('main');
-  const box = document.createElement('div'); box.style.width = '160px';
-  main.append(box); wrap.append(strip, main);
-  // a tall page scroller of its own, so the room to fit in doesn't hang on the test window's height
-  const sc = document.createElement('div'); sc.id = 'scroller';
-  sc.style.cssText = 'height:1200px;overflow:auto';
-  sc.append(wrap); document.body.prepend(sc);
-  const planets = [10, 60, -30, 20].map((tempC, i) => ({ name: `P${i}`, stats: { tempC } }));
-  const map = mountSolarMap(box, planets, { details: () => document.createElement('div'), mount: () => () => {}, seed: 'x' });
-  const frames = () => new Promise(r => setTimeout(r, 50));
-  try {
-    const panel = box.querySelector('.solar-panel');
-    await frames();
-    const before = parseFloat(panel.style.maxHeight);
-    assert(before >= 345, `room to shrink (${before})`);
-    const grow = document.createElement('div'); grow.style.height = '20px'; strip.append(grow);
-    strip.dispatchEvent(new Event('statuschange', { bubbles: true }));
-    assertEq(parseFloat(panel.style.maxHeight), before - 20);
-  } finally { map.destroy(); sc.remove(); }
-});
 test('solar map: a rare world sparkles and says so', () => {
   const box = document.createElement('div');
   box.style.width = '600px';
   document.body.append(box);
   const planets = [10, 60, -30, 20].map((tempC, i) => ({ name: `P${i}`, stats: { tempC }, rare: i === 1 ? { id: 'rare-ark', title: 'T' } : null }));
-  const map = mountSolarMap(box, planets, { details: () => document.createElement('div'), mount: () => () => {}, seed: 'x' });
+  const map = mountSolarMap(box, planets, { mount: () => () => {}, seed: 'x' });
   try {
     const btns = box.querySelectorAll('.orbit-planet');
     assert(btns[1].classList.contains('rare'));
@@ -522,7 +516,7 @@ test('solar map: dragging turns the system about the sun and chooses nothing; a 
   document.body.append(box);
   const planets = [10, 60, -30, 20].map((tempC, i) => ({ name: `P${i}`, stats: { tempC } }));
   let chosen = null;
-  const map = mountSolarMap(box, planets, { details: () => document.createElement('div'), mount: () => () => {}, seed: 'x', moving: () => false, onSelect: i => { chosen = i; } });
+  const map = mountSolarMap(box, planets, { mount: () => () => {}, seed: 'x', moving: () => false, onSelect: i => { chosen = i; } });
   try {
     const el = box.querySelector('.solar-map'), btn = box.querySelectorAll('.orbit-planet')[0];
     const before = [...box.querySelectorAll('.orbit-planet')].map(b => b.style.transform);
@@ -547,7 +541,7 @@ test('solar map: dragging up and down tips the system; the far side works the ot
   box.style.width = '600px';
   document.body.append(box);
   const planets = [10, 60, -30, 20].map((tempC, i) => ({ name: `P${i}`, stats: { tempC } }));
-  const map = mountSolarMap(box, planets, { details: () => document.createElement('div'), mount: () => () => {}, seed: 'x', moving: () => false });
+  const map = mountSolarMap(box, planets, { mount: () => () => {}, seed: 'x', moving: () => false });
   try {
     const el = box.querySelector('.solar-map'), outer = box.querySelectorAll('.ring')[3];
     const r = el.getBoundingClientRect(), x = r.left + r.width / 2;
@@ -572,7 +566,7 @@ test('solar map: turning and tipping the system turns the planets with it', () =
   const planets = [10, 60, -30, 20].map((tempC, i) => ({ name: `P${i}`, stats: { tempC } }));
   const turns = [];
   const mount = () => { const t = { yaw: 0, pitch: 0 }; turns.push(t); const un = () => {}; un.turnTo = (yaw, pitch) => { t.yaw = yaw; t.pitch = pitch; }; return un; };
-  const map = mountSolarMap(box, planets, { details: () => document.createElement('div'), mount, seed: 'x', moving: () => false });
+  const map = mountSolarMap(box, planets, { mount, seed: 'x', moving: () => false });
   try {
     const el = box.querySelector('.solar-map'), r = el.getBoundingClientRect();
     const x = r.left + r.width / 2, y = r.bottom - 10;
@@ -875,4 +869,75 @@ test('help: last page is About with the credits', () => {
   assert(text.includes('Inspired by someone · fonts'), text);
   assert(text.includes('Version v1.2.3'), text);
   assert(helpPages()[pages.length - 1].body.every(Boolean), 'no empty nodes without credits');
+});
+
+import { trackTicks, earlierEntries } from '../js/ui/diary.js';
+test('diary: track ticks only for read entries', () => {
+  const log = [{ day: 1 }, { day: 40 }, { day: 120 }, { day: 212 }];
+  assertEq(trackTicks(log, 0), []);
+  const two = trackTicks(log, 2);
+  assertEq(two.map(t => t.day), [1, 40]);
+  assertEq(two.map(t => t.at), [false, true]);
+  assertEq(two[0].pct, 0);
+  assert(!trackTicks(log, 3).some(t => t.day === 212), 'the death day is not drawn before it is read');
+  assertEq(trackTicks(log, 9).length, 4);
+  assertEq(trackTicks([{ day: 1 }], 1), [{ day: 1, pct: 0, at: true }]);
+  assertEq(trackTicks([{ day: 365 }], 1)[0].pct, 100);
+});
+test('diary: stack holds earlier entries, newest last', () => {
+  const log = [{ day: 1 }, { day: 40 }, { day: 120 }];
+  assertEq(earlierEntries(log, 0), []);
+  assertEq(earlierEntries(log, 2).map(e => e.day), [1, 40]);
+});
+
+import { outcomePanel, rollUp, decider } from '../js/ui/outcome.js';
+const oStats = [[3, 'PLAYED'], ['50%', 'SURVIVED'], [1, 'STREAK'], [2, 'BEST']];
+test('outcome: daily has share and countdown; stats boxes', () => {
+  const share = document.createElement('button'); share.textContent = 'Share';
+  const cd = document.createElement('span'); cd.className = 'countdown'; cd.textContent = 'NEXT PLANETS 01:00:00';
+  const o = outcomePanel({ survived: false, dayLine: 'DAY 212 · NYNRYTH', why: ['What killed you: the sky.', 'Bad luck: most surveyors live through that.'], actions: [share, cd], stats: oStats });
+  assertEq(o.el.querySelector('.big').textContent, 'YOU DIED');
+  assert(o.el.querySelector('.o-stamp.px-skull'), 'a skull');
+  assertEq(o.el.querySelector('.o-actions').children.length, 2);
+  assert(o.el.querySelector('.o-actions').textContent.includes('Share'));
+  assertEq(o.boxes.length, 4);
+  assertEq(o.boxes.map(b => b.querySelector('b').textContent), ['3', '50%', '1', '2']);
+  assert(o.el.querySelector('.o-why.more'), 'the luck line in blue');
+  const lived = outcomePanel({ survived: true, dayLine: 'DAY 365 · X', actions: [], stats: oStats });
+  assertEq(lived.el.querySelector('.big').textContent, 'YOU SURVIVED');
+  assert(lived.el.querySelector('.o-stamp.px-check'), 'a tick');
+});
+test('outcome: endless swaps share for next planets', () => {
+  const next = document.createElement('button'); next.textContent = 'Next planets ▶';
+  const cd = document.createElement('span'); cd.textContent = 'RUN ENDS IN 01:00:00';
+  const hand = document.createElement('div'); hand.className = 'handover';
+  const o = outcomePanel({ survived: false, dayLine: 'DAY 40 · X', actions: [next, cd], stats: [[4, 'PLAYED'], [2, 'SURVIVED'], ['50%', 'SURVIVAL'], [3, 'BEST RUN']], extra: [hand] });
+  assert(!o.el.textContent.includes('Share'), 'no share in endless');
+  assert(o.el.querySelector('.o-actions').textContent.includes('Next planets'));
+  assert(o.el.querySelector('.handover'), 'the handover card');
+  assertEq(o.boxes[3].querySelector('span').textContent, 'BEST RUN');
+});
+test('outcome: roll-up counts to the new values, still without animate', async () => {
+  const o = outcomePanel({ survived: true, dayLine: '', actions: [], stats: oStats });
+  rollUp(o.boxes, ['3', '50%', '1', '2'], [4, '60%', 2, 2], { animate: false, flash: [2, 3] });
+  assertEq(o.boxes.map(b => b.querySelector('b').textContent), ['4', '60%', '2', '2']);
+  assert(!o.el.querySelector('.up'), 'no flash without animation');
+  let ticks = 0;
+  rollUp(o.boxes, [3, '50%', 1, 2], [4, '60%', 2, 2], { animate: true, flash: [2, 3], steps: 4, ms: 1, tick: () => ticks++ });
+  await new Promise(r => setTimeout(r, 60));
+  assertEq(o.boxes.map(b => b.querySelector('b').textContent), ['4', '60%', '2', '2']);
+  assert(o.boxes[2].classList.contains('up'), 'the streak went up');
+  assert(!o.boxes[3].classList.contains('up'), 'best did not');
+  assert(ticks >= 1, 'it ticks');
+});
+test('outcome: decider is the killer, else the saver, else null when nothing decided', () => {
+  const lines = [{ id: 'w', kind: 'world', text: 'Glass dunes.' }, { id: 's', kind: 'sky', text: 'No air.', danger: 'lethal' }, { id: 'l', kind: 'life', text: 'Friendly crabs.' }];
+  const died = { lines, fate: { survived: false, explain: { killedBy: 's', worsened: [], saved: [] } } };
+  assertEq(decider(died, true), { chip: 'KILLED YOU', kind: 'killed', text: 'No air.' });
+  assertEq(decider(died, false).chip, 'WOULD KILL YOU');
+  const saved = { lines, fate: { survived: true, explain: { killedBy: null, worsened: [], saved: [{ by: 'l', danger: 's' }] } } };
+  assertEq(decider(saved, false), { chip: 'WOULD SAVE YOU', kind: 'saved', text: 'Friendly crabs.' });
+  const quiet = { lines, fate: { survived: true, explain: { killedBy: null, worsened: [], saved: [] } } };
+  assertEq(decider(quiet, true), null);
+  assertEq(decider({ lines, fate: { survived: true } }, true), null);
 });

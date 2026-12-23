@@ -1,30 +1,28 @@
-// The pick screen's solar system map: the day's planets circling a sun, hottest
-// innermost, with a details panel beside it (a sheet from the bottom on phones).
+// The pick screen's solar system map: the day's planets circling a sun, hottest innermost,
+// each marked by its numeral. The chosen planet's card is the pick screen's (the card row and
+// brochure, js/ui/cards.js); the map only says which one is chosen.
 // Geometry lives in orbits.js; this file only builds and moves the DOM.
-import { h, clear, scroller } from './dom.js';
+import { h, clear } from './dom.js';
 import { orbitOrder, orbitLayout, tiltedLayout, orbitPositions, ringPath, startAngle, systemShape, TILT } from './orbits.js';
 import { sparkles } from './rare.js';
 import { mountShips } from '../render/ships.js';
 import { mountComet } from '../render/comet.js';
 
 const ROMAN = ['I', 'II', 'III', 'IV'];
-const HINT = 'Tap or click a planet to see its card.';
 
 /**
- * container: emptied and filled with the map and panel.
- * opts.details(i): the panel's contents for planet i (all four built up front).
+ * container: emptied and filled with the map.
  * opts.mount(canvas, planet): starts drawing a planet; returns its unmount.
  * opts.seed: picks the starting arrangement. opts.moving(): whether to orbit now.
- * opts.onSelect(i): told when a planet is chosen (not when one is only hovered).
+ * opts.onSelect(i): told when a planet is tapped or clicked (select() from outside doesn't tell it).
  */
-export function mountSolarMap(container, planets, { details, mount, seed = '', moving = () => true, onSelect = () => {} }) {
+export function mountSolarMap(container, planets, { mount, seed = '', moving = () => true, onSelect = () => {} }) {
   clear(container);
   const order = orbitOrder(planets);              // ring k holds slot order[k]
   const ringOf = new Map(order.map((slot, k) => [slot, k]));
   const unmounts = [];
   const globes = [];                              // each planet's unmount, which can also turn it
   let selected = null;
-  let previewing = null;
 
   const shape = systemShape(seed);               // the day's orbits and sun
   const sun = h('div', { class: `sun ${shape.sun.kind}`, 'aria-hidden': 'true' });
@@ -45,81 +43,21 @@ export function mountSolarMap(container, planets, { details, mount, seed = '', m
     const un = mount(canvas, p);
     unmounts.push(un);
     globes.push(un);
-    // A rare world sparkles, and its name is gold. The label carries the numeral, like the
-    // cards, since keys 1–4 choose by it; a long name loses its end, never the numeral.
+    // A rare world sparkles, and its plate is gold. The plate is the numeral alone, like the
+    // cards' (keys 1–4 choose by it): names would overlap each other and the sun.
     const b = h('button', { type: 'button', class: `orbit-planet${p.rare ? ' rare' : ''}`, 'aria-label': `Planet ${ROMAN[i]}: ${p.name}${p.rare ? ', a rare world' : ''}`, 'aria-pressed': 'false' },
-      canvas, p.rare ? sparkles() : null, h('span', { class: 'orbit-name', 'aria-hidden': 'true' }, `${ROMAN[i]} · ${p.name}`));
-    b.addEventListener('click', () => select(i));
-    b.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') preview(i); });
-    b.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') preview(null); });
+      canvas, p.rare ? sparkles() : null, h('span', { class: 'orbit-name', 'aria-hidden': 'true' }, ROMAN[i]));
+    b.addEventListener('click', () => { select(i); onSelect(i); });
     return b;
   });
   const map = h('div', { class: 'solar-map', role: 'group', 'aria-label': 'The planets, hottest nearest the sun' }, orbitsSvg, sun, ...buttons);
-  const close = h('button', { type: 'button', class: 'sheet-close', 'aria-label': 'Close' }, '✕');
-  close.addEventListener('click', () => closeSheet());
-  // The hint and all four cards share one grid cell, only one showing: the panel is always
-  // as tall as the tallest, so hovering from planet to planet never moves the page below it.
-  const slots = [...planets.map((p, i) => h('div', { class: 'slot' }, details(i))), h('div', { class: 'slot' }, h('p', { class: 'hint' }, HINT))];
-  const body = h('div', { class: 'solar-body' }, ...slots);
-  // On phones the ✕ sits in the sheet's own header bar, above the scrolling card, never over it.
-  const panel = h('aside', { class: 'solar-panel panel planet-card', 'aria-live': 'polite' }, h('div', { class: 'sheet-head' }, close), body);
-  container.append(h('div', { class: 'solar' }, h('div', { class: 'solar-stage' }, map), panel));
+  container.append(h('div', { class: 'solar' }, h('div', { class: 'solar-stage' }, map)));
 
-  function show(i) {
-    const at = i ?? planets.length;
-    slots.forEach((s, j) => s.classList.toggle('shown', j === at));
-    fitPanel();
-  }
-  // On wide screens the panel ends where the footer begins, so the page fits the
-  // screen; a long card's facts scroll inside it. (Not below 320px: then the page scrolls.)
-  function fitPanel() {
-    if (getComputedStyle(panel).position === 'fixed') { panel.style.maxHeight = ''; return; }
-    const main = container.closest('main');
-    const wrap = main && main.parentElement;
-    if (!wrap) return;
-    const after = [...wrap.children].slice([...wrap.children].indexOf(main) + 1).filter(e => e.offsetParent);
-    const below = after.length
-      ? wrap.getBoundingClientRect().bottom - Math.min(...after.map(e => e.getBoundingClientRect().top))
-      : parseFloat(getComputedStyle(wrap).paddingBottom) || 0;
-    // measured in the page's own coordinates: the scroller's, under the frozen header
-    const sc = scroller();
-    const top = sc ? panel.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop : panel.getBoundingClientRect().top + scrollY;
-    const room = (sc ? sc.clientHeight : innerHeight) - top - below - (parseFloat(getComputedStyle(main).marginBottom) || 0);
-    panel.style.maxHeight = `${Math.max(320, Math.floor(room))}px`;
-  }
-  function preview(i) {
-    previewing = i;
-    show(i ?? selected);
-  }
-  function select(i, { focus = false } = {}) {
+  function select(i) {
     selected = i;
-    previewing = null;
     buttons.forEach((b, j) => b.setAttribute('aria-pressed', String(i === j)));
     rings.forEach((r, k) => r.classList.toggle('chosen', order[k] === i));
-    const opening = !panel.classList.contains('open');
-    show(i);
-    if (opening) sizeSheet();
-    body.scrollTop = 0;
-    panel.classList.add('open');
-    if (focus) {
-      const live = body.querySelector('.shown button.gold');
-      if (live) live.focus({ preventScroll: true });
-    }
-    onSelect(i);
   }
-  // On phones the panel is a sheet fixed to the bottom of the screen. It never moves the page:
-  // its height is set as it opens, reaching up to the status strip (or the header, if the
-  // strip has scrolled away), so the card has room to read; the ✕ brings the map back.
-  // It stays put while it is open, whatever card it holds. Cards scroll inside.
-  function sizeSheet() {
-    if (getComputedStyle(panel).position !== 'fixed') { panel.style.height = ''; return; }
-    const vh = innerHeight;
-    const brief = document.querySelector('#stats');
-    const header = document.querySelector('header');
-    const top = Math.max(brief ? brief.getBoundingClientRect().bottom : 0, header ? header.getBoundingClientRect().bottom : 0) + 6;
-    panel.style.height = `${Math.round(Math.max(vh * 0.4, vh - top))}px`;
-  }
-  function closeSheet() { panel.classList.remove('open'); }
 
   // ── layout and motion ──
   let layout = null;             // the map's box, at the starting tilt
@@ -128,7 +66,7 @@ export function mountSolarMap(container, planets, { details, mount, seed = '', m
   function relayout() {
     const width = container.clientWidth;
     if (!width) return;
-    // Beside the panel on wide screens: the map gets the stage's width, not the whole row.
+    // Beside the cards on wide screens: the map gets the stage's width, not the whole row.
     layout = orbitLayout(map.parentElement.clientWidth || width, shape);
     map.style.width = `${layout.w}px`;
     map.style.height = `${layout.h}px`;
@@ -136,8 +74,6 @@ export function mountSolarMap(container, planets, { details, mount, seed = '', m
     orbitsSvg.setAttribute('height', layout.h);
     Object.assign(sun.style, { width: `${layout.sunR * 2}px`, height: `${layout.sunR * 2}px`, left: `${layout.cx - layout.sunR}px`, top: `${layout.cy - layout.sunR}px` });
     for (const b of buttons) b.style.width = b.style.height = `${layout.planetR * 2}px`;
-    if (!panel.classList.contains('open')) sizeSheet();
-    fitPanel();
     retilt();
   }
   function retilt() {
@@ -235,23 +171,14 @@ export function mountSolarMap(container, planets, { details, mount, seed = '', m
   raf = requestAnimationFrame(frame);
   const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(relayout) : null;
   if (ro) ro.observe(container); else addEventListener('resize', relayout);
-  addEventListener('resize', fitPanel);         // a shorter window, same width
-  // the status strip above the map grows and shrinks (a trait's or the modifier's text opening),
-  // which moves the panel's top: fit it again
-  document.addEventListener('statuschange', fitPanel);
   relayout();
-  show(null);
 
   return {
     select,
-    closeSheet,
     get selected() { return selected; },
-    get previewing() { return previewing; },
     destroy() {
       cancelAnimationFrame(raf);
       if (ro) ro.disconnect(); else removeEventListener('resize', relayout);
-      removeEventListener('resize', fitPanel);
-      document.removeEventListener('statuschange', fitPanel);
       unmounts.forEach(u => u());
       clear(container);
     },
