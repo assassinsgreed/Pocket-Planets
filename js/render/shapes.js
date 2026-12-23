@@ -11,7 +11,8 @@ import { add, mul, cross, norm, dot } from './features.js';
 import { hex } from './texture.js';
 import { createRng } from '../rng.js';
 
-export const SHAPES = ['paper', 'mobius', 'railway', 'skyworld', 'cube', 'shell', 'ring', 'beetle', 'built', 'breathing', 'flat'];
+export const SHAPES = ['paper', 'mobius', 'railway', 'skyworld', 'cube', 'shell', 'ring', 'beetle', 'built', 'breathing', 'flat',
+  'puzzle', 'hulk', 'topiary', 'compass', 'carcass', 'cheese', 'flesh'];
 export const SHAPE_EXTENT = 1.15;
 export const hasShape = visual => SHAPES.includes(visual && visual.shape);
 
@@ -254,6 +255,332 @@ function cube(v, r) {
   const dome = rgb('#f0f0f0');
   for (const [a, b, c] of ball([0.18, h, 0.12], 0.09, 6, 4)) if (a[1] >= h - 0.01 || b[1] >= h - 0.01 || c[1] >= h - 0.01) flat(flats, a, b, c, dome);
   return { tex: list, flat: flats };
+}
+
+// ── The puzzle cube ──────────────────────────────────────────────────────────
+// A cube puzzle the size of a moon: 26 pieces, six faces, each a biome in the toy's colours
+// (white tundra, yellow desert, red lava, orange badlands, green jungle, blue ocean; opposite
+// faces are white/yellow, red/orange, green/blue). One slice turns every PUZZLE_WEEK seconds,
+// and the turns add up, so the faces scramble as the year goes. Your dome sits on one piece
+// (`visual.face` and `visual.piece`: a centre, an edge or a corner) and rides it round.
+const PUZZLE_DIRS = [[[0, 1, 0], 'tundra'], [[0, -1, 0], 'desert'], [[1, 0, 0], 'lava'], [[-1, 0, 0], 'badlands'], [[0, 0, 1], 'jungle'], [[0, 0, -1], 'ocean']];
+const PUZZLE_COL = { tundra: '#eef4fa', desert: '#e8c030', lava: '#d83020', badlands: '#e0782a', jungle: '#30a048', ocean: '#2a70d0' };
+export const PUZZLE_WEEK = 6, PUZZLE_TURN = 1.4;
+const H = 0.66, CELL = (2 * H) / 3, PIECE = CELL * 0.48;
+const dirOf = name => PUZZLE_DIRS.find(([, n]) => n === name) || PUZZLE_DIRS[0];
+// A quarter turn about an axis (0 x, 1 y, 2 z), turning y toward z, z toward x, x toward y.
+const rot90 = (p, ax, d) => (ax === 0 ? [p[0], -d * p[2], d * p[1]] : ax === 1 ? [d * p[2], p[1], -d * p[0]] : [-d * p[1], d * p[0], p[2]]);
+const rotF = (p, ax, a) => {
+  const c = Math.cos(a), s = Math.sin(a);
+  return ax === 0 ? [p[0], c * p[1] - s * p[2], s * p[1] + c * p[2]] : ax === 1 ? [c * p[0] + s * p[2], p[1], -s * p[0] + c * p[2]] : [c * p[0] - s * p[1], s * p[0] + c * p[1], p[2]];
+};
+
+function puzzle(v) {
+  const [fd, fname] = dirOf(v.face), piece = v.piece || 'centre';
+  // The piece your dome sits on: the centre, an edge or a corner of its face.
+  const axis = fd.findIndex(x => x), others = [0, 1, 2].filter(i => i !== axis), q0 = [...fd];
+  if (piece !== 'centre') q0[others[0]] = 1;
+  if (piece === 'corner') q0[others[1]] = 1;
+  const home = q0.join();
+  const cubies = [];
+  for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) for (let z = -1; z <= 1; z++) {
+    if (!x && !y && !z) continue;
+    const q = [x, y, z];
+    cubies.push({ q, p: [...q], e: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], stickers: PUZZLE_DIRS.filter(([d]) => d[0] * x + d[1] * y + d[2] * z === 1), dome: q.join() === home ? fname : null });
+  }
+  return { tex: [], flat: [], cubies, body: (v.palette || [])[0] || '#1a1c20' };
+}
+// Where the pieces are after `k` whole turns. Each week's turn is drawn from its own key, so
+// every planet scrambles its own way, and the same way each time you look.
+const puzzleState = new Map();
+function puzzleMove(seed, k) { const r = createRng(`puzzle:${seed}:${k}`); return { ax: r.int(0, 2), layer: r.int(-1, 1), d: r.chance(0.5) ? 1 : -1 }; }
+function puzzleAfter(m, seed, k) {
+  const key = `${seed}|${m.cubies.length}`;
+  let st = puzzleState.get(key);
+  if (!st || st.k > k) {
+    st = { k: 0, c: m.cubies.map(c => ({ p: [...c.q], e: [[1, 0, 0], [0, 1, 0], [0, 0, 1]] })) };
+    puzzleState.set(key, st);
+    if (puzzleState.size > 30) puzzleState.delete(puzzleState.keys().next().value);
+  }
+  while (st.k < k) {
+    const { ax, layer, d } = puzzleMove(seed, st.k);
+    for (const c of st.c) if (c.p[ax] === layer) { c.p = rot90(c.p, ax, d); c.e = c.e.map(e => rot90(e, ax, d)); }
+    st.k++;
+  }
+  return st.c;
+}
+function puzzleFlats(m, v, t) {
+  const seed = v.seed >>> 0;
+  const k = Math.max(0, Math.floor(t / PUZZLE_WEEK)), into = t - k * PUZZLE_WEEK - (PUZZLE_WEEK - PUZZLE_TURN);
+  const state = puzzleAfter(m, seed, k);
+  // The turn in progress, in the last PUZZLE_TURN seconds of each week, eased in and out.
+  const move = puzzleMove(seed, k);
+  const f = Math.max(0, Math.min(1, into / PUZZLE_TURN)), ease = f * f * (3 - 2 * f), ang = move.d * ease * (Math.PI / 2);
+  const out = [], body = rgb(m.body), bodyHi = rgb(m.body, 1.5);
+  m.cubies.forEach((cb, i) => {
+    const st = state[i], turning = f > 0 && st.p[move.ax] === move.layer;
+    const place = l => {
+      const w = add(mul(st.p, CELL), add(mul(st.e[0], l[0]), add(mul(st.e[1], l[1]), mul(st.e[2], l[2]))));
+      return turning ? rotF(w, move.ax, ang) : w;
+    };
+    const P = (x, y, z) => place([x * PIECE, y * PIECE, z * PIECE]);
+    const V = [P(-1, -1, -1), P(1, -1, -1), P(1, 1, -1), P(-1, 1, -1), P(-1, -1, 1), P(1, -1, 1), P(1, 1, 1), P(-1, 1, 1)];
+    for (const [a, b, c, d] of [[4, 5, 6, 7], [1, 0, 3, 2], [0, 4, 7, 3], [5, 1, 2, 6], [7, 6, 2, 3], [0, 1, 5, 4]]) {
+      flat(out, V[a], V[b], V[c], body); flat(out, V[a], V[c], V[d], bodyHi);
+    }
+    for (const [d, name] of cb.stickers) {
+      const u = d[0] ? [0, 1, 0] : [1, 0, 0], w = d[2] ? [0, 1, 0] : [0, 0, 1], col = rgb(PUZZLE_COL[name]);
+      const S = (a, b) => place(add(mul(d, PIECE * 1.012), add(mul(u, a * PIECE * 0.8), mul(w, b * PIECE * 0.8))));
+      flat(out, S(-1, -1), S(1, -1), S(1, 1), col); flat(out, S(-1, -1), S(1, 1), S(-1, 1), col);
+    }
+    if (cb.dome) {
+      const d = dirOf(cb.dome)[0], white = rgb('#f4f4f4');
+      for (const [a, b, c] of ball([0, 0, 0], 0.075, 6, 4)) {
+        const q = p => place(add(mul(d, PIECE * 1.01), p));
+        if ((a[0] * d[0] + a[1] * d[1] + a[2] * d[2]) > -0.01) flat(out, q(a), q(b), q(c), white);
+      }
+    }
+  });
+  return out;
+}
+
+// ── The wonders ──────────────────────────────────────────────────────────────
+// Helpers: a point on a sphere by index (evenly spread), and a pair of tangent axes for a normal.
+const fib = (i, n) => { const y = 1 - (2 * (i + 0.5)) / n, rr = Math.sqrt(1 - y * y), ph = i * 2.39996; return [Math.cos(ph) * rr, y, Math.sin(ph) * rr]; };
+const tangents = n => { const u = norm(cross(n, Math.abs(n[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0])); return [u, cross(n, u)]; };
+// A cone standing on a surface point: base radius w, height h, along n.
+function cone(list, c, n, w, h, color, sides = 5) {
+  const [u, q] = tangents(n), tipP = add(c, mul(n, h));
+  for (let s = 0; s < sides; s++) {
+    const a1 = (s / sides) * Math.PI * 2, a2 = ((s + 1) / sides) * Math.PI * 2;
+    const p1 = add(c, add(mul(u, Math.cos(a1) * w), mul(q, Math.sin(a1) * w))), p2 = add(c, add(mul(u, Math.cos(a2) * w), mul(q, Math.sin(a2) * w)));
+    flat(list, p1, tipP, p2, color);
+  }
+}
+// A blob (low-poly sphere) in one flat colour.
+function blob(list, c, r, color, glow = false, lon = 7, lat = 4) { for (const [a, b, cc] of ball(c, r, lon, lat)) flat(list, a, b, cc, color, glow); }
+// Your dome: a small pale cap standing on a surface point.
+function domeOn(list, c, n, r = 0.07) { for (const [a, b, cc] of ball(c, r, 6, 4)) if (dot(sub(a, c), n) > -0.01 && dot(sub(b, c), n) > -0.01 && dot(sub(cc, c), n) > -0.01) flat(list, a, b, cc, rgb('#f2f2f2')); }
+const smooth = x => { const f = Math.max(0, Math.min(1, x)); return f * f * (3 - 2 * f); };
+
+// A derelict station: a wheel with a quarter torn away, a hub, a spindle and a broken panel,
+// lit windows along the inside of the rim, and wreckage round it, all tipped toward you.
+function hulk(v, r) {
+  const flats = [], pal = v.palette || ['#2a2c30', '#6a6e78', '#c8ccd8'];
+  const hull = rgb(pal[1]), dark = rgb(pal[0], 1.5), light = rgb(pal[2], 0.9), glow = rgb('#ffe8a0');
+  const R = 0.98, W = 0.17, N = 30, gap0 = Math.floor(r() * N), gapN = 7;
+  const inGap = i => ((i - gap0 + N) % N) < gapN;
+  const P = (u, y, rad) => tip([rad * Math.cos(u), y, rad * Math.sin(u)], 0.85);
+  for (let i = 0; i < N; i++) {
+    if (inGap(i)) continue;
+    const u0 = (i / N) * Math.PI * 2, u1 = ((i + 1) / N) * Math.PI * 2, shade = i % 2 ? hull : lerp(hull, light, 0.12);
+    for (const [y0, y1, rad, col] of [[-W, W, R + 0.05, shade], [-W, W, R - 0.05, dark]]) {
+      flat(flats, P(u0, y0, rad), P(u1, y0, rad), P(u1, y1, rad), col); flat(flats, P(u0, y0, rad), P(u1, y1, rad), P(u0, y1, rad), col);
+    }
+    for (const y of [-W, W]) {
+      flat(flats, P(u0, y, R - 0.05), P(u1, y, R - 0.05), P(u1, y, R + 0.05), hull); flat(flats, P(u0, y, R - 0.05), P(u1, y, R + 0.05), P(u0, y, R + 0.05), hull);
+    }
+    // Windows along the inside of the rim; most are dark.
+    if (i % 3 === 1 && r() < 0.55) {
+      const um = (u0 + u1) / 2, e = 0.025;
+      flat(flats, P(um - e, -0.03, R - 0.058), P(um + e, -0.03, R - 0.058), P(um + e, 0.04, R - 0.058), glow, true);
+      flat(flats, P(um - e, -0.03, R - 0.058), P(um + e, 0.04, R - 0.058), P(um - e, 0.04, R - 0.058), glow, true);
+    }
+  }
+  // Torn ends of the rim: jagged girders sticking out into nothing.
+  for (const edge of [gap0, (gap0 + gapN) % N]) {
+    const u = (edge / N) * Math.PI * 2;
+    for (let k = 0; k < 4; k++) {
+      const y = -W + (2 * W * (k + 0.5)) / 4, dir = edge === gap0 ? 1 : -1, len = 0.06 + r() * 0.12;
+      const a = P(u, y, R), b = P(u + dir * len * (edge === gap0 ? -1 : 1), y + (r() - 0.5) * 0.12, R + (r() - 0.5) * 0.1);
+      beam(flats, a, b, 0.012, dark);
+    }
+  }
+  // Spokes to the hub; the ones that ran through the gap are snapped off short.
+  const hub = [0, 0, 0];
+  for (let k = 0; k < 4; k++) {
+    const i = Math.round((k / 4) * N + 2) % N, u = ((i + 0.5) / N) * Math.PI * 2;
+    const to = P(u, 0, R - 0.05), cut = inGap(i) ? 0.45 : 1;
+    beam(flats, hub, add(hub, mul(sub(to, hub), cut)), 0.04, hull);
+  }
+  blob(flats, hub, 0.2, lerp(hull, light, 0.2), false, 8, 5);
+  // The spindle through the hub, and a half-broken solar panel.
+  const up = tip([0, 1, 0], 0.85), sp = mul(up, 0.62);
+  beam(flats, mul(sp, -1), sp, 0.035, dark);
+  const side = norm(cross(up, [0, 0, 1])), panel = rgb('#2a4a8a');
+  for (let k = 0; k < 4; k++) {
+    const base = add(mul(up, 0.55), mul(side, 0.06 + k * 0.1)), a = base, b = add(base, mul(side, 0.085)), c = add(b, mul(norm(cross(up, side)), 0.2)), d = add(a, mul(norm(cross(up, side)), 0.2));
+    if (k === 2) continue;
+    flat(flats, a, b, c, panel); flat(flats, a, c, d, panel);
+  }
+  // Wreckage: slabs and canisters drifting round it.
+  for (let k = 0; k < 14; k++) {
+    const d = fib(k, 14), c = mul(norm(add(d, [r() * 0.5 - 0.25, r() * 0.5 - 0.25, r() * 0.5 - 0.25])), 0.96 + r() * 0.15), [u, q] = tangents(d);
+    box(flats, c, u, q, d, 0.015 + r() * 0.03, 0.01 + r() * 0.04, r() < 0.3 ? light : dark);
+  }
+  // Your wing: a pale dome on the rim, in the part that is left.
+  const homeI = (gap0 + gapN + 4) % N, hu = ((homeI + 0.5) / N) * Math.PI * 2;
+  domeOn(flats, P(hu, W, R), norm(tip([0, 1, 0], 0.85)), 0.055);
+  return { tex: [], flat: flats };
+}
+
+// A garden: a lawn ball with clipped hedges in walls, cones, lollipop trees, a shed and a dome.
+function topiary(v, r) {
+  const list = [], flats = [], R = 0.8, pal = v.palette || ['#1c4a1c', '#4a9a3a', '#c8f0a0'];
+  for (const [a, b, c, uv] of ball([0, 0, 0], R, 16, 10)) tex(list, a, b, c, uv);
+  const hedge = rgb(pal[0], 1.3), leaf = rgb(pal[1], 1.1), pale = rgb(pal[2], 0.9), trunk = rgb('#5a4028');
+  const N = 46;
+  for (let k = 0; k < N; k++) {
+    const n = norm(add(fib(k, N), [r() * 0.2 - 0.1, r() * 0.2 - 0.1, r() * 0.2 - 0.1])), c = mul(n, R * 0.99), [u, q] = tangents(n);
+    const kind = k % 4;
+    if (kind < 2) {   // a hedge wall, two blocks long
+      const turn = r() * Math.PI, uu = add(mul(u, Math.cos(turn)), mul(q, Math.sin(turn))), qq = cross(n, uu);
+      box(flats, c, uu, qq, n, 0.04, 0.07, hedge); box(flats, add(c, mul(uu, 0.09)), uu, qq, n, 0.04, 0.07, hedge);
+    } else if (kind === 2) cone(flats, c, n, 0.05, 0.19, leaf, 5);   // clipped cone
+    else { const top = add(c, mul(n, 0.11)); beam(flats, c, top, 0.01, trunk); blob(flats, add(top, mul(n, 0.045)), 0.06, pale, false, 5, 3); }   // lollipop tree
+  }
+  // The shed, with its roof, and your dome beside it.
+  const sn = norm([0.3, 0.8, 0.55]), sc = mul(sn, R * 0.99), [su, sq] = tangents(sn);
+  box(flats, sc, su, sq, sn, 0.06, 0.07, rgb('#a86a3a')); cone(flats, add(sc, mul(sn, 0.07)), sn, 0.085, 0.06, rgb('#6a3a28'), 4);
+  const dn = norm(add(sn, mul(su, 0.28))); domeOn(flats, mul(dn, R * 0.99), dn, 0.06);
+  return { tex: list, flat: flats };
+}
+
+// A world whose magnetic poles wander: a ball with a bright cap at each pole and glowing
+// field lines between them, and every few seconds the axis swings to a new place (see
+// shapeModel). Its polar caps and field lines are the moving part.
+const COMPASS_BEAT = 9, COMPASS_SWING = 1.8;
+function compass(v, r) {
+  const list = [], flats = [];
+  const jit = new Map();
+  const jitter = d => { const key = d.map(x => x.toFixed(3)).join(); if (!jit.has(key)) jit.set(key, 0.985 + r() * 0.03); return jit.get(key); };
+  for (const [a, b, c, uv] of ball([0, 0, 0], 0.7, 16, 10, { jitter })) tex(list, a, b, c, uv);
+  // Your dome, and the iron needle beside it.
+  const dn = norm([0.4, 0.5, 0.75]); domeOn(flats, mul(dn, 0.7), dn, 0.055);
+  const [du, dq] = tangents(dn); beam(flats, add(mul(dn, 0.7), mul(du, 0.12)), add(mul(dn, 0.88), mul(du, 0.12)), 0.01, rgb('#c8c8d0'));
+  void dq;
+  return { tex: list, flat: flats };
+}
+function compassAxis(seed, t) {
+  const k = Math.max(0, Math.floor(t / COMPASS_BEAT)), pick = i => { const q = createRng(`compass:${seed}:${i}`); return norm([q.range(-1, 1), q.range(-0.7, 0.7), q.range(-1, 1)]); };
+  const a = pick(k - 1), b = pick(k), f = smooth((t - k * COMPASS_BEAT) / COMPASS_SWING);
+  return norm(add(mul(a, 1 - f), mul(b, f)));
+}
+function compassFlats(v, t) {
+  const out = [], ax = compassAxis(v.seed >>> 0, t), [u, w] = tangents(ax), col = rgb(v.auroraColor || '#60ffa0'), cap = rgb('#ffffff');
+  const swinging = (t % COMPASS_BEAT) < COMPASS_SWING;
+  const th0 = Math.asin(Math.sqrt(0.74 / 1.1));
+  for (let j = 0; j < 7; j++) {
+    const ph = (j / 7) * Math.PI * 2, dir = add(mul(u, Math.cos(ph)), mul(w, Math.sin(ph)));
+    let prev = null;
+    for (let s = 0; s <= 9; s++) {
+      const th = th0 + ((Math.PI - 2 * th0) * s) / 9, rad = 1.1 * Math.sin(th) ** 2;
+      const p = add(mul(ax, rad * Math.cos(th)), mul(dir, rad * Math.sin(th)));
+      if (prev) beam(out, prev, p, swinging ? 0.016 : 0.011, col, true);
+      prev = p;
+    }
+  }
+  for (const s of [-1, 1]) blob(out, mul(ax, s * 0.74), 0.065, s > 0 ? col : cap, true, 6, 3);
+  return out;
+}
+
+// The skeleton of something enormous: a long, soil-covered body with its ribs standing up out
+// of it like the hoops of a tent, a spine of vertebrae, a great skull, and your dome on the back.
+function carcass(v, r) {
+  const list = [], flats = [], pal = v.palette || ['#6a5a3a', '#a89a6a', '#f0e8c8'];
+  const SX = 0.92, SY = 0.5, SZ = 0.6;
+  const bone = rgb(pal[2], 0.95), shade = rgb(pal[2], 0.6), dark = rgb('#1a1612');
+  const jit = new Map();
+  const jitter = d => { const key = d.map(x => x.toFixed(3)).join(); if (!jit.has(key)) jit.set(key, 0.95 + r() * 0.1); return jit.get(key); };
+  for (const [a, b, c, uv] of ball([0, 0, 0], 1, 16, 9, { jitter })) tex(list, [a[0] * SX, a[1] * SY, a[2] * SZ], [b[0] * SX, b[1] * SY, b[2] * SZ], [c[0] * SX, c[1] * SY, c[2] * SZ], uv);
+  const body = x => Math.sqrt(Math.max(0, 1 - (x / SX) ** 2));
+  // Ribs: arches over the back, rising from the ground on each side.
+  const ribs = 8;
+  for (let k = 0; k < ribs; k++) {
+    const x = -0.52 + (k * 0.95) / (ribs - 1), b = body(x), top = 1.2 + r() * 0.1;
+    let prev = null;
+    for (let s = 0; s <= 9; s++) {
+      const a = -1.35 + (2.7 * s) / 9, p = [x, Math.cos(a) * SY * b * top + 0.02, Math.sin(a) * SZ * b * top];
+      if (prev) beam(flats, prev, p, 0.022 * (1 - Math.abs(s / 9 - 0.5) * 0.5), k % 3 === 1 ? shade : bone);
+      prev = p;
+    }
+  }
+  // Spine: a row of vertebrae along the top, thinning toward the tail.
+  for (let k = 0; k < 14; k++) {
+    const x = -0.9 + k * 0.125, b = body(x), y = SY * b * 1.02 + 0.015, [u, q] = tangents([0, 1, 0]);
+    box(flats, [x, y, 0], u, q, [0, 1, 0], 0.03 + 0.012 * (k > 3 ? 1 : 0), 0.035, bone);
+  }
+  // The skull at the front: a big block, eye sockets, a jaw of teeth.
+  const hc = [SX * 0.85, 0.04, 0], X = [1, 0, 0], Y = [0, 1, 0], Zv = [0, 0, 1];
+  box(flats, hc, Y, Zv, X, 0.28, 0.2, bone);
+  for (const s of [-1, 1]) box(flats, add(hc, [0.12, 0.06, s * 0.1]), Y, Zv, X, 0.045, 0.06, dark);
+  for (let k = 0; k < 6; k++) for (const s of [-1, 1]) cone(flats, add(hc, [0.16 + k * 0.03, -0.17, s * (0.04 + k * 0.025)]), [0, -1, 0], 0.012, 0.06, bone, 4);
+  box(flats, add(hc, [0.1, -0.22, 0]), Y, Zv, X, 0.12, 0.12, shade);
+  // Your dome, on the back between two ribs.
+  domeOn(flats, [-0.05, SY * body(-0.05) * 1.0, 0.1], norm([0, 1, 0.1]), 0.065);
+  return { tex: list, flat: flats };
+}
+
+// A moon of cheese: a ball with deep round holes and a rind, and your dome on a flat bit.
+function cheese(v, r) {
+  const list = [], flats = [];
+  const holes = [];
+  for (let k = 0; k < 14; k++) holes.push({ d: fib(k, 14), a: 0.26 + r() * 0.26 });
+  const jitter = d => {
+    let k = 1;
+    for (const h of holes) { const ang = Math.acos(Math.max(-1, Math.min(1, dot(d, h.d)))); if (ang < h.a) k -= 0.07 * (1 - (ang / h.a) ** 2); }
+    return k;
+  };
+  for (const [a, b, c, uv] of ball([0, 0, 0], 0.88, 24, 15, { jitter })) tex(list, a, b, c, uv);
+  // The holes: round and dark, each with a paler lip.
+  const inside = rgb((v.palette || [])[0] || '#c8941a', 0.55), lip = rgb((v.palette || [])[2] || '#fff0a8', 0.95);
+  for (const h of holes) {
+    const [u, q] = tangents(h.d), c = mul(h.d, 0.88 * (1 - 0.07)), rad = 0.88 * Math.sin(h.a * 0.8), N = 8;
+    for (let i = 0; i < N; i++) {
+      const a1 = (i / N) * Math.PI * 2, a2 = ((i + 1) / N) * Math.PI * 2;
+      const p1 = add(c, add(mul(u, Math.cos(a1) * rad), mul(q, Math.sin(a1) * rad))), p2 = add(c, add(mul(u, Math.cos(a2) * rad), mul(q, Math.sin(a2) * rad)));
+      const o1 = add(c, add(mul(u, Math.cos(a1) * rad * 1.18), mul(q, Math.sin(a1) * rad * 1.18))), o2 = add(c, add(mul(u, Math.cos(a2) * rad * 1.18), mul(q, Math.sin(a2) * rad * 1.18)));
+      flat(flats, c, p1, p2, inside); flat(flats, p1, o1, o2, lip); flat(flats, p1, o2, p2, lip);
+    }
+  }
+  const dn = norm([0.2, 0.8, 0.55]); domeOn(flats, mul(dn, 0.85), dn, 0.065);
+  // A mouse, sitting at the lip of one hole, looking out.
+  const h = holes[3], [u, q] = tangents(h.d), c = mul(h.d, 0.85 * (1 - 0.01));
+  blob(flats, add(c, mul(u, h.a * 0.9)), 0.03, rgb('#9a8e84'), false, 5, 3);
+  void q;
+  return { tex: list, flat: flats };
+}
+
+// A living lump: a deeply lobed ball with stiff hairs, a few staring eyes and buds. The buds
+// swell and shrink in turn (see shapeModel), and the whole planet pulses with its heart.
+function flesh(v, r) {
+  const list = [], flats = [], pal = v.palette || ['#7a2a30', '#d87880', '#f8d8d0'];
+  const jit = new Map();
+  const jitter = d => {
+    const key = d.map(x => x.toFixed(3)).join();
+    if (!jit.has(key)) jit.set(key, 0.82 + Math.abs(Math.sin(d[0] * 2.7 + d[1] * 1.9) * Math.cos(d[2] * 3.1 + d[0])) * 0.3 + r() * 0.05);
+    return jit.get(key);
+  };
+  for (const [a, b, c, uv] of ball([0, 0, 0], 0.78, 18, 11, { jitter })) tex(list, a, b, c, uv);
+  const hair = rgb(pal[0], 0.7), pink = rgb(pal[1], 1.05);
+  const buds = [];
+  for (let k = 0; k < 9; k++) buds.push({ d: norm(add(fib(k * 2 + 1, 20), [r() * 0.15, r() * 0.15, r() * 0.15])), size: 0.1 + r() * 0.09, period: 11 + r() * 8, phase: r(), eye: k === 2 || k === 6 });
+  for (let k = 0; k < 16; k++) {
+    const n = norm(add(fib(k * 3 + 2, 48), [r() * 0.1, 0, r() * 0.1])), c = mul(n, 0.8);
+    beam(flats, c, add(c, mul(n, 0.12 + r() * 0.08)), 0.007, hair);
+  }
+  const dn = norm([0.1, 0.9, 0.3]); domeOn(flats, mul(dn, 0.8), dn, 0.07);
+  return { tex: list, flat: flats, buds, pink, eyeCol: rgb(pal[2]), pupil: rgb('#101a40') };
+}
+function fleshMoving(m, t) {
+  const out = [];
+  for (const b of m.buds) {
+    const ph = ((t / b.period) + b.phase) % 1, f = ph < 0.55 ? smooth(ph / 0.55) : ph < 0.8 ? 1 : 1 - smooth((ph - 0.8) / 0.2);
+    const size = b.size * (0.1 + 0.9 * f), c = mul(b.d, 0.8 + size * 0.5);
+    blob(out, c, size, b.eye ? m.eyeCol : m.pink, false, 7, 4);
+    if (b.eye && f > 0.5) { const [u] = tangents(b.d); void u; blob(out, add(c, mul(b.d, size * 0.78)), size * 0.45, m.pupil, false, 5, 3); }
+  }
+  return out;
 }
 
 // A shell: a hollow sphere broken open, with a small sun hanging inside.
@@ -508,10 +835,10 @@ function flock(list, color, t, seed) {
   }
 }
 
-const BUILD = { paper, mobius, railway, skyworld, cube, shell, ring, beetle, built, breathing, flat: flatWorld };
+const BUILD = { paper, mobius, railway, skyworld, cube, shell, ring, beetle, built, breathing, flat: flatWorld, puzzle, hulk, topiary, compass, carcass, cheese, flesh };
 const cache = new Map();
 function base(visual) {
-  const key = `${visual.shape}|${visual.seed >>> 0}|${visual.heat || ''}|${(visual.palette || []).join()}`;
+  const key = `${visual.shape}|${visual.seed >>> 0}|${visual.heat || ''}|${(visual.palette || []).join()}|${visual.face || ''}|${visual.piece || ''}`;
   let m = cache.get(key);
   if (!m) {
     m = BUILD[visual.shape](visual, createRng(`shape:${key}`).next);
@@ -556,6 +883,13 @@ export function shapeModel(visual, t = 0) {
     // A maintenance light runs round the equator seam.
     const a = t * 0.7, p = [Math.cos(a) * m.R * 1.01, 0, Math.sin(a) * m.R * 1.01], q = [Math.cos(a + 0.12) * m.R * 1.01, 0, Math.sin(a + 0.12) * m.R * 1.01];
     beam(moving, p, q, 0.022, rgb(visual.lightColor || '#ffe080'), true);
+  }
+  if (visual.shape === 'puzzle') return { tex: [], flat: puzzleFlats(m, visual, t) };
+  if (visual.shape === 'compass') return { tex: m.tex, flat: [...m.flat, ...compassFlats(visual, t)] };
+  if (visual.shape === 'flesh') {
+    // The heartbeat: a quick swell, and rest.
+    const beat = Math.max(0, Math.sin(t * 2.2)) ** 3, k = 0.975 + 0.035 * beat, grow = tr => ({ ...tr, a: mul(tr.a, k), b: mul(tr.b, k), c: mul(tr.c, k) });
+    return { tex: m.tex.map(grow), flat: [...m.flat.map(grow), ...fleshMoving(m, t).map(grow)] };
   }
   if (visual.birds) flock(moving, rgb(visual.birds), t, (visual.seed >>> 0) % 7);
   if (visual.shape === 'flat') {

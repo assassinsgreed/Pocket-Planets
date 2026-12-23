@@ -76,6 +76,13 @@ const ARRIVALS = [
   { on: ['pond'], fresh: true, text: 'The shuttle touches down on {name} with a splash, and the rings it leaves will be there forever.' },
   { on: ['stairs'], fresh: true, text: 'The pilot drops you on a landing halfway up a hill on {name}. Up or down is up to you.' },
   { on: ['wax'], fresh: true, text: 'You land on {name} at dusk, as the wick-trees are lighting up. The shuttle\'s feet sink a little.' },
+  { on: ['hulk'], fresh: true, text: 'The shuttle docks at a bay on {name} that is still, technically, open. A recorded voice asks you to mind the debris.' },
+  { on: ['topiary'], fresh: true, text: 'You land on {name} on a gravel path. A small sign says KEEP OFF THE GRASS, and the grass has a very smug look.' },
+  { on: ['compass'], fresh: true, text: 'The pilot lands you on {name} by sight alone, tutting at the dials. Every one of them is pointing somewhere different.' },
+  { on: ['carcass'], fresh: true, text: 'The shuttle sets down between two great ribs on {name}. The pilot does not look up at them, and does not turn the engines off.' },
+  { on: ['cheese'], fresh: true, text: 'You land on {name}. The pilot says the ground is "firm, in places", and does not say which.' },
+  { on: ['flesh'], fresh: true, text: 'The shuttle lands on {name}, and the ground gives a little and then, quite distinctly, settles down around the landing gear.' },
+  { on: ['puzzle'], fresh: true, text: 'The shuttle sets you down on {name} on one small coloured square, and flies off before the next turn.' },
   { on: ['shell'], fresh: true, text: 'The shuttle flies in through the broken side of {name} and sets you down in the warm, inside.' },
 ];
 // Chance a landing uses a line made for this planet, when one fits.

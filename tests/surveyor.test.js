@@ -603,3 +603,44 @@ test('class lines: a class tells some lines its own way, in the diary only', () 
   }
   assert(found >= 1, 'an advert planet was found');
 });
+
+// ── Class stories: a world's own story, told by the class that knows it ────────────
+import { CLASS_STORIES } from '../js/content/rewrites.js';
+test('class stories: real worlds and classes, three beats each, no "all year" or dates', () => {
+  let n = 0;
+  for (const [wid, byClass] of Object.entries(CLASS_STORIES)) {
+    assert(CONTENT.worlds.some(w => w.id === wid), `${wid} is not a world`);
+    for (const [cid, beats] of Object.entries(byClass)) {
+      n++;
+      assert(S.classes.some(c => c.id === cid), `${wid}: ${cid} is not a class`);
+      assertEq(beats.length, 3, `${wid}/${cid} beats`);
+      for (const b of beats) {
+        assert(!/all year|end of the year|last day|a week later|\u2014/i.test(b), `${wid}/${cid}: ${b}`);
+        assert(b.length <= 190, `${wid}/${cid} beat is ${b.length} chars`);
+      }
+    }
+  }
+  assert(n >= 16, `${n} class stories`);
+  assert(new Set(Object.values(CLASS_STORIES).flatMap(c => Object.keys(c))).size === S.classes.length, 'every class has a story');
+});
+test('class stories: told by that class only, from wondersFrom on, and never before it', () => {
+  const early = { ...CONTENT, wondersFrom: '2999-01-01' };
+  let told = 0, plain = 0, early_ = 0;
+  for (let d = 0; d < 500 && (told < 2 || plain < 2 || early_ < 2); d++) {
+    const key = addDays(CONTENT.wondersFrom, d);
+    for (const [content, bucket] of [[CONTENT, 0], [early, 1]]) {
+      generateDay(key, content).forEach(p => {
+        const stories = CLASS_STORIES[p.world];
+        if (!stories) return;
+        const [cid, beats] = Object.entries(stories)[0];
+        const other = S.classes.find(c => c.id !== cid).id;
+        const diary = classId => fateFor(p, { ...surveyorFor(key), classId }).log.map(e => e.text).join(' ');
+        const has = classId => diary(classId).includes(beats[0]);
+        if (bucket === 0) { if (has(cid)) told++; if (!has(other)) plain++; assert(!has(other), `${p.world}: ${other} told ${cid}'s story`); }
+        else { assert(!has(cid), `${key}: class story before wondersFrom`); early_++; }
+      });
+    }
+  }
+  assert(told >= 2, `class stories told ${told} times`);
+  assert(plain >= 2 && early_ >= 2, 'checked other classes and old rounds');
+});

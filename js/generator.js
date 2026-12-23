@@ -22,7 +22,25 @@ const POOLS = ['worlds', 'skies', 'quirks', 'life', 'twists', 'modifiers', 'rare
 const legacyCache = new WeakMap();
 /** The content a round is generated from: everything, or for an older round, what existed then. */
 const rewriteCache = new WeakMap();
+// The wonders (js/content/packs/puzzle.js and wonders.js) start on `wondersFrom`: a round before
+// it is generated without them, and from it on the old cube world is retired for the puzzle cube.
+const gateCache = { before: new WeakMap(), after: new WeakMap() };
+function wondersGate(seedKey, base) {
+  if (base.gated || !base.wondersFrom) return base;
+  const after = !dateOf(seedKey) || dateOf(seedKey) >= base.wondersFrom;
+  const cache = after ? gateCache.after : gateCache.before;
+  let c = cache.get(base);
+  if (!c) {
+    c = { ...base, gated: true };
+    for (const k of POOLS) if (Array.isArray(base[k])) c[k] = base[k].filter(f => (after ? !f.retired : !f.wonders));
+    cache.set(base, c);
+  }
+  return c;
+}
+/** True when a round (by seed key) is on or after the wonders' start date. */
+export const hasWonders = (seedKey, content = CONTENT) => !content.wondersFrom || !dateOf(seedKey) || dateOf(seedKey) >= content.wondersFrom;
 export function roundContent(seedKey, base = CONTENT) {
+  base = wondersGate(seedKey, base);
   if (!base.legacy && !base.rewritten && (base.rewrites || base.fixes) && base.rewriteFrom && (dateOf(seedKey) || '') >= base.rewriteFrom) {
     // From rewriteFrom on, reworded lines replace the originals (words only: same planets), and
     // content fixes apply (these may change planets, but only on days nobody has played yet).
@@ -73,7 +91,8 @@ function breaksRule(f, tags, rules) {
 // written for that world (it requires one of the planet's abstract tags, or `abstract` itself)
 // or is marked `anywhere`. Abstract worlds' own fragments require their tags, so they never
 // reach ordinary planets.
-export const ABSTRACT_TAGS = ['abstract', 'paper', 'mobius', 'railway', 'skyworld', 'cube', 'shell', 'ring', 'beetle', 'built', 'breathing', 'flat'];
+export const ABSTRACT_TAGS = ['abstract', 'paper', 'mobius', 'railway', 'skyworld', 'cube', 'shell', 'ring', 'beetle', 'built', 'breathing', 'flat',
+  'puzzle', 'hulk', 'topiary', 'compass', 'carcass', 'cheese', 'flesh'];
 const isAbstract = f => (f.tags || []).includes('abstract');
 function closedOut(f, tags) {
   if (!has(tags, 'abstract') || f.anywhere) return false;
@@ -275,7 +294,9 @@ export function fateFor(planet, surveyor, extra = {}) {
   const c = input.content;
   const risks = { guarded: c.guardedRisk, exposed: c.exposedRisk, min: c.minRisk, max: c.maxRisk };
   // The surveyor's class may tell some lines its own way (`as`): diary only, never the card.
-  const told = input.told.map(f => (f.as && f.as[surveyor.classId] ? { ...f, ...f.as[surveyor.classId] } : f));
+  const told = input.told.map(f => (f.as && f.as[surveyor.classId] ? { ...f, ...f.as[surveyor.classId] } : f))
+    // From wondersFrom on, a world's own story is told the way the surveyor's class would live it.
+    .map(f => (f.classStory && f.classStory[surveyor.classId] && hasWonders(planet.key, c) ? { ...f, story: f.classStory[surveyor.classId] } : f));
   const fate = evaluateFate(told, input.tags, createRng(planet.key).fork('fate'), input.ctx,
     { ...input.opts, ...extra, surveyor: { traits: traitsOf(surveyor, c), kindNouns: c.kindNouns }, risks });
   const hidden = new Set(planet.lines.filter(l => l.hidden).map(l => l.id));

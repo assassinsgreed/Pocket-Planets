@@ -184,8 +184,10 @@ const finite = v => v.every(Number.isFinite);
 test('shapes: every shape is finite triangles inside the frame, at any time', () => {
   for (const shape of SHAPES) for (const t of [0, 7.3, 120]) {
     const m = shapeModel(vis({ shape, seed: 99 }), t);
-    assert(m.tex.length >= 20, `${shape}: ${m.tex.length} textured triangles`);
-    assert(m.tex.length + m.flat.length <= 900, `${shape}: ${m.tex.length + m.flat.length} triangles`);
+    // The puzzle cube and the wreck are all flat-coloured pieces; the rest wear the planet's texture.
+    if (['puzzle', 'hulk'].includes(shape)) assert(m.flat.length >= 100, `${shape}: ${m.flat.length} flat triangles`);
+    else assert(m.tex.length >= 20, `${shape}: ${m.tex.length} textured triangles`);
+    assert(m.tex.length + m.flat.length <= 1400, `${shape}: ${m.tex.length + m.flat.length} triangles`);
     for (const tr of [...m.tex, ...m.flat]) {
       for (const p of [tr.a, tr.b, tr.c]) assert(finite(p) && Math.hypot(...p) <= SHAPE_EXTENT, `${shape}: point ${p} out of bounds`);
       assert(finite(tr.n), `${shape}: bad normal`);
@@ -196,10 +198,20 @@ test('shapes: every shape is finite triangles inside the frame, at any time', ()
 });
 
 test('shapes: moving parts move', () => {
-  for (const shape of ['mobius', 'railway', 'skyworld', 'beetle', 'flat']) {
+  for (const shape of ['mobius', 'railway', 'skyworld', 'beetle', 'flat', 'compass', 'flesh']) {
     const a = shapeModel(vis({ shape }), 0).flat, b = shapeModel(vis({ shape }), 3).flat;
     assert(JSON.stringify(a) !== JSON.stringify(b), `${shape} is still`);
   }
+});
+
+test('shapes: the puzzle cube turns one slice a week, and the turns add up', () => {
+  const v = vis({ shape: 'puzzle', seed: 7, face: 'jungle', piece: 'corner' });
+  const at = t => JSON.stringify(shapeModel(v, t).flat);
+  assert(at(0) === at(3), 'the cube moves between turns');
+  assert(at(5.5) !== at(3), 'no turn at the end of the week');
+  assert(at(6.1) !== at(0), 'a finished turn leaves the cube as it was');
+  assert(at(6.1) === at(10), 'a finished turn moves on its own');
+  assert(at(12.1) !== at(6.1), 'the second turn undoes the first');
 });
 
 const softPixels = visual => {

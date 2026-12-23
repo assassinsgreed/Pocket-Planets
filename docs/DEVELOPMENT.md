@@ -373,8 +373,10 @@ the `variant` stream, so a world told twice reads differently.
 ### Abstract worlds
 
 About one slot in ten (`abstractChance`, 0.1; never the rare slot) holds an
-abstract world: paper, Möbius strip, railway moons, open sky, cube, shell, ring world,
-space beetle, built planet, breathing planet, flat world. The
+abstract world: paper, Möbius strip, railway moons, open sky, shell, ring world,
+space beetle, built planet, breathing planet, flat world, and (from `wondersFrom`) the puzzle
+cube, a station wreck, a garden, wandering poles, a skeleton, a cheese moon and a flesh planet
+(the old cube is retired). The
 roll is seeded by `"<seedKey>#<slot>#abstract"` and survives rerolls. Their
 content lives in `packs/abstract.js` and every fragment there requires
 `'abstract'` plus its shape tag.
@@ -405,6 +407,28 @@ Abstract dangers are weighted up (`DANGER_WEIGHT`), and a few worlds' on their o
 world survives about as often as an ordinary one; `tests/abstract.test.js` holds them within
 six points. A danger's `hurt` line is said, between its warnings, when an earlier danger
 left you with a lasting cost (an aftermath): the old injury catching up with you.
+
+**The wonders** (`CONTENT.wondersFrom`, the third content date after `newFrom` and
+`charactersFrom`). `packs/puzzle.js`, `packs/wonders.js` and `packs/dinosaurs.js` are wrapped by
+`wondersPack` in `js/content/index.js`, which marks every fragment `fresh` and `wonders`.
+`wondersGate` (top of `roundContent`, `js/generator.js`) hides `wonders` content from rounds
+before `wondersFrom` and removes `retired` fragments (the old `w-cube` and its quirks) from
+that date on, so a day already played never changes. Date-less keys count as after.
+- **Puzzle cube** (`visual.shape: 'puzzle'`): a 3x3x3 of 26 pieces with a sticker colour per
+  biome face. One slice turns each week (`PUZZLE_WEEK`) and the turns add up, and the dome rides
+  its piece. A biome quirk carries `visual.face` (which face your dome is on) and a placement
+  quirk `visual.piece` (`centre`, `edge`, `corner`). The tundra and lava biomes carry their own
+  danger, so a biome is a fact and a risk in one card line.
+- **Moving shapes**: `compass` (a dipole whose axis swings) and `flesh` (heartbeat, growing
+  buds) animate inside `shapeModel`; `hulk`, `topiary`, `carcass` and `cheese` are still.
+- **Dinosaurs** (`w-dino`, tag `dinosaurs`) are an ordinary world, not abstract: its fragments
+  require `dinosaurs`, the world is weighted 0.5, and it shares skies and generic fragments.
+- **Class stories** (`CLASS_STORIES` in `js/content/rewrites.js`): a world's own story told the
+  way a class would live it, `{ worldId: { classId: [three beats] } }`. `fateFor` swaps the
+  story in only when that class plays and `hasWonders` is true, so earlier rounds and every other
+  class keep the original. Beats are spread over months: no "all year".
+- `samples.html?world=<id>` forces one abstract world into slot 0, to read its diaries
+  (`bash scripts/samples.sh "world=w-hulk&n=6&seed=x"`).
 
 To look at one: `?date=<newFrom or later>&debugAbstract=w-mobius` in the game,
 or `review.html?abstract=1` for every abstract world, lived and died, with the

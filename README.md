@@ -11,6 +11,7 @@ Each day, you must pick from one of four planets to survive a year on. After cho
 - A planet album of the last 20 worlds you've picked, with their diaries, and Codex hints for what to look for next.
 - An Incident Register of every way you've died, in daily or endless.
 - Rare worlds: about one planet in 200 is a hand-written world that sparkles on the map. Pick one to collect it.
+- Wonders: a Rubik's-cube world whose rows turn every week, a station wreck, a garden planet, wandering magnetic poles, a giant skeleton, a moon of cheese, a living lump of flesh, a dinosaur forest, and stories that fit your surveyor's class.
 - Surveyors: each day you play as one of eight classes (Botanist, Diver, Field Medic and more), each with traits that change how some dangers go, a pixel portrait and their own diary lines. In endless, one surveyor plays until they die, their hidden traits show as they matter, and the fallen go in a Crew memorial.
 - A crew poll after each daily pick: see how everyone else chose (needs a connection).
 - A pixel-art share card, crunchy synthesised sound, and offline play once installed as an app.

@@ -128,3 +128,106 @@ export const CLASS_LINES = {
     },
   },
 };
+
+// A world's own story, told the way a surveyor's class would live it. Only from `wondersFrom` on
+// (rounds before it keep the old story), and only when that class plays: the card is unchanged.
+// { worldId: { classId: [three beats] } }. Beats must hold up spread over months.
+export const CLASS_STORIES = {
+  'w-jungle': { botanist: [
+    'You find a vine with a flower that opens only when nobody is looking. You build a hide out of a poncho and wait.',
+    'You sit in the hide for two days. A bud the size of a teapot cracks open a little each time you sneeze.',
+    'It opens at last: a small, plain bloom with a pattern like a musical score inside. You name it after your gran, and the species is wrong, and you do not care.',
+  ] },
+  'w-garden': { botanist: [
+    'You kneel and look closely at the lawn. Every blade is the same species, at the same height, and not one has ever flowered.',
+    'You dig up a square of turf and find no roots, only grey rock and a small label: SEEDED FROM CATALOGUE.',
+    'You plant a weed from your pocket in the gap, for luck. By morning it has been politely pulled up, and a pear has been left in its place.',
+  ] },
+  'w-orchard': { botanist: [
+    'The oldest tree in your row is grafted with forty kinds of fruit, each with a tiny brass tag.',
+    'The tags are dated, one a year, going back further than anyone has been alive. The last has no fruit on it yet.',
+    'You graft a twig from your own lunch onto the old tree, and tag it in careful letters. Nobody picks it, and it ripens slowly into something that is nearly an apple.',
+  ] },
+  'w-crystal-spires': {
+    scientist: [
+      'You tune your instruments to the sunrise chord and find the spires are not ringing at random. They are sorted in fifths.',
+      'You log the chords for months. The pattern repeats on a long cycle, and it is not geology. It is a very slow scale.',
+      'You hum the missing note at sunrise. The spires finish the scale, and every instrument you own reads zero, politely, for the first time.',
+    ],
+    planetcracker: [
+      'You size up the flat spire for a clean cut. It would drop in a single piece, and ring all the way down.',
+      'You lay the charges, and then, for some reason, do not light them. You keep listening to the hairline crack hum.',
+      'You pack the charges away and fill the crack with a tube of resin instead. Sunrise rings true, and you tell nobody you went soft.',
+    ],
+  },
+  'w-ink-ocean': { scientist: [
+    'You take a sample of the ink and find it is not ink. It is a fine sediment of tiny written words.',
+    'Under the microscope every word is a tide, in order, going back further than the planet has had a sun.',
+    'You read the last slide: tomorrow\'s tide, and a note in the margin, in microscopic writing: SEE YOU THERE.',
+  ] },
+  'w-signal-mesas': { scientist: [
+    'You decode the nine-flash sequence with a notebook and a great deal of tea. It is not a message. It is a checksum.',
+    'You work out what it is a checksum of, and the answer is you. Every mirror is counting the one thing that is new.',
+    'You send the sum back with a shaving mirror and your own name for the check. The mesas sign off with a small, formal wink, like a neighbour.',
+  ] },
+  'w-volcano-field': { planetcracker: [
+    'You walk the ridge with your charges and find a vent that is the right size, the right depth, and exactly where you would put it. Somebody has been here first.',
+    'The marks round the vent are old drill marks, laid out like yours but with a lighter touch. You feel judged.',
+    'You sign the blast plan under theirs, with your name and the date. The vent goes off on time, and the next volcano along seems to nod.',
+  ] },
+  'w-red-desert': { explorer: [
+    'You follow the blue pebble\'s footprints with a map you draw as you go, the first map of the dust that is not a guess.',
+    'The map grows to eleven sheets. Every landmark you name is gone by morning, and renamed in a neater hand.',
+    'You draw your last sheet, fold it, and leave it with the blue sock. By morning it is gone, and a much improved copy is under the door.',
+  ] },
+  'w-rust-canyons': { explorer: [
+    'You rope down the nearest canyon to see how deep it goes. Halfway down you pass a cloud, and it is raining inside.',
+    'At the bottom you find a dry stream bed and a line of cairns going up it. Somebody has been through, and every cairn points out.',
+    'You add a cairn of your own, pointing the way you came. When the rain climbs the walls, every cairn stays dry.',
+  ] },
+  'w-brightwell-estate': { rep: [
+    'You inspect the lawn. It is green paint, and the paint has a product code you know. You signed off on the colour.',
+    'You find the sales office: a hut with a brochure rack and a sign that says BACK IN FIVE. It has been five minutes for forty years.',
+    'You put your own sign on the hut: OPEN. ASK FOR THE REP. Nobody comes, and you sit there with a cup of tea, feeling, for once, at work.',
+  ] },
+  'w-chair-works': { rep: [
+    'At the end of the main line you find a showroom, with the chair on a plinth and a laminated price. You used to sell this chair.',
+    'A new chair comes off the line every minute. You start a tally, and give up at the millions, and keep the tally anyway.',
+    'You sit in the display chair and fill in the feedback form, honestly. A single chair on the line comes out with a better back.',
+  ] },
+  'w-foundry': { engineer: [
+    'You find the controls for a lava channel: a lever, a gauge, and a plate that says DO NOT TOUCH. You touch.',
+    'The gauge climbs. Down the line a bell mould fills and cools, and you learn the casting schedule by heart.',
+    'The new bell comes off the mould and you strike it with a spanner. It is flat, in tune with nothing, and you are very proud.',
+  ] },
+  'w-mending-ruins': { engineer: [
+    'You sit up one night to watch the ruins rebuild. Every stone lifts into place at its own pace, like a slow dance.',
+    'You find the one stone that never moves. It has a fixing bolt, and a maker\'s mark you know from a hardware shop.',
+    'You tighten the bolt once, with a spanner. The wall stands a hair straighter by morning, and you cannot say if the ruins did it for you.',
+  ] },
+  'w-lava-lattice': { engineer: [
+    'You listen to the crust with a stethoscope. The plates tick as they cool, in a pattern like a bad engine.',
+    'You find the loose plate: a hex that rocks on its seat, with a rattle that makes your teeth buzz.',
+    'You wedge it with a folded map. The ticking steadies, and you sleep twelve hours on the best-fitted floor you have ever had.',
+  ] },
+  'w-swamp': { medic: [
+    'A patient arrives at the dome door at dawn: a heron, limping, with a fish hook through one foot. You have no training for this.',
+    'You treat the heron on the kitchen table with tweezers and a great deal of reassurance. It watches you the whole time, with one eye.',
+    'It limps off on the third day. Soon a row of herons waits on the roof, each with a small complaint.',
+  ] },
+  'w-glacier': { medic: [
+    'You find a camp in the ice with a sealed first-aid kit, labelled with a name, a blood type and the date.',
+    'The kit has been restocked every year by someone who never signs it. The last item is a note: SPARE A MINUTE? YOUR TURN.',
+    'You restock the kit and add a blanket of your own. When you next look, a cup of something hot sits by the door, still warm.',
+  ] },
+  'w-coral': { diver: [
+    'You dive the reef and find an air tank grown into the coral, with a regulator still in the valve.',
+    'The coral has grown a neat set of fingers round the tank, as if it were holding it for someone.',
+    'You clip your own tank into the empty hand for a moment, then take it back. The coral lets you, politely, and hands you a bubble to take home.',
+  ] },
+  'w-floorless-sea': { diver: [
+    'You lower yourself on a line to see how far down it goes. At sixty metres the water goes quiet, and something below goes quiet with it.',
+    'At a hundred the line goes slack. Something has taken the end, gently, and is holding it up.',
+    'A hand you never see lifts you to the surface. You wake in the dome with seawater in your boots and a pearl the size of a cricket ball in your pocket.',
+  ] },
+};

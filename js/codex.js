@@ -19,7 +19,7 @@ const THEMES = [
   ['ruins', ['ruins'], 'ruined worlds'],
   ['wreck', ['wreck'], 'wreck fields'],
   ['time', ['time', 'temporal'], 'worlds where time slips'],
-  ['abstract', ['abstract', 'paper', 'mobius', 'railway', 'skyworld', 'cube', 'shell', 'ring', 'beetle', 'built', 'breathing', 'flat'], 'worlds that are not round'],
+  ['abstract', ['abstract', 'paper', 'mobius', 'railway', 'skyworld', 'cube', 'shell', 'ring', 'beetle', 'built', 'breathing', 'flat', 'puzzle', 'hulk', 'topiary', 'compass', 'carcass', 'cheese', 'flesh'], 'worlds that are not round'],
 ];
 const KINDS = { worlds: 'world', skies: 'sky', quirks: 'quirk', life: 'life', twists: 'twist' };
 const KIND_HINT = {

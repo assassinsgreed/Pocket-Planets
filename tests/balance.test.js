@@ -55,7 +55,7 @@ test('no quirk appears on more than 6% of planets', () => {
 });
 test('every quirk is reachable', () => {
   const seen = new Set(planets.flatMap(p => p.quirks));
-  const missing = CONTENT.quirks.filter(q => !seen.has(q.id)).map(q => q.id);
+  const missing = CONTENT.quirks.filter(q => !q.retired && !seen.has(q.id)).map(q => q.id);
   assert(!missing.length, `never generated: ${missing.join(', ')}`);
 });
 test('library meets size targets', () => {
