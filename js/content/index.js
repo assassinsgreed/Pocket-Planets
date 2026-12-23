@@ -75,13 +75,13 @@ export const CONTENT = {
   newFrom: '2026-12-18',
   // The wonders start here. Rounds before this date are generated without them, and from it on
   // the old cube world is retired for the puzzle cube. Move it to the deploy date when shipping.
-  wondersFrom: '2026-12-25',
+  wondersFrom: '2026-12-23',
   // The chance each planet (not the rare one) is an abstract world, from newFrom on.
   abstractChance: 0.1,
   // Surveyors (js/surveyor.js): who you play. Rounds dated before charactersFrom have none and
   // play exactly as they did. Move it to the deploy date when shipping, never earlier than today.
   surveyors: { classes: CLASSES, traits: TRAITS, firstNames: FIRST_NAMES, surnames: SURNAMES, kinds: KINDS },
-  charactersFrom: '2026-12-25',
+  charactersFrom: '2026-12-23',
   // Reworded lines (js/content/rewrites.js) apply from this date on; earlier rounds keep the originals.
   kindNouns: KIND_NOUNS,
   rewrites: REWRITES,
