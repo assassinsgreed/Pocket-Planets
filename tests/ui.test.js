@@ -845,3 +845,34 @@ test('mood: every table kind and tag exists in the content', () => {
     for (const t of m.tags) assert(tags.has(t), `${mood}: no fragment has tag ${t}`);
   }
 });
+
+import { optionsPanel, pixels } from '../js/ui/shell.js';
+import { helpPages } from '../js/ui/help.js';
+test('shell: options panel toggles and install only when offered', () => {
+  const got = [];
+  const el = optionsPanel({ fx: true, sound: false, canInstall: false, onFx: v => got.push(['fx', v]), onSound: v => got.push(['sound', v]), onInstall: () => got.push(['install']) });
+  const groups = el.querySelectorAll('.seg');
+  assertEq(groups.length, 2);
+  assertEq(groups[0].querySelector('[aria-pressed="true"]').textContent, 'On');
+  assertEq(groups[1].querySelector('[aria-pressed="true"]').textContent, 'Off');
+  groups[0].querySelectorAll('button')[1].click();
+  groups[1].querySelectorAll('button')[0].click();
+  assertEq(got, [['fx', false], ['sound', true]]);
+  assert(!el.querySelector('.opt-install'), 'no install unless offered');
+  const offered = optionsPanel({ fx: false, sound: true, canInstall: true, onFx() {}, onSound() {}, onInstall: () => got.push(['install']) });
+  offered.querySelector('.opt-install').click();
+  assertEq(got[got.length - 1], ['install']);
+  assert(offered.textContent.includes('Needs FX on'), 'sound says it needs FX');
+});
+test('shell: pixel icons are 12 wide rects', () => {
+  assertEq(pixels(['X.XX']), '<rect x="0" y="0" width="1" height="1"/><rect x="2" y="0" width="2" height="1"/>');
+});
+test('help: last page is About with the credits', () => {
+  const pages = helpPages({ credits: 'Inspired by someone  · fonts', version: ' · v1.2.3' });
+  const last = pages[pages.length - 1];
+  assertEq(last.title, 'About');
+  const text = last.body.map(n => n.textContent).join(' ');
+  assert(text.includes('Inspired by someone · fonts'), text);
+  assert(text.includes('Version v1.2.3'), text);
+  assert(helpPages()[pages.length - 1].body.every(Boolean), 'no empty nodes without credits');
+});

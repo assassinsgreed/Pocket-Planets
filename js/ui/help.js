@@ -7,8 +7,12 @@ const b = text => h('b', {}, text);
 const fact = (cls, kind, text, ...chips) => h('li', { class: cls }, h('span', { class: 'kind' }, kind),
   h('span', { class: 'ft' }, text, ...chips.map(([c, t]) => h('span', { class: `why why-${c}` }, t))));
 
-/** [{ title, body: Node[] }], in order. */
-export function helpPages() {
+/**
+ * [{ title, body: Node[] }], in order. The last page, About, shows the credits and the version
+ * (on phones the footer that holds them is hidden).
+ * @param {{ credits?: string, version?: string }} [about]
+ */
+export function helpPages(about = {}) {
   return [
     {
       title: 'Welcome, surveyor!',
@@ -97,8 +101,16 @@ export function helpPages() {
         h('p', {}, 'Anything new pops up as a toast. Tap it to see what you found.'),
         h('p', {}, 'Want more after your daily pick? Switch the header from ', b('Daily'), ' to ', b('Endless'), ': round after round of new planets, ',
           'the same sequence for everyone that day. It keeps its own score, this run and your best, and the run ends at midnight.'),
-        h('p', {}, 'The screen button turns the effects (', b('FX'), ') off: no motion, CRT fuzz or sound. The note button mutes just the sound.'),
+        h('p', {}, b('Options'), ' turns the effects (', b('FX'), ') off: no motion, CRT fuzz or sound. It can also mute just the sound, and install the game as an app where your browser offers it.'),
       ],
+    },
+    {
+      title: 'About',
+      body: [
+        h('p', {}, 'Pocket Planets: four planets a day. Pick one. Survive a year.'),
+        about.credits ? h('p', { class: 'dim' }, about.credits.replace(/\s+/g, ' ').trim()) : null,
+        about.version ? h('p', { class: 'dim' }, `Version ${about.version.replace(/^[\s·]+/, '').trim()}`) : null,
+      ].filter(Boolean),
     },
   ];
 }

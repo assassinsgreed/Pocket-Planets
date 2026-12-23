@@ -26,6 +26,7 @@ import { sparkles, rareBadge } from './rare.js';
 import { shareCardBlob } from '../sharecard.js';
 import { mountSolarMap } from './solar.js';
 import { pollPanel } from './poll.js';
+import { optionsPanel, iconSvg, PLANET_RING, LEDGER, QUESTION, SLIDERS } from './shell.js';
 import { sendPick, fetchPoll } from '../poll.js';
 
 const $ = sel => document.querySelector(sel);
@@ -89,44 +90,58 @@ let screenKeys = null;
 let inDiary = false;
 const narrow = matchMedia('(max-width: 720px)');
 
-// ── effects toggle ─────────────────────────────────────────────────────────
+// ── effects and sound (set in the OPTIONS panel): sound has its own mute, but FX off silences everything too
 function applyFx() {
   document.body.classList.toggle('fx', fx);
   setMotion(fx);
   setTypewriter(fx);
-  const b = $('#btn-fx');
-  b.innerHTML = icon(SCREEN, !fx);
-  b.setAttribute('aria-pressed', String(fx));
-  b.title = `Effects: ${fx ? 'on' : 'off'}`;
-  b.setAttribute('aria-label', b.title);
   applySound();
 }
-$('#btn-fx').addEventListener('click', () => { fx = !fx; store.setSetting('fx', fx); applyFx(); });
-
-// ── sound toggle: its own mute, but FX off silences everything too ─────────
 let soundOn = store.getSetting('sound', true);
-// 12×12 pixel icons, drawn as crisp rects: two beamed notes (sound) and a little screen with a
-// sparkle on it (FX). Off, an icon is dimmed and struck through.
-const px = rects => rects.map(([x, y, w, hh]) => `<rect x="${x}" y="${y}" width="${w}" height="${hh}"/>`).join('');
-const SCREEN = px([[0, 1, 12, 1], [0, 9, 12, 1], [0, 2, 1, 7], [11, 2, 1, 7], [6, 3, 1, 5], [4, 5, 5, 1], [5, 10, 2, 1], [3, 11, 6, 1]]);
-const NOTES = px([[4, 1, 7, 2], [4, 3, 1, 6], [10, 3, 1, 5], [1, 8, 4, 2], [2, 10, 2, 1], [7, 7, 4, 2], [8, 9, 2, 1]]);
-const STRIKE = px([[0, 0, 2, 1], [1, 1, 2, 1], [2, 2, 2, 1], [3, 3, 2, 1], [4, 4, 2, 1], [5, 5, 2, 1], [6, 6, 2, 1], [7, 7, 2, 1], [8, 8, 2, 1], [9, 9, 2, 1], [10, 10, 2, 1], [11, 11, 1, 1]]);
-const icon = (shape, off) => `<svg viewBox="0 0 12 12" width="18" height="18" shape-rendering="crispEdges" aria-hidden="true">`
-  + `<g fill="currentColor"${off ? ' opacity="0.45"' : ''}>${shape}</g>${off ? `<g fill="var(--bad)">${STRIKE}</g>` : ''}</svg>`;
-function applySound() {
-  const on = fx && soundOn;
-  setSound(on);
-  const b = $('#btn-sound');
-  b.innerHTML = icon(NOTES, !on);
-  b.setAttribute('aria-pressed', String(soundOn));
-  b.classList.toggle('off-by-fx', !fx);
-  b.title = !fx ? 'Sound is off while FX is off' : soundOn ? 'Sound: on' : 'Sound: muted';
-  b.setAttribute('aria-label', b.title);
+function applySound() { setSound(fx && soundOn); }
+
+// ── the frame: header menu (desktop), thumb bar (phones), the OPTIONS panel ──
+const thumbIcons = { '#tb-planets': PLANET_RING, '#tb-records': LEDGER, '#tb-help': QUESTION, '#tb-options': SLIDERS };
+for (const [sel, shape] of Object.entries(thumbIcons)) $(sel).querySelector('.ic').innerHTML = iconSvg(shape, 20);
+// Which thumb button is lit: Records or Help while their dialog is open, Options while its panel is, else Planets.
+function syncThumb() {
+  const lit = optionsOpen ? '#tb-options' : modal.open ? modalKind : '#tb-planets';
+  for (const sel of Object.keys(thumbIcons)) $(sel).setAttribute('aria-pressed', String(sel === lit));
 }
-$('#btn-sound').addEventListener('click', () => {
-  if (!fx) { toast('Turn FX on to hear sound.'); return; }
-  soundOn = !soundOn; store.setSetting('sound', soundOn); applySound();
+let modalKind = null;
+modal.addEventListener('close', () => { modalKind = null; syncThumb(); });
+let optionsOpen = false;
+function closeOptions() {
+  if (!optionsOpen) return;
+  optionsOpen = false;
+  clear($('#options-slot'));
+  $('#btn-options').setAttribute('aria-expanded', 'false');
+  $('#tb-options').setAttribute('aria-expanded', 'false');
+  syncThumb();
+}
+function openOptions() {
+  optionsOpen = true;
+  const draw = () => clear($('#options-slot')).append(optionsPanel({
+    fx, sound: soundOn, canInstall: !!installPrompt || (isLocal && params.has('debugInstall')),
+    onFx: on => { fx = on; store.setSetting('fx', fx); applyFx(); draw(); },
+    onSound: on => { if (on && !fx) { toast('Turn FX on to hear sound.'); return; } soundOn = on; store.setSetting('sound', soundOn); applySound(); draw(); },
+    onInstall: async () => { const p = installPrompt; installPrompt = null; closeOptions(); if (p) { try { await p.prompt(); } catch { /* dismissed */ } } },
+  }));
+  draw();
+  $('#btn-options').setAttribute('aria-expanded', 'true');
+  $('#tb-options').setAttribute('aria-expanded', 'true');
+  syncThumb();
+}
+const toggleOptions = () => (optionsOpen ? closeOptions() : openOptions());
+$('#btn-options').addEventListener('click', toggleOptions);
+$('#tb-options').addEventListener('click', toggleOptions);
+// A press outside the panel (and not on a button that opens it) closes it, as Esc does.
+document.addEventListener('pointerdown', e => {
+  if (optionsOpen && !e.target.closest('.options-panel, #btn-options, #tb-options')) closeOptions();
 });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && optionsOpen) closeOptions(); });
+// Planets: back to today's screen, whatever is open over it.
+$('#tb-planets').addEventListener('click', () => { closeOptions(); if (modal.open) modal.close(); scrollPageTop(); });
 
 // ── helpers ────────────────────────────────────────────────────────────────
 // revealed: draw secret story features in full (only once the year is over).
@@ -639,28 +654,20 @@ const showAlbum = (tab, { record = store.register(), highlight = null, fresh = [
   openAlbum(modal, store.album(), groupRegister(record), { tab, highlight, total: store.planetsPlayed(), rares: rareCount(), codex: () => codexView(fresh), crew: () => [crewMemorial(store.crew())] });
 const openRegister = (record, highlight) => showAlbum('incidents', { record, highlight });
 const openCodex = (fresh = []) => showAlbum('codex', { fresh });
-$('#btn-records').addEventListener('click', () => showAlbum('planets'));
+const openRecords = () => { closeOptions(); showAlbum('planets'); modalKind = '#tb-records'; syncThumb(); };
+$('#btn-records').addEventListener('click', openRecords);
+$('#tb-records').addEventListener('click', openRecords);
 
 // ── how to play: paged, shown on the first visit and from Help ─────────────
-// Install app: a button in the header, always in view, shown only while the browser offers
-// to install the game (never once it's installed, nor where the browser can't). A download
-// arrow into a tray, then "Install app" (desktop) or "App" (phone).
-const DOWNLOAD = px([[5, 0, 2, 6], [2, 5, 8, 1], [3, 6, 6, 1], [4, 7, 4, 1], [5, 8, 2, 1], [0, 9, 1, 3], [11, 9, 1, 3], [0, 11, 12, 1]]);
-const installBtn = $('#btn-install');
-installBtn.innerHTML = icon(DOWNLOAD, false);
-installBtn.append(h('span', { class: 'long' }, 'Install app'), h('span', { class: 'short' }, 'App'));
-if (isLocal && params.has('debugInstall')) installBtn.hidden = false; // see the button without the browser's offer
+// Install app sits in the OPTIONS panel, offered only while the browser offers to install the
+// game (never once it's installed, nor where the browser can't). ?debugInstall=1 shows it anyway.
 let installPrompt = null;
-addEventListener('beforeinstallprompt', e => { e.preventDefault(); installPrompt = e; installBtn.hidden = false; });
-addEventListener('appinstalled', () => { installPrompt = null; installBtn.hidden = true; });
-installBtn.addEventListener('click', async () => {
-  const p = installPrompt;
-  if (!p) return;
-  installPrompt = null; installBtn.hidden = true;
-  try { await p.prompt(); } catch { /* dismissed or unsupported */ }
-});
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installPrompt = e; });
+addEventListener('appinstalled', () => { installPrompt = null; });
 function openHelp(page = 0, { first = false } = {}) {
-  const pages = helpPages();
+  closeOptions();
+  modalKind = '#tb-help';
+  const pages = helpPages({ credits: ($('footer .credits') || {}).textContent || '', version: ($('header .ver') || {}).textContent || '' });
   let at = Math.max(0, Math.min(pages.length - 1, page));
   clear(modal);
   const title = h('h2', {});
@@ -691,9 +698,11 @@ function openHelp(page = 0, { first = false } = {}) {
   go(at);
   modal.addEventListener('close', () => store.setSetting('welcomed', true), { once: true });
   modal.showModal();
+  syncThumb();
   next.focus();
 }
 $('#btn-help').addEventListener('click', () => openHelp(0));
+$('#tb-help').addEventListener('click', () => openHelp(0));
 
 // ── modes ──────────────────────────────────────────────────────────────────
 function goEndless() {

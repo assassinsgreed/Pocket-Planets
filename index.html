@@ -22,7 +22,6 @@
         <h1>POCKET PLANETS</h1>
         <div class="sub"><span id="dayline"></span> <span class="ver">· <!--VERSION-->dev<!--/VERSION--></span></div>
       </div>
-      <button id="btn-install" class="gold" type="button" aria-label="Install app" title="Install app" hidden></button>
       <nav>
         <button id="btn-help" type="button">Help</button>
         <button id="btn-records" type="button">Records</button>
@@ -30,9 +29,9 @@
           <button id="btn-daily" type="button" aria-pressed="true">Daily</button>
           <button id="btn-endless" type="button" aria-pressed="false">Endless</button>
         </div>
-        <button id="btn-fx" class="icon" type="button" aria-pressed="true" aria-label="Effects"></button>
-        <button id="btn-sound" class="icon" type="button" aria-pressed="true" aria-label="Sound"></button>
+        <button id="btn-options" type="button" aria-expanded="false">Options</button>
       </nav>
+      <div id="options-slot"></div>
     </div>
   </header>
   <!-- the page scrolls between the header and footer, which stay put: the scrollbar runs only between them -->
@@ -47,6 +46,13 @@
     fonts VT323 &amp; Press Start 2P (OFL) ·
     <span class="built"><!--BUILT-->unpublished build<!--/BUILT--></span></span>
   </footer>
+  <!-- phones: the menus in thumb reach (the header keeps the title and Daily | Endless) -->
+  <nav class="thumb" aria-label="Menu">
+    <button id="tb-planets" type="button" aria-pressed="true"><span class="ic"></span>Planets</button>
+    <button id="tb-records" type="button" aria-pressed="false"><span class="ic"></span>Records</button>
+    <button id="tb-help" type="button" aria-pressed="false"><span class="ic"></span>Help</button>
+    <button id="tb-options" type="button" aria-pressed="false" aria-expanded="false"><span class="ic"></span>Options</button>
+  </nav>
   <dialog id="modal"></dialog>
   <noscript><p class="wrap">Pocket Planets needs JavaScript to dream up its planets.</p></noscript>
   <script type="module" src="js/ui/app.js"></script>

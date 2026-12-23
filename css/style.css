@@ -552,12 +552,12 @@ body.fx canvas.planet { filter: blur(0.35px) saturate(1.1); }
   header.top .bar { gap: 10px; padding: 10px 0 12px; }
   footer { padding: 8px 10px calc(6px + env(safe-area-inset-bottom)); font-size: 15px; }
   header.top .bar > div { min-width: 0; }
-  /* one row: Help, Records, Daily | Endless, and the FX and sound icons (FX is an icon, so
-     all five fit the baseline phone's 392px); narrower phones get a second row, below */
-  header.top nav { width: 100%; gap: 6px 4px; flex-wrap: nowrap; }
-  header.top nav button { flex: 1 1 auto; padding: 8px 3px; white-space: nowrap; }
-  header.top nav .mode-toggle { flex: 2 1 auto; }
-  header.top nav .mode-toggle button { flex: 1 1 0; }
+  /* one slim row: the title and day line, Daily | Endless at the right; the other menus are in
+     the thumb bar at the bottom */
+  header.top .bar { flex-wrap: nowrap; padding: 8px 0 10px; }
+  header.top nav { flex: none; }
+  header.top nav > #btn-help, header.top nav > #btn-records, header.top nav > #btn-options { display: none; }
+  header.top nav .mode-toggle button { min-height: 40px; padding: 6px 8px; }
   /* the diary's buttons stay on screen, under a long summary too */
   .journey .actions {
     position: sticky; bottom: 0; z-index: 2;
@@ -574,7 +574,7 @@ body.fx canvas.planet { filter: blur(0.35px) saturate(1.1); }
   /* the reveal: a half-size planet and no brochure, so the results take less of the screen */
   .reveal-main .detail canvas { max-width: 50%; }
   .reveal-main .detail .brochure { display: none; }
-  h1 { font-size: 16px; }
+  h1 { font-size: 13px; white-space: nowrap; text-shadow: 2px 2px 0 #7a3a00; }
   .verdict .big { font-size: 18px; }
   .verdict .line { display: none; } /* phones: the diary already tells it; save the space */
   .help.panel { height: 82vh; height: 82dvh; }
@@ -596,28 +596,35 @@ body.fx canvas.planet { filter: blur(0.35px) saturate(1.1); }
   .solar-panel, .solar-panel.open { transition: none; }
 }
 
-/* the FX and sound toggles: pixel icons instead of labels */
-header.top nav button.icon { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; }
-header.top nav button.icon svg { display: block; }
-header.top nav button.icon.off-by-fx { opacity: 0.6; }
-@media (max-width: 720px) { header.top nav button.icon { flex: 0 0 44px; padding: 8px 0; } }
-/* Install app (only while the browser offers it): gold, a download icon and a label, pushed
-   right, just left of the nav. It reads "Install app" only on wide screens; elsewhere "App", so
-   the title, it and the nav keep one row. On a phone the nav takes its own row and the button
-   sits beside the title. */
-#btn-install { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 0 auto; }
-#btn-install[hidden] { display: none; }
-#btn-install svg { display: block; flex: none; }
-#btn-install .long { display: none; }
-@media (min-width: 1360px) {
-  #btn-install .long { display: inline; }
-  #btn-install .short { display: none; }
-}
-@media (max-width: 720px) { #btn-install { padding: 8px 10px; } }
-/* phones narrower than the baseline: the Daily | Endless toggle takes a row of its own */
-@media (max-width: 400px) {
-  header.top nav { flex-wrap: wrap; }
-  header.top nav .mode-toggle { order: 1; flex: 1 1 100%; }
+/* ── the frame: OPTIONS panel, and the thumb bar on phones ───────────────── */
+/* the header's bar holds the OPTIONS panel, dropped from its right edge (desktop) */
+header.top .bar { position: relative; }
+#options-slot:empty { display: none; }
+.options-panel { position: absolute; right: 0; top: calc(100% - 8px); z-index: 40; width: 300px; padding: 12px 14px; }
+.options-panel h2 { font-size: 11px; margin: 0 0 8px; }
+.opt-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin: 8px 0; }
+.opt-label { font-family: 'PressStart', monospace; font-size: 10px; line-height: 1.6; text-transform: uppercase; }
+.opt-note { display: block; color: var(--dim); }
+.seg { display: flex; flex: none; }
+.seg button { min-width: 58px; }
+.seg button + button { margin-left: -3px; }
+.seg button[aria-pressed="true"] { background: #4a3300; color: var(--gold); border-color: #ffdf80 #2a1a00 #2a1a00 #ffdf80; }
+.opt-install { width: 100%; margin-top: 6px; }
+.thumb { display: none; }
+@media (max-width: 720px) {
+  /* the footer's credits are in Help ▸ About */
+  footer { display: none; }
+  /* four equal buttons, an icon over a label, in reach of a thumb */
+  .thumb { flex: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); position: relative; z-index: 30;
+    padding-bottom: env(safe-area-inset-bottom);
+    border-image: linear-gradient(to bottom, #000 3px, var(--hi) 0 6px, var(--panel-2) 0) fill 0 / 0 / 0 100vmax; }
+  .thumb button { min-height: 62px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+    padding: 8px 0 6px; background: transparent; border: 0; border-right: 2px solid var(--lo); font-size: 10px; margin-top: 6px; }
+  .thumb button:last-child { border-right: 0; }
+  .thumb .ic svg { display: block; }
+  .thumb button[aria-pressed="true"] { color: var(--gold); background: #2c2268; }
+  /* the OPTIONS panel rises from the thumb bar, full width */
+  .options-panel { position: fixed; left: 8px; right: 8px; top: auto; width: auto; bottom: calc(76px + env(safe-area-inset-bottom)); }
 }
 
 /* ── crew poll (daily reveal) ───────────────────────────────────────────── */
