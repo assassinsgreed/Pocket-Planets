@@ -501,10 +501,10 @@ rolling in `js/surveyor.js`; the portrait in `js/render/surveyor.js`; the screen
 - **Tidy years.** From `rewriteFrom` (`content.rewritten`), a lived year tells at most two
   danger threads, trait-guarded dangers first, and a twist with a set day is told on that day
   or not at all.
-- **Pick screen on a phone.** The status strip folds to two rows: portrait, NAME · CLASS and a
-  chevron, then the modifier tag and the stats (the tag takes its own row when it doesn't fit). The
-  chevron opens the trait chips and the endless line; the choice is kept in the `briefOpen`
-  setting. Desktop always shows them.
+- **Pick screen on a phone.** The status strip runs full width like the header: portrait,
+  NAME · CLASS, the endless line and a Records-style ▶ TRAITS that folds the chips (kept in the
+  `briefOpen` setting; desktop always shows them); then the stats, and the modifier as a band
+  like the diary's, whose ▶ opens its text. Folding shuts an open trait's text.
 - **Endless crew.** The run saves `crew: { n, rounds, survived, known, lost }`. A random trait
   is learned (`known`) the first time it matters on your own pick; until then it shows `???`.
   A death sets `lost` and files the surveyor in the Crew memorial (`pp.crew`, newest first, at

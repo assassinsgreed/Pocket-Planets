@@ -1,8 +1,8 @@
 // The status strip under the header, on every screen. The pick screen's holds who is going down
 // (portrait, NAME · CLASS, the endless line, trait chips), the round's modifier tag and the
 // stats; the diary and the reveal hold the stats alone. A tap on a trait or the modifier opens
-// its text in one detail row under the strip (one at a time). On a phone the strip folds to the
-// surveyor's row plus a row of modifier tag and stats; the ▼ opens the chips and the endless line.
+// its text in one detail row under the strip (one at a time). On a phone the surveyor's row comes
+// first, then the stats, then the modifier as a band; a ▶ TRAITS line folds the chips away.
 import { h } from './dom.js';
 import { mountPortrait } from '../render/surveyor.js';
 import { traitChips } from './surveyor.js';
@@ -31,15 +31,16 @@ export function statusStrip({ who = null, modifier = null, stats, open = false, 
   if (who) {
     const p = mountPortrait(who.v, { turning: !!who.motion, motion: who.motion || (() => false) });
     unmount = p.unmount;
-    toggle = h('button', { type: 'button', class: 'brief-toggle', 'aria-expanded': String(open), 'aria-label': 'Show the surveyor\u2019s traits',
-      onclick: () => fold(!el.classList.contains('open')) }, h('span', { class: 'chev', 'aria-hidden': 'true' }));
+    // phones only: a Records-style ▶ TRAITS line that folds the chips away
+    toggle = h('button', { type: 'button', class: 'brief-toggle', 'aria-expanded': String(open),
+      onclick: () => fold(!el.classList.contains('open')) }, 'Traits');
     whoEl = h('div', { class: 'status-who surveyor' },
       h('div', { class: 'portrait-frame' }, p.canvas),
       h('div', { class: 'who' },
         h('div', { class: 'sv-name' }, `${who.v.name} \u00b7 ${who.v.className}`),
         who.sub ? h('div', { class: 'sv-sub' }, who.sub) : null,
-        traitChips(who.v.traits || [], { blurb: detail })),
-      toggle);
+        toggle,
+        traitChips(who.v.traits || [], { blurb: detail })));
   }
   let mod = null;
   if (modifier) {
@@ -54,6 +55,12 @@ export function statusStrip({ who = null, modifier = null, stats, open = false, 
   }
   const el = h('div', { class: `status${who ? ' has-who' : ''}${open ? ' open' : ''}` }, whoEl, mod, stats, detail);
   function fold(o) {
+    // folding hides the chips, so a trait's text goes with them (the modifier's tag stays in view)
+    if (!o && detail.dataset.open && detail.dataset.open !== 'mod') {
+      delete detail.dataset.open;
+      detail.hidden = true;
+      detail.dispatchEvent(new Event('detailchange'));
+    }
     el.classList.toggle('open', o);
     toggle.setAttribute('aria-expanded', String(o));
     onFold(o);

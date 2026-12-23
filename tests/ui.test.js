@@ -753,6 +753,19 @@ test('status: the fold opens and closes, and says so', () => {
   s.unmount();
   assert(statusStrip({ who: { v: sv }, stats: stBlock(), open: true }).el.classList.contains('open'));
 });
+test('status: folding shuts an open trait, but not the modifier (its tag stays in view)', () => {
+  const s = statusStrip({ who: { v: sv }, modifier: solarMax, stats: stBlock(), open: true });
+  const tog = s.el.querySelector('.brief-toggle'), chip = s.el.querySelector('.trait-chip'), mod = s.el.querySelector('.status-mod'), detail = s.el.querySelector('.status-detail');
+  chip.click();
+  tog.click();
+  assert(detail.hidden, 'trait text gone with its chips');
+  assertEq(chip.getAttribute('aria-expanded'), 'false');
+  tog.click();
+  mod.click();
+  tog.click();
+  assert(!detail.hidden && detail.textContent === 'Flares double.');
+  s.unmount();
+});
 test('status: stats block', () => {
   const b = stBlock();
   assertEq(b.querySelectorAll('.num').length, 2);
