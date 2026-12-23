@@ -481,7 +481,11 @@ test('solar map: the panel fits again when the status strip above it changes hei
   const strip = document.createElement('section'); strip.id = 'stats';
   const main = document.createElement('main');
   const box = document.createElement('div'); box.style.width = '160px';
-  main.append(box); wrap.append(strip, main); document.body.prepend(wrap);
+  main.append(box); wrap.append(strip, main);
+  // a tall page scroller of its own, so the room to fit in doesn't hang on the test window's height
+  const sc = document.createElement('div'); sc.id = 'scroller';
+  sc.style.cssText = 'height:1200px;overflow:auto';
+  sc.append(wrap); document.body.prepend(sc);
   const planets = [10, 60, -30, 20].map((tempC, i) => ({ name: `P${i}`, stats: { tempC } }));
   const map = mountSolarMap(box, planets, { details: () => document.createElement('div'), mount: () => () => {}, seed: 'x' });
   const frames = () => new Promise(r => setTimeout(r, 50));
@@ -493,7 +497,7 @@ test('solar map: the panel fits again when the status strip above it changes hei
     const grow = document.createElement('div'); grow.style.height = '20px'; strip.append(grow);
     strip.dispatchEvent(new Event('statuschange', { bubbles: true }));
     assertEq(parseFloat(panel.style.maxHeight), before - 20);
-  } finally { map.destroy(); wrap.remove(); }
+  } finally { map.destroy(); sc.remove(); }
 });
 test('solar map: a rare world sparkles and says so', () => {
   const box = document.createElement('div');
